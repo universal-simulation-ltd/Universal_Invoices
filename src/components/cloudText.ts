@@ -16,6 +16,8 @@ export function cloudFooter(c: CloudState): string | null {
     case 'saving':
     case 'loading':
       return 'Backing up to your Universal ID…';
+    case 'waiting':
+      return 'Online backup starts once your two-step code is entered.';
     case 'too-large':
       return `Online backup paused — ${ofLimit(c) || 'over the limit'}.`;
     case 'error':
@@ -30,6 +32,7 @@ export function cloudMenu(c: CloudState): { label: string; info: string; action:
   switch (c.status) {
     case 'signed-out':
     case 'unavailable':
+    case 'waiting':
       return null;
     case 'off':
       return { label: 'Turn on online backup', info: `Keep a copy on your Universal ID, for your other devices (up to ${c.limit ? formatBytes(c.limit) : '10 MB'})`, action: 'on' };

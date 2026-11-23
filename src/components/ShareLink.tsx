@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useUniversal, useUser } from '@unisim/sdk';
+import { useTwoStepDue, useUniversal, useUser } from '@unisim/sdk';
 import { companyRef } from '../lib/companyShare';
 import { pdfFileName } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
@@ -40,6 +40,9 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
   const { supabase } = useUniversal();
   const { user } = useUser();
   const signedIn = !!user && !(user as { is_anonymous?: boolean }).is_anonymous;
+  // Owing the two-step code, app_shares answers empty (platform 0343): ask
+  // once the code is in, not before, or an existing link reads as none.
+  const twoStep = useTwoStepDue(supabase, signedIn ? user.id : null);
   const backupOff = useAppStore((s) => s.cloud.status === 'off');
   const [open, setOpen] = useState(false);
   const [share, setShare] = useState<Share | null | undefined>(undefined); // undefined = not looked yet
@@ -50,7 +53,7 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
 
   // Is there a link already?
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || twoStep !== 'clear') return;
     let gone = false;
     void supabase
       .from('app_shares')
@@ -64,7 +67,7 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
     return () => {
       gone = true;
     };
-  }, [signedIn, supabase, doc.id]);
+  }, [signedIn, twoStep, supabase, doc.id]);
 
   const upload = useCallback(
     async (patch: { public?: boolean } = {}) => {

@@ -148,7 +148,7 @@ interface AppState {
 }
 
 export interface CloudState {
-  status: 'off' | 'signed-out' | 'loading' | 'saving' | 'saved' | 'too-large' | 'error' | 'unavailable';
+  status: 'off' | 'signed-out' | 'waiting' | 'loading' | 'saving' | 'saved' | 'too-large' | 'error' | 'unavailable';
   /** Epoch ms of the last upload or download that matched. */
   at: number | null;
   /** Size of the stored copy, and the account's limit (app_backup_limit()). */

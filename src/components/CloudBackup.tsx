@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useUniversal, useUser } from '@unisim/sdk';
+import { useTwoStepDue, useUniversal, useUser } from '@unisim/sdk';
 import { CLOUD_PRODUCT, CLOUD_TABLE, mergeCloud, pack, unpack } from '../lib/cloud';
 import { readTombstones, writeTombstones } from '../lib/deletions';
 import { useAppStore } from '../stores/appStore';
@@ -16,6 +16,13 @@ import { useAppStore } from '../stores/appStore';
  * seconds after every change. The upload is compare-and-set on `rev`, so a
  * device that missed another's upload merges first instead of replacing it.
  * Signed out, nothing leaves the browser.
+ *
+ * Nothing is read or written while the session still owes its two-step code
+ * (SDK `useTwoStepDue`): since platform 0343 `app_backups` is refused to that
+ * session, and a refused read is EMPTY, not an error — taken as "no copy
+ * online", it made this insert a first copy over the real one's primary key.
+ * The status is 'waiting' meanwhile, and the first read runs once the code is
+ * entered, without a reload.
  */
 
 const DEBOUNCE_MS = 3000;
@@ -76,6 +83,10 @@ export default function CloudBackup() {
   const applyCloud = useAppStore((s) => s.applyCloud);
 
   const uid = user && !(user as { is_anonymous?: boolean }).is_anonymous ? user.id : null;
+  const twoStep = useTwoStepDue(supabase, uid);
+  // Read by sync() and the menu's controls, which outlive the render they were made in.
+  const twoStepClear = useRef(false);
+  twoStepClear.current = twoStep === 'clear';
   const running = useRef(false);
   const again = useRef(false);
   const ready = useRef(false); // the first read has happened for this user
@@ -84,7 +95,7 @@ export default function CloudBackup() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function sync(attempt = 0): Promise<void> {
-    if (!uid || readPrefs(uid).off) return;
+    if (!uid || readPrefs(uid).off || !twoStepClear.current) return;
     if (running.current) {
       again.current = true;
       return;
@@ -206,10 +217,14 @@ export default function CloudBackup() {
       setCloud({ status: 'off', message: null });
       return;
     }
+    if (twoStep !== 'clear') {
+      setCloud({ status: twoStep === 'due' ? 'waiting' : 'loading', message: null });
+      return;
+    }
     setCloud({ status: 'loading' });
     void sync();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sync` reads refs and the store, not render values
-  }, [uid, loaded]);
+  }, [uid, loaded, twoStep]);
 
   // A change: upload once things settle. Not before the first read, or a
   // fresh browser would push its empty dataset over the real one.
@@ -236,13 +251,14 @@ export default function CloudBackup() {
   useEffect(() => {
     cloudControls.syncNow = () => void sync();
     cloudControls.turnOn = () => {
-      if (!uid) return;
+      if (!uid || !twoStepClear.current) return;
       writePrefs(uid, { off: false, rev: undefined });
       setCloud({ status: 'loading' });
       void sync();
     };
     cloudControls.turnOff = async () => {
-      if (!uid) return;
+      // Owing the code, the delete would be refused and the copy left online.
+      if (!uid || !twoStepClear.current) return;
       writePrefs(uid, { off: true, rev: undefined });
       // Off means off: the copy goes too. This browser keeps everything.
       await supabase.from(CLOUD_TABLE).delete().eq('product', CLOUD_PRODUCT);

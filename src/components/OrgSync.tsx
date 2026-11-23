@@ -64,8 +64,9 @@ export function OrgSync() {
   // Signed in, the online copy is read first: it may already hold this
   // company from another device, and making a second one here is how The
   // Manager Abroad came to be listed twice (James, 2026-11-03). 'signed-out'
-  // here means the backup has not started yet.
-  const cloudBusy = useAppStore((s) => s.cloud.status === 'loading' || s.cloud.status === 'signed-out');
+  // here means the backup has not started yet, and 'waiting' that it is
+  // waiting for the two-step code before it may read.
+  const cloudBusy = useAppStore((s) => s.cloud.status === 'loading' || s.cloud.status === 'signed-out' || s.cloud.status === 'waiting');
   const busy = useRef(false);
 
   useEffect(() => {

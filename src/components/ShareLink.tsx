@@ -34,9 +34,25 @@ async function pdfBase64(doc: InvoiceDoc, pdf?: Blob): Promise<string> {
 /**
  * The Share button and its panel. `openSignal` going up opens the panel and
  * makes the link if there is none yet — Download PDF does that, so saving a
- * document hands you its link.
+ * document hands you its link. `bare`: the panel alone, opened only by the
+ * signal (the editor's Export → Share document), under whatever the caller
+ * puts it in; a click outside it or Escape closes it.
  */
-export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: InvoiceDoc; openSignal: number; /** The signed copy, shared instead while it is current. */ pdf?: Blob; /** Opened from its own button: the editor saves a version (what is about to be shared). */ onOpen?: () => void }) {
+export default function ShareLink({
+  doc,
+  openSignal,
+  pdf,
+  onOpen,
+  bare = false,
+}: {
+  doc: InvoiceDoc;
+  openSignal: number;
+  /** The signed copy, shared instead while it is current. */
+  pdf?: Blob;
+  /** Opened from its own button: the editor saves a version (what is about to be shared). */
+  onOpen?: () => void;
+  bare?: boolean;
+}) {
   const { supabase } = useUniversal();
   const { user } = useUser();
   const signedIn = !!user && !(user as { is_anonymous?: boolean }).is_anonymous;
@@ -50,6 +66,22 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const sent = useRef<number | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  // Bare: no button to close it with, so a click elsewhere or Escape does —
+  // and it is scrolled into view, as it may open from further down the page.
+  useEffect(() => {
+    if (!bare || !open) return;
+    panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const onDown = (e: PointerEvent) => !panel.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [bare, open]);
 
   // Is there a link already?
   useEffect(() => {
@@ -114,6 +146,74 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
     return () => clearTimeout(t);
   }, [share, doc.updatedAt, upload]);
 
+  const body = open && (
+    <div
+      ref={panel}
+      role={bare ? 'dialog' : undefined}
+      aria-label={bare ? 'Share document' : undefined}
+      className="absolute right-0 top-full z-20 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
+    >
+      {!signedIn ? (
+        <p className="text-slate-700 dark:text-slate-300">
+          Sign in with your Universal ID (top right) to get a link to this {KIND_NAMES[doc.kind].toLowerCase()}. Signed out, nothing leaves this browser.
+        </p>
+      ) : share === undefined ? (
+        <p className="text-slate-500">Looking for a link…</p>
+      ) : share === null ? (
+        <>
+          <p className="text-slate-700 dark:text-slate-300">
+            A link to this {KIND_NAMES[doc.kind].toLowerCase()}’s PDF, kept on your Universal ID. It is private until you choose to share it.
+          </p>
+          <button type="button" className={btnGhost} disabled={busy} onClick={() => run(() => upload())}>
+            {busy ? 'Making the link…' : 'Get a link'}
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex gap-2">
+            <input readOnly className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" value={shareUrl(share.id)} onFocus={(e) => e.target.select()} aria-label="Link" />
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => {
+                void navigator.clipboard?.writeText(shareUrl(share.id)).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                });
+              }}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <label className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
+            <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={share.public} disabled={busy} onChange={(e) => run(() => upload({ public: e.target.checked }))} />
+            <span>
+              Anyone with the link can open it
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                {share.public ? 'Shared: whoever has the link sees the PDF, as it is now.' : 'Private: the link opens only for you, signed in.'}
+              </span>
+            </span>
+          </label>
+          <button
+            type="button"
+            className="text-xs font-medium text-red-700 hover:underline dark:text-red-400"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const { error: e } = await supabase.from('app_shares').delete().eq('id', share.id);
+                if (e) throw new Error('The link could not be removed. Try again in a moment.');
+                setShare(null);
+              })
+            }
+          >
+            Stop sharing and delete the link
+          </button>
+        </>
+      )}
+      {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
+    </div>
+  );
+  if (bare) return body || null;
   return (
     <div className="relative">
       <button
@@ -127,68 +227,7 @@ export default function ShareLink({ doc, openSignal, pdf, onOpen }: { doc: Invoi
       >
         Share
       </button>
-      {open && (
-        <div className="absolute right-0 top-full z-20 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
-          {!signedIn ? (
-            <p className="text-slate-700 dark:text-slate-300">
-              Sign in with your Universal ID (top right) to get a link to this {KIND_NAMES[doc.kind].toLowerCase()}. Signed out, nothing leaves this browser.
-            </p>
-          ) : share === undefined ? (
-            <p className="text-slate-500">Looking for a link…</p>
-          ) : share === null ? (
-            <>
-              <p className="text-slate-700 dark:text-slate-300">
-                A link to this {KIND_NAMES[doc.kind].toLowerCase()}’s PDF, kept on your Universal ID. It is private until you choose to share it.
-              </p>
-              <button type="button" className={btnGhost} disabled={busy} onClick={() => run(() => upload())}>
-                {busy ? 'Making the link…' : 'Get a link'}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="flex gap-2">
-                <input readOnly className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" value={shareUrl(share.id)} onFocus={(e) => e.target.select()} aria-label="Link" />
-                <button
-                  type="button"
-                  className={btnGhost}
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(shareUrl(share.id)).then(() => {
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 1500);
-                    });
-                  }}
-                >
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <label className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
-                <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={share.public} disabled={busy} onChange={(e) => run(() => upload({ public: e.target.checked }))} />
-                <span>
-                  Anyone with the link can open it
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
-                    {share.public ? 'Shared: whoever has the link sees the PDF, as it is now.' : 'Private: the link opens only for you, signed in.'}
-                  </span>
-                </span>
-              </label>
-              <button
-                type="button"
-                className="text-xs font-medium text-red-700 hover:underline dark:text-red-400"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const { error: e } = await supabase.from('app_shares').delete().eq('id', share.id);
-                    if (e) throw new Error('The link could not be removed. Try again in a moment.');
-                    setShare(null);
-                  })
-                }
-              >
-                Stop sharing and delete the link
-              </button>
-            </>
-          )}
-          {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
-        </div>
-      )}
+      {body}
     </div>
   );
 }

@@ -181,11 +181,13 @@ export default function DocumentsView() {
 
   // "New …" is always here. With no company of your own yet, it opens the
   // company form first (the store's companyPrompt) and the document after.
+  // "Import document" on its own button and at the foot of New document's list.
   const newButton = (
-    <>
-      <NewDocumentButton kind={kind} onNew={(k) => void createDocument(k, fromCompany?.id)} />
-      <ImportPdfButton kind={kind} companyId={fromCompany?.id} />
-    </>
+    <ImportPdfButton
+      kind={kind}
+      companyId={fromCompany?.id}
+      before={(pick) => <NewDocumentButton kind={kind} onNew={(k) => void createDocument(k, fromCompany?.id)} onImport={pick} />}
+    />
   );
   // The active company by its logo; a click lists them all, with theirs
   // (James, 2026-11-04). Picking one there is Your companies' "Make active".
@@ -222,7 +224,7 @@ export default function DocumentsView() {
           }
         >
           {mine.length
-            ? 'Start with an estimate or a quote from New document — or Import PDF to bring in one made elsewhere. Each document shows its project, from estimate to delivery note.'
+            ? 'Start with an estimate or a quote from New document — or Import document to bring in one made elsewhere. Each document shows its project, from estimate to delivery note.'
             : 'Your company’s name, address, logo and bank details go on every document — the first new document asks for them. Everything stays in this browser; sign in, and your company’s details come with you.'}
         </EmptyState>
       </div>

@@ -1,15 +1,29 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { BusinessDocKind } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { readAttachment } from './attachments';
 import { Key, UploadIcon, btnGhost } from './ui';
 
 /**
- * "Import PDF" (James, 2026-11-03): a quote, estimate or invoice made
- * somewhere else, read into a document here (lib/readPdf.ts) with the PDF
- * kept beside it to check against. Read in this browser — nothing uploaded.
+ * "Import document" (James, 2026-11-03, as "Import PDF"): a quote, estimate or
+ * invoice made somewhere else, read into a document here (lib/readPdf.ts)
+ * with the PDF kept beside it to check against. Read in this browser —
+ * nothing uploaded.
+ *
+ * `before` draws something else that opens the same file picker, given
+ * `pick`, ahead of the button (James, 2026-11-30: "add import into 'Import
+ * Document' and into the list of new document" — Documents puts New document
+ * there, whose list ends with Import document).
  */
-export default function ImportPdfButton({ kind, companyId }: { kind: BusinessDocKind | 'all'; companyId?: string }) {
+export default function ImportPdfButton({
+  kind,
+  companyId,
+  before,
+}: {
+  kind: BusinessDocKind | 'all';
+  companyId?: string;
+  before?: (pick: () => void) => ReactNode;
+}) {
   const importRead = useAppStore((s) => s.importRead);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -38,13 +52,15 @@ export default function ImportPdfButton({ kind, companyId }: { kind: BusinessDoc
     }
   };
 
+  const pick = () => input.current?.click();
   return (
     <>
-      <button type="button" className={btnGhost} disabled={busy} onClick={() => input.current?.click()}>
+      {before?.(pick)}
+      <button type="button" className={btnGhost} disabled={busy} onClick={pick}>
         <Key>
           <UploadIcon />
         </Key>
-        {busy ? 'Reading…' : 'Import PDF'}
+        {busy ? 'Reading…' : 'Import document'}
       </button>
       <input
         ref={input}

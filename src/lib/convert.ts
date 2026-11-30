@@ -80,6 +80,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     })),
     discount: doc.discount,
     notes: doc.notes.trim() || undefined,
+    ...(doc.notesMarkup ? { notesMarkup: true } : {}),
     paymentTerms: doc.paymentTerms.trim() || undefined,
     signature: doc.signature,
   };
@@ -202,6 +203,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
     ...(source.taxName ? { taxName: source.taxName } : {}),
     lines: source.lines.map((l) => ({ ...l, id: uid() })),
     notes: source.notes,
+    notesMarkup: source.notesMarkup,
     paymentTerms: source.paymentTerms,
     showUnits: source.showUnits,
     showOrigin: source.showOrigin,
@@ -416,6 +418,8 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   if (doc.showUnits || doc.showOrigin) printed.push({ showUnits: !!doc.showUnits, showOrigin: !!doc.showOrigin });
   // Added 2026-11-30, likewise only when set.
   if (doc.taxName?.trim()) printed.push({ taxName: doc.taxName.trim() });
+  // Added 2026-11-30 (formatted notes), likewise only when set.
+  if (doc.notesMarkup) printed.push({ notesMarkup: true });
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.
   let a = 0x811c9dc5;

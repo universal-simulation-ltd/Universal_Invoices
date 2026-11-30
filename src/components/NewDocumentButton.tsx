@@ -10,7 +10,16 @@ import { Key, PlusIcon, btnPrimary } from './ui';
  * in a click; on All it is "New document ▾" and opens the five kinds, each
  * with a line on what it is for.
  */
-export default function NewDocumentButton({ kind, onNew }: { kind: BusinessDocKind | 'all'; onNew: (kind: BusinessDocKind) => void }) {
+export default function NewDocumentButton({
+  kind,
+  onNew,
+  onImport,
+}: {
+  kind: BusinessDocKind | 'all';
+  onNew: (kind: BusinessDocKind) => void;
+  /** "Import document" at the foot of the list (James, 2026-11-30): a PDF made elsewhere. */
+  onImport?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   // Without Invoice when it is hidden in Tune this app (shownKinds.ts).
   const { kinds } = useShownKinds();
@@ -97,6 +106,20 @@ export default function NewDocumentButton({ kind, onNew }: { kind: BusinessDocKi
               <span className="block text-xs text-slate-500 dark:text-slate-400">{KIND_HINTS[k]}</span>
             </button>
           ))}
+          {onImport && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onImport();
+              }}
+              className="mt-1 block w-full rounded-lg border-t border-slate-100 px-3 py-2 text-left hover:bg-orange-50 focus:bg-orange-50 focus:outline-none dark:border-slate-800 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
+            >
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Import document</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">A PDF made somewhere else, read into a new document. Nothing is uploaded.</span>
+            </button>
+          )}
         </div>
       )}
     </div>

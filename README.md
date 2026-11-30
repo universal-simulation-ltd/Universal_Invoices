@@ -17,18 +17,31 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
 - **Five kinds of document:** estimate, quote, proforma, invoice, delivery note
   (no prices, a "received by" box). Documents has a sidebar of the five, with a
   count each; pick one to see only those, and the New button makes that kind.
-  On All, **New document** opens the five with a line on what each is for.
+  On All, **New document** opens the five with a line on what each is for,
+  and *Import document* at the foot of the list.
   Double-tap a kind to make Documents open on it.
-- **The editor:** each section (From, Document, Client, Lines, Payment
-  details — the payment terms and bank — and Notes and more) folds away, and keeps its edits until its own **Save** (or
-  ⌘/Ctrl+S) — then the preview redraws; Download saves first. Hover a
-  section, or type in it, and the preview marks and scrolls to the part of
-  the PDF it fills in. The notes print as a full-width box under the totals.
+- **Three views of a document, as tabs:** *Live edit* (the page itself,
+  edited where you click — where a document opens on a computer), *Classic
+  editor* (the form, beside the page on a wide screen — where it opens on a
+  phone) and *PDF preview* (the PDF as it goes out, with Download PDF, Print
+  and Share). Double-tap a tab, or use *Documents open on* in Tune this app,
+  to open documents on it. **Export** on every document has Download PDF,
+  Share document and Sign document.
+- **The editor:** each section (From, Document, Client, Lines, Notes and
+  more — the tax, the totals and overall discount, the signature space, the
+  notes — and Payment details — the payment terms and bank) folds away, and
+  keeps its edits until its own **Save** (or ⌘/Ctrl+S) — then the preview
+  redraws; Download saves first. Hover a section, or type in it, and the
+  preview marks and scrolls to the part of the PDF it fills in. Under the
+  totals the PDF prints the signature space, then the notes as a full-width
+  box, then the payment details — the same order as the sections. The notes
+  take **bold**, *italic* and underline (the B, I and U buttons, or
+  ⌘/Ctrl+B, I, U), and the PDF prints them so.
 - **Editing on the page:** click a line on the preview to edit it in a card
   under the row, or drag it up or down to move it (on a phone, hold it, then
   drag). Click the company, the document's number and dates, the client, the
-  payment terms and bank, the notes, or the totals (for a discount off the
-  whole document), and those fields open on the page the same way. On a phone
+  payment terms and bank, the notes, or the totals (for the tax, the currency
+  and a discount off the whole document), and those fields open on the page the same way. On a phone
   the card is a sheet along the bottom of the screen; drag its handle down to
   close it. Leaving the card saves, and the page redraws. The Lines section is
   a list of the lines: a click opens that line's card on the preview, or its
@@ -47,7 +60,7 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   uploaded (a PDF or a picture, kept with it), ticked *Done elsewhere*, or
   marked *Not needed*. There are no statuses to keep up: this is not
   accounting software.
-- **Import PDF:** a quote, estimate, invoice or delivery note made somewhere
+- **Import document:** a quote, estimate, invoice or delivery note made somewhere
   else is read into a document you can edit — number, dates, client, lines,
   units, prices, notes, terms and bank details — with the PDF kept beside it.
   Until you tick *Checked — it matches* it shows the PDF's total against what

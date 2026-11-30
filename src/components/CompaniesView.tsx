@@ -3,6 +3,7 @@ import { GrowingTextarea } from '@unisim/sdk';
 import { businessDraft, legalCountry, nextTaxNote, withBusinessLines } from '../lib/business';
 import { browserCountry } from '../lib/countries';
 import { uid } from '../lib/convert';
+import { applyHub } from '../lib/fromOrg';
 import { defaultTaxNote } from '../lib/legal';
 import { catchUpCounters, defaultNumbering, formatNumber, todayIso, wordyPattern } from '../lib/numbering';
 import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
@@ -105,7 +106,8 @@ export default function CompaniesView() {
       noun="company"
       addBelow
       make={blankCompany}
-      prepare={prepare}
+      // A company that follows the hub (or a link) shows its details as they come: nothing to split.
+      prepare={(row) => (liveFor(row).has('address') ? row : prepare(row))}
       // Share, after Duplicate: the company's link, in a box over the form.
       editorActions={(c) =>
         c.example || c.sharedFrom ? null : (
@@ -129,7 +131,13 @@ export default function CompaniesView() {
             return [k, { ...n, pattern: wordyPattern(n.pattern) }];
           }),
         ) as Company['numbering'];
-        const draft: Company = withBusinessLines({ ...rest, numbering, shareLink: stored?.shareLink, sharedFrom: stored?.sharedFrom }, liveFor(rest));
+        const own: Company = { ...rest, numbering, shareLink: stored?.shareLink, sharedFrom: stored?.sharedFrom };
+        // Following the hub (or a link): its business details are the stored
+        // row's as they are NOW — a sync while this form was open stands, and
+        // only this app's own settings come from the form.
+        const live = liveFor(rest);
+        const kept = stored && live.has('address') ? { ...applyHub(own, stored), logo: live.has('logo') ? stored.logo : own.logo } : own;
+        const draft: Company = withBusinessLines(kept, live);
         if (!draft.shareLink) delete draft.shareLink;
         if (!draft.sharedFrom) delete draft.sharedFrom;
         return saveCompany(draft);
@@ -224,11 +232,12 @@ export default function CompaniesView() {
             {lf.size > 0 && org && c.orgId === org.id && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-sm text-slate-700 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-slate-300">
                 <SyncedChip />
-                <span className="min-w-0 flex-1">
-                  The tinted boxes follow <span className="font-semibold">{org.name}</span> on your Universal ID and update by themselves. Want a version that stays put? Duplicate it.
+                {/* Wide enough to wrap the link onto its own line on a phone rather than squeeze the text. */}
+                <span className="min-w-[14rem] flex-1">
+                  The business details — name, numbers, address, contact, bank and legal footer — come from <span className="font-semibold">{org.name}</span> on the Hub and update by themselves. Edit them on the Hub. Numbering and what new documents start with stay here.
                 </span>
                 <a className="font-semibold text-sky-800 hover:underline dark:text-sky-300" href={`${HUB_DETAILS}?return=${back}`}>
-                  Change on the hub →
+                  Edit in the Hub →
                 </a>
               </div>
             )}
@@ -239,7 +248,7 @@ export default function CompaniesView() {
                 </Field>
                 {/* Where it is registered: names its numbers (CRN, SIRET…), its footer and its tax wording. */}
                 <FieldBox label="Registered country" hint="Names the numbers below, and writes the legal footer and the no-VAT wording.">
-                  <CountrySelect value={c.registeredCountry} onChange={setRegistered} ariaLabel="Registered country" />
+                  <CountrySelect value={c.registeredCountry} onChange={setRegistered} ariaLabel="Registered country" live={lf.has('registeredCountry')} />
                 </FieldBox>
               </div>
               <div>
@@ -260,12 +269,16 @@ export default function CompaniesView() {
               <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Address and contact</h3>
               <div className="grid content-start gap-3">
                 <FieldBox label="Country">
-                  <CountrySelect value={c.country} onChange={(country) => set({ country })} ariaLabel="Address country" />
+                  <CountrySelect value={c.country} onChange={(country) => set({ country })} ariaLabel="Address country" live={lf.has('country')} />
                 </FieldBox>
                 {lf.has('address') ? (
-                  <Field label="Address">
-                    <LinesInput rows={5} value={c.address} onChange={() => undefined} live />
-                  </Field>
+                  c.addressParts ? (
+                    <AddressFields country={c.country} parts={c.addressParts} onChange={() => undefined} readOnly />
+                  ) : (
+                    <Field label="Address">
+                      <LinesInput rows={5} value={c.address} onChange={() => undefined} live />
+                    </Field>
+                  )
                 ) : (
                   <>
                     <AddressFields country={c.country} parts={c.addressParts ?? {}} onChange={(addressParts) => set({ addressParts })} />
@@ -291,14 +304,29 @@ export default function CompaniesView() {
               <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Bank and legal</h3>
               {/* The main account, and more to pick per document in its From section — kept together. */}
               <div className="space-y-3">
-                <FieldBox label="Bank details" hint="The account documents use unless you pick another. A line with no detail is not printed.">
+                <FieldBox label="Bank details" hint={lf.has('bank') ? 'The account documents use unless you pick another.' : 'The account documents use unless you pick another. A line with no detail is not printed.'}>
                   {lf.has('bank') ? (
-                    <LinesInput rows={3} value={c.bank} onChange={() => undefined} live />
+                    c.bankRows ? (
+                      <BankRowsInput rows={c.bankRows} onChange={() => undefined} country={c.country ?? legal} readOnly />
+                    ) : (
+                      <LinesInput rows={3} value={c.bank} onChange={() => undefined} live />
+                    )
                   ) : (
                     <BankRowsInput rows={c.bankRows ?? []} onChange={(bankRows) => set({ bankRows })} country={c.country ?? legal} />
                   )}
                 </FieldBox>
-                {(c.moreBanks ?? []).map((b, i) => {
+                {lf.has('moreBanks') &&
+                  (c.moreBanks ?? []).map((b) => (
+                    <div key={b.id} className="grid gap-2 rounded-xl border border-sky-200 p-3 dark:border-sky-900/60">
+                      <input className={liveInputCls} value={b.label} readOnly aria-label="Account name" />
+                      {b.rows ? (
+                        <BankRowsInput rows={b.rows} onChange={() => undefined} country={c.country ?? legal} readOnly />
+                      ) : (
+                        <LinesInput rows={2} value={b.lines} onChange={() => undefined} live />
+                      )}
+                    </div>
+                  ))}
+                {!lf.has('moreBanks') && (c.moreBanks ?? []).map((b, i) => {
                   const update = (patch: Partial<BankAccount>) => set({ moreBanks: (c.moreBanks ?? []).map((x, n) => (n === i ? { ...x, ...patch } : x)) });
                   return (
                     <div key={b.id} className="grid gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -312,16 +340,30 @@ export default function CompaniesView() {
                     </div>
                   );
                 })}
-                <button type="button" className={btnGhost} onClick={() => set({ moreBanks: [...(c.moreBanks ?? []), { id: uid(), label: '', lines: [], rows: [] }] })}>
-                  + Another bank account
-                </button>
+                {!lf.has('moreBanks') && (
+                  <button type="button" className={btnGhost} onClick={() => set({ moreBanks: [...(c.moreBanks ?? []), { id: uid(), label: '', lines: [], rows: [] }] })}>
+                    + Another bank account
+                  </button>
+                )}
               </div>
               <div className="min-w-0">
                 <span className={labelCls}>Legal footer</span>
                 {lf.has('footer') ? (
                   <>
-                    <LinesInput rows={4} value={c.footer} onChange={() => undefined} live />
-                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Made from the hub’s registered name, address, numbers and contact details.</span>
+                    <div className={`${liveInputCls} min-h-[2.5rem]`} aria-live="polite">
+                      {c.footer.length ? (
+                        c.footer.map((l, i) => (
+                          <div key={i} className={i === 0 ? 'font-semibold' : ''}>
+                            {l}
+                          </div>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">None yet.</span>
+                      )}
+                    </div>
+                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                      {c.sharedFrom ? 'Follows its owner’s.' : c.footerAuto === false ? 'Customised on the Hub.' : 'Automatic: made from the business details above, in each document’s language.'}
+                    </span>
                   </>
                 ) : c.footerAuto ? (
                   <>

@@ -164,8 +164,10 @@ describe('spreadsheet export and import', () => {
 
 describe('the live Universal ID company', () => {
   const org: OrgDetails = { id: 'o1', name: 'HRV', legal_name: 'HRV Simulation', address_lines: ['Laval'], bank_details: [], phone: '', logo_url: 'https://x/logo.png' };
-  it('only the fields the hub has a value for are live', () => {
-    expect([...liveFields(org)].sort()).toEqual(['address', 'footer', 'logo', 'name']);
+  it('every business detail is live — edited on the hub — and the logo when the hub has one', () => {
+    const live = liveFields(org);
+    for (const f of ['name', 'address', 'country', 'registeredCountry', 'phone', 'email', 'bank', 'moreBanks', 'footer', 'registration', 'vat', 'eori', 'logo'] as const) expect(live.has(f)).toBe(true);
+    expect(liveFields({ ...org, logo_url: null }).has('logo')).toBe(false);
   });
   it('a sync with nothing new is not a change; a hub edit is', () => {
     const c = companyFromOrg(org, undefined, 'James', () => 'c1');

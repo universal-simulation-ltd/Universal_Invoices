@@ -1,14 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { imageToJpeg } from '@unisim/doc';
-import { useOrg, useProfile, useUser } from '@unisim/sdk';
+import { useOrg, useProfile, useUniversal, useUser } from '@unisim/sdk';
 import { SHARED_FIELDS } from '../lib/companyShare';
 import { uid } from '../lib/convert';
-import { companyFromOrg, hubFieldsDiffer, liveFields, type LiveField, type OrgDetails } from '../lib/fromOrg';
+import { companyFromOrg, HUB_BUSINESS_COLUMNS, hubFieldsDiffer, liveFields, type HubBusiness, type LiveField, type OrgDetails } from '../lib/fromOrg';
 import type { Company, StoredImage } from '../lib/types';
 import { dismissedOrgs, setOrgDismissed, useAppStore } from '../stores/appStore';
 import { btnGhost } from './ui';
 
 export const HUB_DETAILS = 'https://app.unisim.co.uk/business-details';
+
+/**
+ * The hub's structured business details (platform 0354): address parts,
+ * registered country, numbers, bank rows and accounts, footer choice. Read
+ * with our own query because the SDK's useOrg() selects only 0318's columns.
+ * Re-read whenever useOrg() hands over a fresh org (it re-reads when you come
+ * back to the tab, so a hub edit lands without a reload). `ready` is false
+ * until the first answer; an error (0354 not applied) answers null, and the
+ * printed lines are used as before.
+ */
+export function useHubBusiness(org: OrgDetails | null): { hub: HubBusiness | null; ready: boolean } {
+  const { supabase } = useUniversal();
+  const [state, setState] = useState<{ id: string | null; hub: HubBusiness | null; ready: boolean }>({ id: null, hub: null, ready: false });
+  useEffect(() => {
+    if (!org) return;
+    let live = true;
+    void Promise.resolve(
+      supabase
+        .from('organisations')
+        .select(HUB_BUSINESS_COLUMNS)
+        .eq('id', org.id)
+        .maybeSingle(),
+    )
+      .then(({ data, error }: { data: HubBusiness | null; error: unknown }) => live && setState({ id: org.id, hub: error ? null : data, ready: true }))
+      .catch(() => live && setState({ id: org.id, hub: null, ready: true }));
+    return () => {
+      live = false;
+    };
+  }, [org, supabase]);
+  const mine = !!org && state.id === org.id;
+  return { hub: mine ? state.hub : null, ready: mine && state.ready };
+}
 
 /** The hub's logo as the JPEG the PDF embeds. Undefined if it cannot be read (an SVG some browsers will not decode, a host without CORS). */
 async function logoFrom(url: string | null | undefined): Promise<StoredImage | undefined> {
@@ -54,6 +86,7 @@ export function useLiveOrg(): { org: OrgDetails | null; liveFor: (c: Company) =>
  */
 export function OrgSync() {
   const { org } = useLiveOrg();
+  const { hub, ready } = useHubBusiness(org);
   const { profile } = useProfile();
   const { user } = useUser();
   // The rows of the account signed in, not the last one's.
@@ -70,7 +103,7 @@ export function OrgSync() {
   const busy = useRef(false);
 
   useEffect(() => {
-    if (!loaded || !org || busy.current || cloudBusy) return;
+    if (!loaded || !org || !ready || busy.current || cloudBusy) return;
     if (dismissedOrgs().includes(org.id)) return;
     if (companies.filter((c) => c.orgId === org.id).length > 1) {
       busy.current = true;
@@ -78,7 +111,7 @@ export function OrgSync() {
       return;
     }
     const linked = companies.find((c) => c.orgId === org.id);
-    const next = companyFromOrg(org, linked, profile?.display_name ?? '', uid);
+    const next = companyFromOrg(org, linked, profile?.display_name ?? '', uid, hub);
     const logoUrl = org.logo_url ?? undefined;
     const logoChanged = logoUrl !== linked?.orgLogoUrl;
     if (linked && !logoChanged && !hubFieldsDiffer(next, linked)) return;
@@ -93,7 +126,7 @@ export function OrgSync() {
         busy.current = false;
       }
     })();
-  }, [loaded, org, companies, profile?.display_name, syncCompany, mergeLiveCopies, cloudBusy]);
+  }, [loaded, org, hub, ready, companies, profile?.display_name, syncCompany, mergeLiveCopies, cloudBusy]);
 
   return null;
 }
@@ -104,6 +137,7 @@ export function OrgSync() {
  */
 export function OrgRestore() {
   const { org } = useLiveOrg();
+  const { hub } = useHubBusiness(org);
   const companies = useAppStore((s) => s.companies);
   const syncCompany = useAppStore((s) => s.syncCompany);
   const { profile } = useProfile();
@@ -120,7 +154,7 @@ export function OrgRestore() {
         onClick={async () => {
           setOrgDismissed(org.id, false);
           const logo = await logoFrom(org.logo_url);
-          await syncCompany({ ...companyFromOrg(org, undefined, profile?.display_name ?? '', uid), logo, orgLogoUrl: org.logo_url ?? undefined });
+          await syncCompany({ ...companyFromOrg(org, undefined, profile?.display_name ?? '', uid, hub), logo, orgLogoUrl: org.logo_url ?? undefined });
           rerender((n) => n + 1);
         }}
       >

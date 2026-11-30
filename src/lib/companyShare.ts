@@ -22,7 +22,7 @@
 // Pure (WebCrypto + fflate), so the tests run it in Node.
 
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
-import type { LiveField } from './fromOrg';
+import { BUSINESS_FIELDS, type LiveField } from './fromOrg';
 import { linkedTo } from './soldBy';
 import type { Client, Company, Folder, Product } from './types';
 
@@ -66,7 +66,10 @@ export interface CompanySharePayload {
 }
 
 /** The fields of a received company that follow the owner's — the rest (defaults, numbering) is the recipient's. */
-export const SHARED_FIELDS: ReadonlySet<LiveField> = new Set<LiveField>(['name', 'address', 'phone', 'email', 'bank', 'footer', 'logo', 'registration', 'vat']);
+// Every business detail, as for the hub's company (fromOrg.ts liveFields): the
+// link carries the country, numbers and further accounts too, so a box for one
+// of them typed in here would only be overwritten.
+export const SHARED_FIELDS: ReadonlySet<LiveField> = new Set<LiveField>([...BUSINESS_FIELDS, 'logo']);
 
 // ---- codes: the suite standard (Docs ARCHITECTURE.md → Company codes) ----
 

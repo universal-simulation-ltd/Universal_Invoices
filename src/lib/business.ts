@@ -7,9 +7,11 @@
 // somewhere else (the hub, a spreadsheet, an older device), the form splits
 // them again. Pure.
 //
-// The fields the hub's Business details form will need to match (James's
-// later task to move them there): country, addressParts, registeredCountry,
-// legalIds, bankRows (+ moreBanks[].rows), footerAuto.
+// The hub's Business details form keeps the same fields (platform 0354:
+// address_country, address_parts, registered_country, legal_ids, bank_rows,
+// more_banks, footer_auto/footer_lines), and a company synced from the hub
+// takes them read-only (fromOrg.ts). The hub has its own copy of the country
+// tables (unisim-central src/lib/businessDetails/) — change both together.
 
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { countryFromText, isCountry } from './countries';

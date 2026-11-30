@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { alpha3, countryName, countryOptions, flagOf, searchCountries } from '../lib/countries';
-import { inputCls } from './ui';
+import { inputCls, liveInputCls } from './ui';
 
 /**
  * A country, picked from a searchable list: flag, name and the three-letter
@@ -13,12 +13,15 @@ export default function CountrySelect({
   ariaLabel,
   placeholder = 'Choose a country',
   disabled = false,
+  live = false,
 }: {
   value: string | undefined;
   onChange: (code: string) => void;
   ariaLabel: string;
   placeholder?: string;
   disabled?: boolean;
+  /** Filled in by the hub: read-only and tinted. */
+  live?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -46,7 +49,7 @@ export default function CountrySelect({
     setQuery('');
   };
   const start = () => {
-    if (disabled) return;
+    if (disabled || live) return;
     setQuery('');
     const i = value ? options.findIndex((o) => o.code === value) : 0;
     setActive(Math.max(0, i));
@@ -89,7 +92,8 @@ export default function CountrySelect({
         <button
           type="button"
           disabled={disabled}
-          className={`${inputCls} flex items-center gap-2 text-left disabled:cursor-default disabled:opacity-70`}
+          aria-readonly={live || undefined}
+          className={live ? `${liveInputCls} flex items-center gap-2 text-left` : `${inputCls} flex items-center gap-2 text-left disabled:cursor-default disabled:opacity-70`}
           aria-label={value ? `${ariaLabel}: ${countryName(value)}` : ariaLabel}
           aria-haspopup="listbox"
           onClick={start}
@@ -109,9 +113,11 @@ export default function CountrySelect({
           ) : (
             <span className="min-w-0 flex-1 truncate text-slate-400">{placeholder}</span>
           )}
-          <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400" fill="currentColor">
-            <path d="M5.5 7.5 10 12l4.5-4.5 1.4 1.4L10 14.8 4.1 8.9z" />
-          </svg>
+          {!live && (
+            <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400" fill="currentColor">
+              <path d="M5.5 7.5 10 12l4.5-4.5 1.4 1.4L10 14.8 4.1 8.9z" />
+            </svg>
+          )}
         </button>
       )}
       {open && (

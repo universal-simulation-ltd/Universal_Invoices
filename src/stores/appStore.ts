@@ -7,6 +7,7 @@ import { changedBy, upgrade } from '../lib/legacy';
 import { shareHooks } from '../lib/shareHooks';
 import type { ReadDocument } from '../lib/readPdf';
 import { exampleData } from '../lib/example';
+import { applyHub } from '../lib/fromOrg';
 import { exportXlsx, planImport, selectionFor } from '../lib/spreadsheet';
 import type { CloudMerge } from '../lib/cloud';
 import { recordDeleted } from '../lib/deletions';
@@ -359,9 +360,17 @@ export const useAppStore = create<AppState>((set, get) => {
     // The hub and a link never number anything: the counters stay as they are
     // NOW, not as they were when the sync began (a logo fetch can take a while,
     // and a document made meanwhile must keep its advance).
-    syncCompany: (c) => {
+    syncCompany: async (c) => {
+      // Only the hub's fields onto the row as it is NOW (lib/fromOrg.ts
+      // applyHub): numbering, number formats, defaults and the contact person
+      // are this app's, and a sync can never move a counter back or undo an
+      // edit made while the logo was loading. The row keeps its date, so a
+      // sync never wins a backup merge over a real edit on another device.
       const now = get().companies.find((x) => x.id === c.id);
-      return saveRow('companies', now ? { ...c, numbering: maxCounters(now.numbering, c.numbering) } : c);
+      if (!now) return saveRow('companies', c);
+      const next = applyHub(now, c);
+      set({ companies: upsert(get().companies, next) });
+      await put('companies', next);
     },
     takeShared: async (company, rows) => {
       const s = get();

@@ -3,7 +3,7 @@ import { computeTotals, layoutBusinessDoc } from '@unisim/doc';
 import { makeBackup, mergeDataset, parseBackup } from './backup';
 import { convertDocument, copyDetails, duplicateDocument, newDocument, pdfFileName, pdfFingerprint, toBusinessDoc } from './convert';
 import { exampleData } from './example';
-import { companyFromOrg, hasBusinessDetails, type OrgDetails } from './fromOrg';
+import { applyHub, companyFromOrg, hasBusinessDetails, type HubBusiness, type OrgDetails } from './fromOrg';
 import { moneyInputValue, parseDecimal, parseMoney } from './money';
 import { addDays, defaultNumbering, formatNumber } from './numbering';
 import { printedUnit, shownUnit } from './units';
@@ -143,7 +143,7 @@ describe('backup', () => {
   });
 });
 
-describe('company from the hub (platform 0318)', () => {
+describe('company from the hub (platform 0318 + 0354)', () => {
   const org: OrgDetails = {
     id: 'org-1',
     name: 'HRV Simulation',
@@ -156,7 +156,7 @@ describe('company from the hub (platform 0318)', () => {
     bank_details: ['BIC : EXAMPLE', 'IBAN : FR76 0000'],
   };
 
-  it('a fresh company takes the registered name, address, bank and a footer', () => {
+  it('a fresh company takes the registered name, address, bank and the automatic legal footer', () => {
     const c = companyFromOrg(org, undefined, 'James Markey', () => 'new-id');
     expect(c.id).toBe('new-id');
     expect(c.orgId).toBe('org-1');
@@ -164,15 +164,14 @@ describe('company from the hub (platform 0318)', () => {
     expect(c.address).toEqual(["Centre d'Affaires Technopolis", '53810 Changé', 'France']);
     expect(c.contact).toEqual({ name: 'James Markey', phone: '+33 2 44 47 23 20', email: 'contact@example.com' });
     expect(c.bank).toEqual(['BIC : EXAMPLE', 'IBAN : FR76 0000']);
-    expect(c.footer).toEqual([
-      'HAPTIQUE ET REALITE VIRTUELLE',
-      "Centre d'Affaires Technopolis - 53810 Changé - France",
-      'SIRET 79379680600032 - VAT FR78793796806',
-      'Tel +33 2 44 47 23 20 - contact@example.com',
-    ]);
+    expect(c.registeredCountry).toBe('FR');
+    expect(c.legalIds).toEqual({ registration: 'SIRET 79379680600032', vat: 'FR78793796806' });
+    expect(c.footerAuto).toBe(true);
+    expect(c.footer[0]).toBe('HAPTIQUE ET REALITE VIRTUELLE');
+    expect(c.footer.join(' ')).toContain('FR78793796806');
   });
 
-  it('updating keeps what the hub does not know, and the app’s own settings', () => {
+  it('a company with only a name on the hub keeps what was typed here, and the app’s own settings', () => {
     const { company } = exampleData('2026-10-29');
     const mine = { ...company, orgId: 'org-1', numbering: { ...company.numbering, invoice: { pattern: 'X-{N}', next: 42 } } };
     const c = companyFromOrg({ id: 'org-1', name: 'HRV Simulation' }, mine, 'Someone', () => 'unused');
@@ -183,6 +182,64 @@ describe('company from the hub (platform 0318)', () => {
     expect(c.contact.name).toBe(mine.contact.name);
     expect(c.numbering.invoice).toEqual({ pattern: 'X-{N}', next: 42 });
     expect(c.name).toBe('HRV Simulation');
+  });
+
+  it('once the hub has details it owns them all — a blank there is a blank here — but never the app’s own settings', () => {
+    const { company } = exampleData('2026-10-29');
+    const mine = {
+      ...company,
+      orgId: 'org-1',
+      legalIds: { registration: 'OLD', eori: 'GB000' },
+      defaults: { ...company.defaults, paymentTerms: '30 days', currency: 'GBP' as const },
+      numbering: { ...company.numbering, quote: { pattern: 'Q-{N:4}', next: 77 } },
+    };
+    const hub: HubBusiness = {
+      address_country: 'GB',
+      address_parts: { line1: '1 High Street', town: 'Leeds', postcode: 'ls1 1aa' },
+      registered_country: 'GB',
+      legal_ids: { registration: 'ignored — the column wins', jurisdiction: 'England and Wales' },
+      bank_rows: [{ label: 'Sort code', value: '12-34-56' }, { label: 'Account number', value: '12345678' }, { label: 'IBAN', value: ' ' }],
+      more_banks: [{ id: 'usd', label: 'USD account', rows: [{ label: 'SWIFT', value: 'ABCDGB2L' }] }],
+      footer_auto: false,
+      footer_lines: ['ACME LTD', ' ', 'Registered in England and Wales No. 01234567'],
+    };
+    const c = companyFromOrg({ id: 'org-1', name: 'Acme', registration_number: '01234567', vat_number: '' }, mine, 'Someone', () => 'x', hub);
+    expect(c.country).toBe('GB');
+    expect(c.registeredCountry).toBe('GB');
+    expect(c.address).toEqual(['1 High Street', 'Leeds', 'LS1 1AA', 'United Kingdom']);
+    // EORI removed on the hub is removed here; the 0318 column is the registration number.
+    expect(c.legalIds).toEqual({ registration: '01234567', jurisdiction: 'England and Wales' });
+    expect(c.contact.phone).toBe('');
+    expect(c.bank).toEqual(['Sort code: 12-34-56', 'Account number: 12345678']);
+    expect(c.moreBanks).toEqual([{ id: 'usd', label: 'USD account', rows: [{ label: 'SWIFT', value: 'ABCDGB2L' }], lines: ['SWIFT: ABCDGB2L'] }]);
+    expect(c.footer).toEqual(['ACME LTD', 'Registered in England and Wales No. 01234567']);
+    expect(c.defaults).toEqual(mine.defaults);
+    expect(c.numbering).toEqual(mine.numbering);
+  });
+
+  it('a French company’s lines are made in French', () => {
+    const { company } = exampleData('2026-10-29');
+    const mine = { ...company, orgId: 'org-1', defaults: { ...company.defaults, language: 'fr' as const } };
+    const c = companyFromOrg({ id: 'org-1', name: 'HRV' }, mine, '', () => 'x', {
+      address_country: 'GB',
+      address_parts: { line1: '1 High Street', town: 'Leeds', postcode: 'LS1 1AA' },
+      bank_rows: [{ label: 'BIC', value: 'X' }],
+    });
+    expect(c.address.at(-1)).toBe('Royaume-Uni');
+    expect(c.bank).toEqual(['BIC : X']);
+  });
+
+  it('a sync writes only the hub’s fields onto the row as it is now', () => {
+    const { company } = exampleData('2026-10-29');
+    const now = { ...company, orgId: 'org-1', updatedAt: 5, numbering: { ...company.numbering, invoice: { pattern: 'INV-{N}', next: 9 } }, contact: { name: 'Me', phone: '1', email: 'a@b' } };
+    const stale = { ...now, numbering: { ...now.numbering, invoice: { pattern: 'OLD-{N}', next: 3 } }, defaults: { ...now.defaults, paymentTerms: 'stale' } };
+    const next = companyFromOrg({ id: 'org-1', name: 'New name', phone: '2' }, stale, '', () => 'x');
+    const out = applyHub(now, next);
+    expect(out.name).toBe('New name');
+    expect(out.contact).toEqual({ name: 'Me', phone: '2', email: '' });
+    expect(out.numbering.invoice).toEqual({ pattern: 'INV-{N}', next: 9 });
+    expect(out.defaults).toEqual(now.defaults);
+    expect(out.updatedAt).toBe(5);
   });
 
   it('knows when the hub has only a name', () => {

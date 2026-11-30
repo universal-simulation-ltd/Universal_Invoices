@@ -1,11 +1,25 @@
 // A signed-in company's details (the hub's My Company → Business details,
-// platform 0318) → a Company in this app. Pure, so it is tested in Node; the
-// logo is fetched separately, because that needs the network and a canvas.
+// platform 0318 + 0354) → a Company in this app. Pure, so it is tested in
+// Node; the logo is fetched separately, because that needs the network and a
+// canvas, and the 0354 columns are read by OrgSync's own query (the SDK's
+// useOrg() selects only 0318's).
+//
+// The split (James, 2026-11-30: "all business details like address and bank
+// details should be tinted blue and they should have to click to the hub to
+// edit … Anything that would only be invoicing specific should remain
+// unsync'd e.g. number format, payment terms etc."):
+//   HUB      name, registered country and its numbers, address and its country,
+//            phone, email, bank accounts (main + more), legal footer, logo.
+//   THIS APP the contact person, what new documents start with (language,
+//            number style, currency, tax, payment terms, validity, due days,
+//            notes, show units / origin), numbering — never touched by a sync.
 
-import { guessCountry } from './business';
-import { defaultTaxNote } from './legal';
+import { formatAddress, type AddressPart, type AddressParts } from './address';
+import { bankLines, companyAutoFooter, guessCountry } from './business';
+import { isCountry } from './countries';
+import { defaultTaxNote, type LegalIdKey, type LegalIds } from './legal';
 import { defaultNumbering } from './numbering';
-import type { Company } from './types';
+import type { BankAccount, BankRow, Company } from './types';
 
 /** The part of the SDK's `Organisation` this reads — all optional until 0318 is applied. */
 export interface OrgDetails {
@@ -22,41 +36,76 @@ export interface OrgDetails {
   bank_details?: string[] | null;
 }
 
-const tidy = (xs: string[] | null | undefined) => (xs ?? []).map((x) => x.trim()).filter(Boolean);
+/**
+ * The hub's structured business details (platform 0354). Null when the hub
+ * has never saved them (a company saved before 0354): then the printed lines
+ * above are used and split here.
+ */
+export interface HubBusiness {
+  address_country?: string | null;
+  address_parts?: AddressParts | null;
+  registered_country?: string | null;
+  legal_ids?: LegalIds | null;
+  bank_rows?: BankRow[] | null;
+  more_banks?: { id?: string; label?: string; rows?: BankRow[] }[] | null;
+  /** true / null = made from the details here, in the document's language; false = `footer_lines`. */
+  footer_auto?: boolean | null;
+  footer_lines?: string[] | null;
+}
+
+/** What OrgSync selects from `organisations` beside useOrg()'s columns. */
+export const HUB_BUSINESS_COLUMNS = 'address_country, address_parts, registered_country, legal_ids, bank_rows, more_banks, footer_auto, footer_lines';
+
+const tidy = (xs: string[] | null | undefined) => (xs ?? []).map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean);
+const str = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
+
+const PARTS: AddressPart[] = ['line1', 'line2', 'town', 'county', 'state', 'postcode'];
+function cleanParts(p: AddressParts | null | undefined): AddressParts | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const out: AddressParts = {};
+  for (const k of PARTS) if (str(p[k])) out[k] = str(p[k]);
+  return Object.keys(out).length ? out : undefined;
+}
+function cleanRows(rows: BankRow[] | null | undefined): BankRow[] {
+  return (Array.isArray(rows) ? rows : []).map((r) => ({ label: str(r?.label), value: str(r?.value) })).filter((r) => r.value);
+}
+function cleanIds(ids: Partial<Record<string, unknown>>): LegalIds | undefined {
+  const out = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, str(v)]).filter(([, v]) => v)) as LegalIds;
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** Whether the hub has anything beyond the name to bring in. */
-export function hasBusinessDetails(org: OrgDetails): boolean {
+export function hasBusinessDetails(org: OrgDetails, hub?: HubBusiness | null): boolean {
   return !!(
     org.legal_name?.trim() ||
     tidy(org.address_lines).length ||
     org.vat_number?.trim() ||
     org.registration_number?.trim() ||
-    tidy(org.bank_details).length
+    org.phone?.trim() ||
+    org.public_email?.trim() ||
+    tidy(org.bank_details).length ||
+    (hub && (cleanParts(hub.address_parts) || hub.registered_country || cleanIds(hub.legal_ids ?? {}) || cleanRows(hub.bank_rows).length || (hub.more_banks ?? []).length))
   );
 }
 
 /**
- * The footer every page carries: the registered name in bold, then the
- * address on one line, then the numbers, then how to reach you — the same
- * order as the Sellsy footer it replaces.
- */
-export function footerFor(org: OrgDetails): string[] {
-  const name = org.legal_name?.trim() || org.name;
-  const address = tidy(org.address_lines).join(' - ');
-  const numbers = [org.registration_number?.trim(), org.vat_number?.trim() && `VAT ${org.vat_number.trim()}`].filter(Boolean).join(' - ');
-  const reach = [org.phone?.trim() && `Tel ${org.phone.trim()}`, org.public_email?.trim(), org.website?.trim()].filter(Boolean).join(' - ');
-  return [name, address, numbers, reach].filter(Boolean) as string[];
-}
-
-/**
  * Fold the hub's details into `existing` (the Company already linked to this
- * org, if there is one) or start a new one. Only what the hub KNOWS is taken:
- * a field the hub leaves blank keeps what was typed here, and the app's own
- * settings — numbering, defaults, the contact person — are never touched.
+ * org, if there is one) or start a new one.
+ *
+ * Once the hub has business details it OWNS them: every business field is
+ * the hub's, a blank included (a number removed on the hub is removed here).
+ * Before it has any — a company with only a name — what was typed here stays.
+ * The app's own settings — numbering, defaults, the contact person — are never
+ * touched. The printed lines (address, bank, footer) are made here, in the
+ * company's document language, from the hub's parts and rows.
  */
-export function companyFromOrg(org: OrgDetails, existing: Company | undefined, contactName: string, makeId: () => string): Company {
-  // A new one's country from the hub's address, so its no-VAT wording is French only for a French company.
-  const country = existing ? undefined : guessCountry({ address: tidy(org.address_lines), footer: [org.vat_number ?? ''] });
+export function companyFromOrg(org: OrgDetails, existing: Company | undefined, contactName: string, makeId: () => string, hub?: HubBusiness | null): Company {
+  const hubCountry = isCountry(hub?.address_country ?? undefined) ? (hub!.address_country as string) : undefined;
+  const hubRegistered = isCountry(hub?.registered_country ?? undefined) ? (hub!.registered_country as string) : undefined;
+  // A new one's country from the hub, else its address, so its no-VAT wording is French only for a French company.
+  const country = existing
+    ? undefined
+    : (hubRegistered ?? hubCountry ?? guessCountry({ address: tidy(org.address_lines), footer: [org.vat_number ?? ''] }));
   const base: Company = existing ?? {
     id: makeId(),
     name: org.name,
@@ -77,60 +126,105 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
       dueDays: 30,
     },
     numbering: defaultNumbering('en'),
-    ...(country ? { country, registeredCountry: country } : {}),
+    ...(country ? { country: hubCountry ?? country, registeredCountry: country } : {}),
     updatedAt: Date.now(),
   };
-  const address = tidy(org.address_lines);
-  const bank = tidy(org.bank_details);
-  return {
-    ...base,
-    orgId: org.id,
-    name: org.legal_name?.trim() || org.name || base.name,
-    address: address.length ? address : base.address,
-    contact: {
-      name: base.contact.name || contactName,
-      phone: org.phone?.trim() || base.contact.phone,
-      email: org.public_email?.trim() || base.contact.email,
-    },
-    bank: bank.length ? bank : base.bank,
-    footer: hasBusinessDetails(org) ? footerFor(org) : base.footer,
-    // The hub's numbers fill the form's boxes too (read-only while they follow it).
-    ...(org.registration_number?.trim() || org.vat_number?.trim()
-      ? {
-          legalIds: {
-            ...base.legalIds,
-            ...(org.registration_number?.trim() ? { registration: org.registration_number.trim() } : {}),
-            ...(org.vat_number?.trim() ? { vat: org.vat_number.trim() } : {}),
-          },
-        }
-      : {}),
-    updatedAt: Date.now(),
+  const name = org.legal_name?.trim() || org.name || base.name;
+  const linked: Company = { ...base, orgId: org.id, name, contact: { ...base.contact, name: base.contact.name || contactName } };
+  if (!hasBusinessDetails(org, hub)) return linked;
+
+  const lang = base.defaults.language;
+  const parts = cleanParts(hub?.address_parts);
+  const addressCountry = hubCountry ?? (parts ? undefined : base.country);
+  const rows = hub?.bank_rows != null ? cleanRows(hub.bank_rows) : undefined;
+  const legalIds = cleanIds({
+    ...(hub?.legal_ids ?? {}),
+    // The 0318 columns are the hub's own record of these two.
+    registration: org.registration_number ?? '',
+    vat: org.vat_number ?? '',
+  });
+  const out: Company = {
+    ...linked,
+    country: addressCountry,
+    registeredCountry: hubRegistered ?? base.registeredCountry ?? addressCountry,
+    addressParts: parts,
+    address: parts ? formatAddress(parts, addressCountry, lang) : tidy(org.address_lines),
+    legalIds,
+    contact: { ...linked.contact, phone: org.phone?.trim() ?? '', email: org.public_email?.trim() ?? '' },
+    bankRows: rows,
+    bank: rows ? bankLines(rows, lang) : tidy(org.bank_details),
+    // Accounts the hub has never listed (before 0354) stay as they were; once it lists them, its list is the list.
+    moreBanks: hub?.more_banks != null ? hub.more_banks.map(hubAccount(lang)).filter((b) => b.label || b.lines.length) : base.moreBanks,
+    footerAuto: hub?.footer_auto !== false,
   };
-}
-
-/** The fields of a Company the hub can own. */
-export type LiveField = 'name' | 'address' | 'phone' | 'email' | 'bank' | 'footer' | 'logo' | 'registration' | 'vat';
-
-/**
- * Which fields follow the hub — the ones it has a value for. A field the hub
- * leaves blank stays yours to type here (James, 2026-10-30: keep the company
- * in sync, "highlight the box to show it's dynamic").
- */
-export function liveFields(org: OrgDetails): Set<LiveField> {
-  const out = new Set<LiveField>(['name']);
-  if (tidy(org.address_lines).length) out.add('address');
-  if (org.phone?.trim()) out.add('phone');
-  if (org.public_email?.trim()) out.add('email');
-  if (tidy(org.bank_details).length) out.add('bank');
-  if (hasBusinessDetails(org)) out.add('footer');
-  if (org.logo_url) out.add('logo');
-  if (org.registration_number?.trim()) out.add('registration');
-  if (org.vat_number?.trim()) out.add('vat');
+  if (!out.country) delete out.country;
+  if (!out.registeredCountry) delete out.registeredCountry;
+  if (!out.addressParts) delete out.addressParts;
+  if (!out.legalIds) delete out.legalIds;
+  if (!out.bankRows) delete out.bankRows;
+  if (!out.moreBanks) delete out.moreBanks;
+  out.footer = out.footerAuto ? companyAutoFooter(out, lang) : tidy(hub?.footer_lines);
   return out;
 }
 
+const hubAccount =
+  (lang: Company['defaults']['language']) =>
+  (b: { id?: string; label?: string; rows?: BankRow[] }, i: number): BankAccount => {
+    const rows = cleanRows(b.rows);
+    return { id: str(b.id) || `hub-${i}`, label: str(b.label), rows, lines: bankLines(rows, lang) };
+  };
+
+/** The fields of a Company the hub can own. */
+export type LiveField =
+  | 'name'
+  | 'address'
+  | 'country'
+  | 'registeredCountry'
+  | 'phone'
+  | 'email'
+  | 'bank'
+  | 'moreBanks'
+  | 'footer'
+  | 'logo'
+  | LegalIdKey;
+
+const ALL_LEGAL: LegalIdKey[] = ['registration', 'vat', 'eori', 'jurisdiction', 'legalForm', 'capital', 'rcs', 'ape', 'court', 'taxNumber', 'directors', 'pan', 'iec', 'state', 'acn'];
+
+/** Every business detail: what a synced (or shared) company takes read-only. */
+export const BUSINESS_FIELDS: readonly LiveField[] = ['name', 'address', 'country', 'registeredCountry', 'phone', 'email', 'bank', 'moreBanks', 'footer', ...ALL_LEGAL];
+
+/**
+ * Which fields follow the hub: every business detail, read-only here and
+ * edited on the hub (James, 2026-11-30). The logo only when the hub has one —
+ * it is Branding, not a business detail.
+ */
+export function liveFields(org: OrgDetails): Set<LiveField> {
+  const out = new Set<LiveField>(BUSINESS_FIELDS);
+  if (org.logo_url) out.add('logo');
+  return out;
+}
+
+/** The Company keys a hub sync writes. Everything else is this app's. */
+const HUB_KEYS = ['orgId', 'name', 'country', 'registeredCountry', 'addressParts', 'address', 'legalIds', 'bankRows', 'bank', 'moreBanks', 'footerAuto', 'footer', 'logo', 'orgLogoUrl'] as const;
+
+const hubPick = (c: Company) => JSON.stringify([...HUB_KEYS.filter((k) => k !== 'logo' && k !== 'orgLogoUrl').map((k) => c[k] ?? null), c.contact.phone, c.contact.email]);
+
 /** Whether syncing `next` over `stored` would change anything the hub owns (the logo is compared by URL, elsewhere). */
 export function hubFieldsDiffer(next: Company, stored: Company): boolean {
-  const pick = (c: Company) => JSON.stringify([c.name, c.address, c.contact.phone, c.contact.email, c.bank, c.footer, c.legalIds?.registration ?? '', c.legalIds?.vat ?? '']);
-  return pick(next) !== pick(stored);
+  return hubPick(next) !== hubPick(stored);
+}
+
+/**
+ * `now` (the row as stored NOW) with the hub's fields from `hub` — and only
+ * those. Numbering, defaults, the contact person and the row's date are
+ * `now`'s, so a sync can never undo an edit or move a counter back, and it
+ * never wins a backup merge over a real edit on another device.
+ */
+export function applyHub(now: Company, hub: Company): Company {
+  const out = { ...now } as Record<string, unknown>;
+  for (const k of HUB_KEYS) {
+    if (hub[k] === undefined) delete out[k];
+    else out[k] = hub[k];
+  }
+  return { ...(out as unknown as Company), contact: { ...now.contact, phone: hub.contact.phone, email: hub.contact.email } };
 }

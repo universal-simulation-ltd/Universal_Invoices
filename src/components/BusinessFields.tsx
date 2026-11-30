@@ -17,8 +17,9 @@ export function FieldBox({ label, hint, children, className = '' }: { label: str
 }
 
 /** The address's lines, laid out for its country: GB number and street, town, county, postcode; FR rue, code postal + ville… */
-export function AddressFields({ country, parts, onChange }: { country: string | undefined; parts: AddressParts; onChange: (p: AddressParts) => void }) {
-  const fields = addressFormat(country).fields;
+export function AddressFields({ country, parts, onChange, readOnly = false }: { country: string | undefined; parts: AddressParts; onChange: (p: AddressParts) => void; readOnly?: boolean }) {
+  // Read-only (from the hub): the lines it has, tinted; an empty optional line is left out.
+  const fields = addressFormat(country).fields.filter((f) => !readOnly || !f.optional || parts[f.key]?.trim());
   return (
     <div className="grid grid-cols-2 gap-2">
       {fields.map((f) => (
@@ -27,7 +28,11 @@ export function AddressFields({ country, parts, onChange }: { country: string | 
             {f.label}
             {f.optional && <span className="text-slate-400 dark:text-slate-500"> (optional)</span>}
           </span>
-          <input className={inputCls} value={parts[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => onChange({ ...parts, [f.key]: e.target.value })} />
+          {readOnly ? (
+            <input className={liveInputCls} value={parts[f.key] ?? ''} readOnly />
+          ) : (
+            <input className={inputCls} value={parts[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => onChange({ ...parts, [f.key]: e.target.value })} />
+          )}
         </label>
       ))}
     </div>
@@ -41,9 +46,11 @@ export function AddressFields({ country, parts, onChange }: { country: string | 
  */
 export function LegalIdFields({ country, ids, onChange, readOnly }: { country: string | undefined; ids: LegalIds; onChange: (ids: LegalIds) => void; readOnly?: ReadonlySet<string> }) {
   const fields = legalIdFields(country);
-  const extra = fields.filter((f) => f.more);
+  // All read-only (from the hub): only what it has — no More to open onto empty boxes.
+  const allFixed = !!readOnly && fields.every((f) => readOnly.has(f.key));
+  const extra = allFixed ? [] : fields.filter((f) => f.more);
   const [more, setMore] = useState(() => extra.some((f) => ids[f.key]?.trim()));
-  const shown = fields.filter((f) => !f.more || more || ids[f.key]?.trim());
+  const shown = fields.filter((f) => !f.more || (more && !allFixed) || ids[f.key]?.trim());
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -76,8 +83,23 @@ export function LegalIdFields({ country, ids, onChange, readOnly }: { country: s
  * they fill one out"). With none yet it starts from the country's usual names;
  * there is always one empty row at the end, and a row with no detail is not printed.
  */
-export function BankRowsInput({ rows, onChange, country }: { rows: BankRow[]; onChange: (rows: BankRow[]) => void; country: string | undefined }) {
+export function BankRowsInput({ rows, onChange, country, readOnly = false }: { rows: BankRow[]; onChange: (rows: BankRow[]) => void; country: string | undefined; readOnly?: boolean }) {
   const listId = useId();
+  if (readOnly) {
+    // From the hub: its rows as they are, tinted — no empty row to type in.
+    const filled = rows.filter((r) => r.value.trim());
+    if (!filled.length) return <input className={liveInputCls} value="" placeholder="None given" readOnly aria-label="Bank details" />;
+    return (
+      <div className="space-y-1.5">
+        {filled.map((r, i) => (
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <input className={liveInputCls} value={r.label} readOnly aria-label={`Bank detail ${i + 1}: name`} />
+            <input className={liveInputCls} value={r.value} readOnly aria-label={`Bank detail ${i + 1}${r.label ? ` (${r.label})` : ''}`} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   const filled = rows.some((r) => r.label.trim() || r.value.trim());
   const base = filled ? rows : bankLabels(country).map((label) => ({ label, value: '' }));
   const last = base[base.length - 1];

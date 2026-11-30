@@ -1,7 +1,7 @@
 import { GrowingTextarea } from '@unisim/sdk';
 import { uid } from '../lib/convert';
 import { defaultNumbering, formatNumber, todayIso } from '../lib/numbering';
-import { KIND_NAMES, KIND_ORDER, type BankAccount, type Company } from '../lib/types';
+import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, taxNameOf, type BankAccount, type Company } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
 import ImagePicker from './ImagePicker';
@@ -225,22 +225,27 @@ export default function CompaniesView() {
                 </Field>
                 <Field label="Currency">
                   <select className={selectCls} value={d.currency} onChange={(e) => setDefaults({ currency: e.target.value as Company['defaults']['currency'] })}>
-                    <option value="EUR">Euro (€)</option>
-                    <option value="GBP">Pound sterling (£)</option>
-                    <option value="USD">US dollar ($)</option>
+                    {CURRENCY_CHOICES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.name}</option>
+                    ))}
                   </select>
                 </Field>
                 <Field label="Tax">
                   <select className={selectCls} value={d.taxMode} onChange={(e) => setDefaults({ taxMode: e.target.value as Company['defaults']['taxMode'] })}>
-                    <option value="export-exempt">No VAT — export</option>
-                    <option value="reverse-charge">No VAT — reverse charge</option>
-                    <option value="standard">VAT on each line</option>
+                    <option value="export-exempt">No {taxNameOf(d)} — export</option>
+                    <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
+                    <option value="standard">{taxNameOf(d)} on each line</option>
                   </select>
                 </Field>
                 {d.taxMode === 'standard' ? (
-                  <Field label="VAT rate %">
-                    <DecimalInput value={d.taxRate} onChange={(v) => setDefaults({ taxRate: v ?? 0 })} />
-                  </Field>
+                  <>
+                    <Field label={`${taxNameOf(d)} rate %`}>
+                      <DecimalInput value={d.taxRate} onChange={(v) => setDefaults({ taxRate: v ?? 0 })} />
+                    </Field>
+                    <Field label="Tax name" hint="GST, Sales tax… Empty is VAT.">
+                      <input className={inputCls} value={d.taxName ?? ''} placeholder="VAT" onChange={(e) => setDefaults({ taxName: e.target.value || undefined })} />
+                    </Field>
+                  </>
                 ) : (
                   <Field label="Exemption wording" className="sm:col-span-2">
                     <input className={inputCls} value={d.taxNote} onChange={(e) => setDefaults({ taxNote: e.target.value })} />

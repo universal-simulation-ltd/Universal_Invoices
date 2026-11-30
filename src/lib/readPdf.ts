@@ -216,9 +216,9 @@ function numberStyleOf(amounts: string[]): NumberStyle {
 }
 
 function currencyOf(text: string): CurrencyCode | undefined {
-  const hit = text.match(/€|£|\$|\bEUR\b|\bGBP\b|\bUSD\b/);
+  const hit = text.match(/€|£|\$|₹|\bEUR\b|\bGBP\b|\bUSD\b|\bINR\b/);
   if (!hit) return undefined;
-  return ({ '€': 'EUR', '£': 'GBP', $: 'USD', EUR: 'EUR', GBP: 'GBP', USD: 'USD' } as const)[hit[0] as '€'];
+  return ({ '€': 'EUR', '£': 'GBP', $: 'USD', '₹': 'INR', EUR: 'EUR', GBP: 'GBP', USD: 'USD', INR: 'INR' } as const)[hit[0] as '€'];
 }
 
 const FR_WORDS = /\b(devis|facture|bon de livraison|objet|désignation|qté|quantité|prix unitaire|total ht|net à payer|échéance|valable|votre contact|conditions de|banque)\b/gi;

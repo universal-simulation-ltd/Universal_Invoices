@@ -6,7 +6,7 @@ import { GrowingTextarea, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
 import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
-import { KIND_NAMES, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
+import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
 import { FRENCH_NOTE_SEEN } from './shownKinds';
@@ -45,7 +45,7 @@ const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   // sections", and "use 'Notes and more' instead as payment terms will go in
   // new payment section"). The id stays `terms` so folded state carries over.
   payment: ['paymentTerms'],
-  terms: ['notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature'],
+  terms: ['notes', 'taxMode', 'currency', 'taxNote', 'taxName', 'language', 'numberStyle', 'signature'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
   from: ['issuer'],
@@ -599,18 +599,28 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
         <>
           <Field label="Tax">
             <select className={selectCls} value={d.taxMode} onChange={(e) => edit('terms', { taxMode: e.target.value as InvoiceDoc['taxMode'] })}>
-              <option value="export-exempt">No VAT — export</option>
-              <option value="reverse-charge">No VAT — reverse charge</option>
-              <option value="standard">VAT on each line</option>
+              <option value="export-exempt">No {taxNameOf(d)} — export</option>
+              <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
+              <option value="standard">{taxNameOf(d)} on each line</option>
             </select>
           </Field>
           <Field label="Currency" hint="Changes the symbol only. To change the amounts too, convert the prices in Advanced options.">
             <select className={selectCls} value={d.currency} onChange={(e) => edit('terms', { currency: e.target.value as InvoiceDoc['currency'] })}>
-              <option value="EUR">Euro (€)</option>
-              <option value="GBP">Pound sterling (£)</option>
-              <option value="USD">US dollar ($)</option>
+              {CURRENCY_CHOICES.map((c) => (
+                <option key={c.code} value={c.code}>{c.name}</option>
+              ))}
             </select>
           </Field>
+          {d.taxMode === 'standard' && (
+            <Field label="Tax name" hint="Printed on the totals: GST 18%. Empty is VAT.">
+              <input className={inputCls} list="invoices-tax-names" value={d.taxName ?? ''} placeholder="VAT" onChange={(e) => edit('terms', { taxName: e.target.value || undefined })} />
+              <datalist id="invoices-tax-names">
+                <option value="VAT" />
+                <option value="GST" />
+                <option value="Sales tax" />
+              </datalist>
+            </Field>
+          )}
           {d.taxMode !== 'standard' && (
             <Field label="Exemption wording" className="sm:col-span-2" hint="Printed under the totals.">
               <input className={inputCls} value={d.taxNote} onChange={(e) => edit('terms', { taxNote: e.target.value })} />

@@ -1,5 +1,5 @@
 import { GrowingTextarea } from '@unisim/sdk';
-import type { DocLine, InvoiceDoc } from '../lib/types';
+import { taxNameOf, type DocLine, type InvoiceDoc } from '../lib/types';
 import ImagePicker, { type PictureChoice } from './ImagePicker';
 import UnitSelect from './UnitSelect';
 import { DecimalInput, DiscountInput, MoneyInput, btnIcon, inputCls, labelCls } from './ui';
@@ -86,8 +86,8 @@ export default function LineFields({
             </label>
             {taxed && (
               <label className="min-w-0">
-                <span className={labelCls}>VAT %</span>
-                <DecimalInput value={line.taxRate} onChange={(taxRate) => onSet({ taxRate })} ariaLabel="VAT rate" placeholder="0" />
+                <span className={labelCls}>{taxNameOf(doc)} %</span>
+                <DecimalInput value={line.taxRate} onChange={(taxRate) => onSet({ taxRate })} ariaLabel={`${taxNameOf(doc)} rate`} placeholder="0" />
               </label>
             )}
             <div className="min-w-0">

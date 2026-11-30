@@ -131,7 +131,7 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
         <span>Description</span>
         <span>Unit</span>
         <span>Price</span>
-        <span>VAT %</span>
+        <span>Tax %</span>
         <span />
       </div>
       {rows.map((p, i) => (
@@ -162,7 +162,7 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
           <div className="col-span-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:contents">
             <UnitSelect value={p.unit} onChange={(unit) => update(p.id, { unit })} />
             <MoneyInput value={p.unitPrice || undefined} onChange={(v) => update(p.id, { unitPrice: v ?? 0 })} style={style} placeholder="Price" ariaLabel="Price" />
-            <DecimalInput value={p.taxRate} onChange={(taxRate) => update(p.id, { taxRate })} placeholder="VAT %" ariaLabel="VAT %" />
+            <DecimalInput value={p.taxRate} onChange={(taxRate) => update(p.id, { taxRate })} placeholder="Tax %" ariaLabel="Tax %" />
           </div>
         </div>
       ))}
@@ -446,7 +446,7 @@ export default function CatalogueView() {
               <Field label="Catalogue price" hint="Give a discount on the document.">
                 <MoneyInput value={p.unitPrice} onChange={(v) => set({ unitPrice: v ?? 0 })} style={style} />
               </Field>
-              <Field label="VAT %">
+              <Field label="Tax %">
                 <DecimalInput value={p.taxRate} onChange={(taxRate) => set({ taxRate })} placeholder="—" />
               </Field>
             </div>

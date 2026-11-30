@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { computeTotals, formatMoney, wantsDecimals } from '@unisim/doc';
-import type { Discount, InvoiceDoc } from '../lib/types';
+import { taxNameOf, type Discount, type InvoiceDoc } from '../lib/types';
 import { DiscountInput } from './ui';
 
 const money = (doc: InvoiceDoc) => {
@@ -20,7 +20,7 @@ export function TotalsFields({ doc, onDiscount }: { doc: InvoiceDoc; onDiscount:
     <dl className="tabular ml-auto max-w-xs space-y-1 text-sm">
       <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
         <dt>
-          <label htmlFor={`doc-discount-${doc.id}`} title="Off the whole document, before VAT: 10% or an amount">
+          <label htmlFor={`doc-discount-${doc.id}`} title={`Off the whole document, before ${taxNameOf(doc)}: 10% or an amount`}>
             Overall discount
           </label>
         </dt>
@@ -41,12 +41,12 @@ export function TotalsFields({ doc, onDiscount }: { doc: InvoiceDoc; onDiscount:
         </>
       )}
       <div className="flex justify-between text-slate-600 dark:text-slate-400">
-        <dt>Total excl. VAT</dt>
+        <dt>Total excl. {taxNameOf(doc)}</dt>
         <dd>{m(totals.net)}</dd>
       </div>
       {(totals.taxes.length ? totals.taxes : [{ rate: 0, tax: 0 }]).map((t) => (
         <div key={t.rate} className="flex justify-between text-slate-600 dark:text-slate-400">
-          <dt>VAT {t.rate}%</dt>
+          <dt>{taxNameOf(doc)} {t.rate}%</dt>
           <dd>{m(t.tax)}</dd>
         </div>
       ))}

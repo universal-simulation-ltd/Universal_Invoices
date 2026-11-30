@@ -53,6 +53,8 @@ export interface CompanyDefaults {
   taxNote: string;
   /** Percent, for `standard`. */
   taxRate: number;
+  /** What the tax is called: "GST" for India. Unset = VAT. */
+  taxName?: string;
   paymentTerms: string;
   notes: string;
   /** Quotes, estimates and proformas: valid-until = date + this. */
@@ -262,6 +264,8 @@ export interface InvoiceDoc {
   currency: CurrencyCode;
   taxMode: TaxMode;
   taxNote: string;
+  /** What the tax is called on the totals: "GST 18%" (@unisim/doc 0.20.0). Unset = VAT. */
+  taxName?: string;
   lines: DocLine[];
   /** Off the whole document, after the lines' own discounts and before tax. */
   discount?: Discount;
@@ -313,6 +317,17 @@ export interface InvoiceDoc {
   updatedAt: number;
 }
 
+/** The tax's name as the screens say it: "GST", or VAT when the document does not name one. */
+export const taxNameOf = (doc: { taxName?: string }) => doc.taxName?.trim() || 'VAT';
+
+/** The currencies a document can be in, for every picker. INR prints as the code: the PDF has no rupee sign. */
+export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
+  { code: 'EUR', name: 'Euro (€)' },
+  { code: 'GBP', name: 'Pound sterling (£)' },
+  { code: 'USD', name: 'US dollar ($)' },
+  { code: 'INR', name: 'Indian rupee (INR)' },
+];
+
 export type VersionReason = 'download' | 'share' | 'sign' | 'manual' | 'convert' | 'restore';
 
 /** A line as a version keeps it: its picture by reference into `versionImages`. */
@@ -324,7 +339,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin',
+  'showUnits', 'showOrigin', 'taxName',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

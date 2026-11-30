@@ -47,6 +47,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     currency: doc.currency,
     taxMode: doc.taxMode,
     taxNote: doc.taxNote.trim() || undefined,
+    taxName: doc.taxName?.trim() || undefined,
     number: doc.number,
     date: doc.date,
     validUntil: doc.validUntil,
@@ -149,6 +150,7 @@ export function newDocument(
     currency: d.currency,
     taxMode: d.taxMode,
     taxNote: d.taxMode === 'standard' ? '' : d.taxNote,
+    ...(d.taxName?.trim() ? { taxName: d.taxName.trim() } : {}),
     lines: [],
     notes: d.notes,
     paymentTerms: d.paymentTerms,
@@ -197,6 +199,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
     currency: source.currency,
     taxMode: source.taxMode,
     taxNote: source.taxNote,
+    ...(source.taxName ? { taxName: source.taxName } : {}),
     lines: source.lines.map((l) => ({ ...l, id: uid() })),
     notes: source.notes,
     paymentTerms: source.paymentTerms,
@@ -411,6 +414,8 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   const printed: unknown[] = [kind, number, date, validUntil, dueDate, subject, issuer, client, lines, discount, notes, paymentTerms, taxMode, taxNote, currency, language, numberStyle, signature];
   // Added 2026-11-11, and only when ticked, so a document signed before then keeps its fingerprint.
   if (doc.showUnits || doc.showOrigin) printed.push({ showUnits: !!doc.showUnits, showOrigin: !!doc.showOrigin });
+  // Added 2026-11-30, likewise only when set.
+  if (doc.taxName?.trim()) printed.push({ taxName: doc.taxName.trim() });
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.
   let a = 0x811c9dc5;

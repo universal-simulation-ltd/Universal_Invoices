@@ -48,7 +48,7 @@ const TAX_NAMES: Record<TaxMode, string> = {
   standard: 'VAT on each line',
 };
 const LANGUAGE_NAMES = { en: 'English', fr: 'French' } as const;
-const CURRENCY_SIGNS: Record<CurrencyCode, string> = { EUR: '€', GBP: '£', USD: '$' };
+const CURRENCY_SIGNS: Record<CurrencyCode, string> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
 
 const lines = (xs: string[]) => xs.join('\n');
 const money = (minor: number | undefined) => (minor === undefined ? null : minor / 100);

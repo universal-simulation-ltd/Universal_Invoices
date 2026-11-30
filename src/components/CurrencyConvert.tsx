@@ -1,14 +1,10 @@
 import { useId, useState } from 'react';
 import { computeTotals, formatMoney } from '@unisim/doc';
 import { convertPrices, type Converted } from '../lib/currencyConvert';
-import type { InvoiceDoc } from '../lib/types';
+import { CURRENCY_CHOICES, type InvoiceDoc } from '../lib/types';
 import { DecimalInput, MoneyInput, btnGhost, btnPrimary, labelCls, selectCls } from './ui';
 
-const CURRENCIES: { code: InvoiceDoc['currency']; name: string }[] = [
-  { code: 'EUR', name: 'Euro (€)' },
-  { code: 'GBP', name: 'Pound sterling (£)' },
-  { code: 'USD', name: 'US dollar ($)' },
-];
+const CURRENCIES = CURRENCY_CHOICES;
 
 /**
  * "Convert the prices to another currency…" under the Currency field (James,
@@ -27,7 +23,7 @@ export interface BankChoice {
   lines: string[];
 }
 
-const SYMBOL: Record<InvoiceDoc['currency'], string> = { EUR: '€', GBP: '£', USD: '$' };
+const SYMBOL: Record<InvoiceDoc['currency'], string> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
 const sameBank = (a: string[], b: string[]) => a.map((x) => x.trim()).filter(Boolean).join('\n') === b.map((x) => x.trim()).filter(Boolean).join('\n');
 
 export default function CurrencyConvert({

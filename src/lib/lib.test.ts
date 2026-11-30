@@ -38,6 +38,10 @@ describe('money input', () => {
     ['€50', 'en', 5000],
     ['60 000', 'fr', 6000000],
     ['-12,5', 'fr', -1250],
+    ['36,00,000', 'en', 360000000],
+    ['INR 36,00,000', 'en', 360000000],
+    ['₹4,25,000.50', 'en', 42500050],
+    ['Rs. 500', 'en', 50000],
   ] as const)('parses %s (%s)', (text, style, minor) => {
     expect(parseMoney(text, style)).toBe(minor);
   });

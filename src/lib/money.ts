@@ -11,7 +11,7 @@ import type { Discount, NumberStyle } from './types';
  * Returns null for anything that is not a number.
  */
 export function parseMoney(input: string, style: NumberStyle): number | null {
-  const cleaned = input.replace(/[\s\u00a0\u202f€£$]/g, '');
+  const cleaned = input.replace(/[\s\u00a0\u202f€£$₹]|INR|Rs\.?/gi, '');
   if (!cleaned) return null;
   if (!/^-?[\d.,]+$/.test(cleaned)) return null;
   const lastComma = cleaned.lastIndexOf(',');

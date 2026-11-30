@@ -270,6 +270,12 @@ export interface InvoiceDoc {
   /** Off the whole document, after the lines' own discounts and before tax. */
   discount?: Discount;
   notes: string;
+  /**
+   * `notes` is written with basic formatting — **bold**, *italic*,
+   * __underline__ (@unisim/doc 0.21.0's notes markup). Set by the notes editor
+   * once they are edited there; notes from before print exactly as typed.
+   */
+  notesMarkup?: true;
   paymentTerms: string;
   /** Undefined = the kind's default (on for quotes, estimates, delivery notes). */
   signature?: boolean;
@@ -339,7 +345,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

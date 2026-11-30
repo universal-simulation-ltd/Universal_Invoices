@@ -14,6 +14,7 @@ import { FRENCH_NOTE_SEEN } from './components/shownKinds';
 import { LegacyPrefsMigration } from './components/LegacyPrefsMigration';
 import { useInvoicesSettings } from './stores/invoicesSettings';
 import { DOCUMENTS_VIEWS, homeFallback, normaliseOrder, shownTabs, TABS } from './lib/tabs';
+import { PANES, PANE_VIEW_ID, paneFallback } from './lib/panes';
 import { OrgSync } from './components/OrgSync';
 import CloudBackup from './components/CloudBackup';
 import SharedDocument from './components/SharedDocument';
@@ -117,6 +118,8 @@ export default function App() {
             <DefaultViewSelect id="home-tab" label="Opens on" fallback={homeFallbackTab} views={TABS.filter((t) => shown.includes(t.value))} />
             {/* The Documents sidebar's twin of the double tap. */}
             <DefaultViewSelect id="documents-kind" label="Documents shows" fallback="all" views={DOCUMENTS_VIEWS} />
+            {/* The document editor's tabs' twin of the double tap. */}
+            <DefaultViewSelect id={PANE_VIEW_ID} label="Documents open on" fallback={paneFallback()} views={PANES} />
             {/* The order, and the eye that hides and shows each tab. */}
             <TabOrderPreference order={tabOrder} onOrder={(order) => useInvoicesSettings.set({ tabOrder: order })} />
             <HideInvoicesPreference />

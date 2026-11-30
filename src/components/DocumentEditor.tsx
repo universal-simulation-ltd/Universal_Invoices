@@ -1,14 +1,15 @@
 import { soldBy } from '../lib/soldBy';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { saveBlob } from '@unisim/media/save';
-import { computeTotals, formatMoney, type BusinessSection } from '@unisim/doc';
-import { GrowingTextarea, useUserPrefs } from '@unisim/sdk';
+import { computeTotals, formatMoney, notesPlainText, type BusinessSection } from '@unisim/doc';
+import { useDefaultView, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
 import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
+import { PANES, PANE_IDS, PANE_VIEW_ID, paneFallback, type Pane } from '../lib/panes';
 import { FRENCH_NOTE_SEEN } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
 import { fileSize, openAttachment } from './attachments';
@@ -20,6 +21,7 @@ import DocumentVersions from './DocumentVersions';
 import LineFields from './LineFields';
 import LinesSummary, { TotalsFields } from './LinesSummary';
 import MoreMenu, { menuItem } from './MoreMenu';
+import NotesEditor from './NotesEditor';
 import PdfPreview from './PdfPreview';
 import ShareLink from './ShareLink';
 import SignDialog, { type Signed } from './SignDialog';
@@ -35,27 +37,34 @@ import { ExampleChip, Field, LinesInput, btnGhost, btnPrimary, card, checkboxCls
  * what changed.
  */
 type SectionId = 'from' | 'document' | 'client' | 'lines' | 'payment' | 'terms';
+// In the order the PDF prints them (James, 2026-11-30: "put the payment
+// details under the notes section (left column) so it matches the live
+// preview order"): Notes and more — the totals, the signature, the notes —
+// then Payment details.
 const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   from: ['issuer'],
   document: ['number', 'date', 'validUntil', 'dueDate', 'subject'],
   client: ['clientId', 'client'],
-  lines: ['lines', 'discount', 'showUnits', 'showOrigin'],
+  lines: ['lines', 'showUnits', 'showOrigin'],
   // Payment details and Notes and more were one section, "Terms and notes",
   // until 2026-11-10 (James: "split terms and notes into two separate
   // sections", and "use 'Notes and more' instead as payment terms will go in
   // new payment section"). The id stays `terms` so folded state carries over.
+  // The totals and the overall discount moved here from Lines on 2026-11-30
+  // (James: "Include totals with notes and more as that is where VAT etc is
+  // defined").
+  terms: ['discount', 'taxMode', 'currency', 'taxNote', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
   payment: ['paymentTerms'],
-  terms: ['notes', 'taxMode', 'currency', 'taxNote', 'taxName', 'language', 'numberStyle', 'signature'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
   from: ['issuer'],
   document: ['document'],
   client: ['client'],
-  lines: ['lines', 'totals'],
+  lines: ['lines'],
+  terms: ['totals', 'signature', 'notes'],
   // `payment` is the payment terms and bank rows (@unisim/doc 0.19.0); `terms`
   // is what older renderers tagged the payment terms with.
   payment: ['payment', 'terms'],
-  terms: ['notes', 'signature'],
 };
 const SECTIONS = Object.keys(FIELDS) as SectionId[];
 const SECTION_TITLES: Record<SectionId, string> = { from: 'From', document: 'Document', client: 'Client', lines: 'Lines', payment: 'Payment details', terms: 'Notes and more' };
@@ -78,8 +87,8 @@ function withFields(doc: InvoiceDoc, from: InvoiceDoc, sections: Iterable<Sectio
 const SECTION_OF = Object.fromEntries(SECTIONS.flatMap((id) => PDF_PARTS[id].map((part) => [part, id]))) as Record<BusinessSection, SectionId>;
 
 /** The parts of the PDF a click edits on the page itself, and the section whose fields open there (lines have their own editor). */
-// The totals open the document-wide discount (2026-11-10), which is the Lines section's.
-const ON_PAGE: Partial<Record<BusinessSection, SectionId>> = { totals: 'lines', issuer: 'from', document: 'document', client: 'client', payment: 'payment', terms: 'payment', notes: 'terms', signature: 'terms' };
+// The totals open the tax, currency and overall discount (Notes and more's since 2026-11-30).
+const ON_PAGE: Partial<Record<BusinessSection, SectionId>> = { totals: 'terms', issuer: 'from', document: 'document', client: 'client', payment: 'payment', terms: 'payment', notes: 'terms', signature: 'terms' };
 const ON_PAGE_PARTS = Object.keys(ON_PAGE) as BusinessSection[];
 
 /**
@@ -91,7 +100,10 @@ const ON_PAGE_PARTS = Object.keys(ON_PAGE) as BusinessSection[];
 export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
   const { companies, clients, products, folders, updateDocument, deleteMany, duplicate, open, saveClient } = useAppStore();
   const company = companies.find((c) => c.id === doc.companyId);
-  const [pane, setPane] = useState<'edit' | 'preview'>('edit');
+  // Live edit, Classic editor or PDF preview (lib/panes.ts).
+  const paneView = useDefaultView<Pane>(PANE_VIEW_ID, paneFallback(), { views: PANE_IDS });
+  const [pane, setPane] = useState<Pane>(paneView.defaultView);
+  const wide = useMedia('(min-width: 1024px)');
   const [customs, setCustoms] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const advancedId = useId();
@@ -210,7 +222,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     const id = SECTION_OF[part];
     if (!id) return;
     setCollapsed((c) => new Set([...c].filter((x) => x !== id)));
-    setPane('edit');
+    setPane('classic');
     setReveal({ id, at: Date.now() });
   };
   useEffect(() => {
@@ -259,6 +271,17 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     else await saveBlob(renderPdf(saved).blob, pdfFileName(saved));
     setShareSignal((n) => n + 1);
   };
+  // Export → Share document, and Share under PDF preview: what is about to be
+  // shared is saved as a version, then the link's panel opens (ShareLink).
+  const share = () => {
+    snapshot('share');
+    setShareSignal((n) => n + 1);
+  };
+  const sign = () => setSigning(renderPdf(save(dirty)).blob);
+  const print = () => {
+    const saved = save(dirty);
+    printPdf(signedCurrent && signedBlob && !dirty.size ? signedBlob : renderPdf(saved).blob);
+  };
 
   // Lines edited on the preview (James, 2026-11-10: "edit directly onto the
   // PDF preview"): the row whose editor is open, and the last one removed,
@@ -285,7 +308,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
   }, [removed]);
   const catalogue = products.filter((p) => soldBy(p, doc.companyId, companies));
   const pictures = cataloguePictures(catalogue, folders);
-  const onPage = useMedia('(min-width: 1024px)') && !signedCurrent;
+  const onPage = wide && !signedCurrent;
   // The page redraws when an edit is saved: on Done, on another row, and when
   // the cursor leaves the editor — as leaving a box in the form does.
   const saveLines = () => {
@@ -590,57 +613,52 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     </div>
   );
 
+  // Notes and more, in the order the PDF prints it: the tax and the totals
+  // (James, 2026-11-30: "Include totals with notes and more as that is where
+  // VAT etc is defined"), the signature, the notes, then how it reads. The
+  // totals alone open from the preview's totals.
+  const totalsBody = d.kind !== 'delivery-note' && (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Tax">
+          <select className={selectCls} value={d.taxMode} onChange={(e) => edit('terms', { taxMode: e.target.value as InvoiceDoc['taxMode'] })}>
+            <option value="export-exempt">No {taxNameOf(d)} — export</option>
+            <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
+            <option value="standard">{taxNameOf(d)} on each line</option>
+          </select>
+        </Field>
+        <Field label="Currency" hint="Changes the symbol only. To change the amounts too, convert the prices in Advanced options.">
+          <select className={selectCls} value={d.currency} onChange={(e) => edit('terms', { currency: e.target.value as InvoiceDoc['currency'] })}>
+            {CURRENCY_CHOICES.map((c) => (
+              <option key={c.code} value={c.code}>{c.name}</option>
+            ))}
+          </select>
+        </Field>
+        {d.taxMode === 'standard' && (
+          <Field label="Tax name" hint="Printed on the totals: GST 18%. Empty is VAT.">
+            <input className={inputCls} list="invoices-tax-names" value={d.taxName ?? ''} placeholder="VAT" onChange={(e) => edit('terms', { taxName: e.target.value || undefined })} />
+            <datalist id="invoices-tax-names">
+              <option value="VAT" />
+              <option value="GST" />
+              <option value="Sales tax" />
+            </datalist>
+          </Field>
+        )}
+        {d.taxMode !== 'standard' && (
+          <Field label="Exemption wording" className="sm:col-span-2" hint="Printed under the totals.">
+            <input className={inputCls} value={d.taxNote} onChange={(e) => edit('terms', { taxNote: e.target.value })} />
+          </Field>
+        )}
+      </div>
+      <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+        <TotalsFields doc={d} onDiscount={(discount) => edit('terms', { discount })} />
+      </div>
+    </div>
+  );
   const termsBody = (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Notes" className="sm:col-span-2">
-        <GrowingTextarea className={`${inputCls} resize-y`} rows={3} value={d.notes} onChange={(e) => edit('terms', { notes: e.target.value })} />
-      </Field>
-      {d.kind !== 'delivery-note' && (
-        <>
-          <Field label="Tax">
-            <select className={selectCls} value={d.taxMode} onChange={(e) => edit('terms', { taxMode: e.target.value as InvoiceDoc['taxMode'] })}>
-              <option value="export-exempt">No {taxNameOf(d)} — export</option>
-              <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
-              <option value="standard">{taxNameOf(d)} on each line</option>
-            </select>
-          </Field>
-          <Field label="Currency" hint="Changes the symbol only. To change the amounts too, convert the prices in Advanced options.">
-            <select className={selectCls} value={d.currency} onChange={(e) => edit('terms', { currency: e.target.value as InvoiceDoc['currency'] })}>
-              {CURRENCY_CHOICES.map((c) => (
-                <option key={c.code} value={c.code}>{c.name}</option>
-              ))}
-            </select>
-          </Field>
-          {d.taxMode === 'standard' && (
-            <Field label="Tax name" hint="Printed on the totals: GST 18%. Empty is VAT.">
-              <input className={inputCls} list="invoices-tax-names" value={d.taxName ?? ''} placeholder="VAT" onChange={(e) => edit('terms', { taxName: e.target.value || undefined })} />
-              <datalist id="invoices-tax-names">
-                <option value="VAT" />
-                <option value="GST" />
-                <option value="Sales tax" />
-              </datalist>
-            </Field>
-          )}
-          {d.taxMode !== 'standard' && (
-            <Field label="Exemption wording" className="sm:col-span-2" hint="Printed under the totals.">
-              <input className={inputCls} value={d.taxNote} onChange={(e) => edit('terms', { taxNote: e.target.value })} />
-            </Field>
-          )}
-        </>
-      )}
-      <Field label="Document language">
-        <select className={selectCls} value={d.language} onChange={(e) => edit('terms', { language: e.target.value as InvoiceDoc['language'] })}>
-          <option value="en">English</option>
-          <option value="fr">Français</option>
-        </select>
-      </Field>
-      <Field label="Numbers look like">
-        <select className={selectCls} value={d.numberStyle} onChange={(e) => edit('terms', { numberStyle: e.target.value as InvoiceDoc['numberStyle'] })}>
-          <option value="fr">163 000,00 €</option>
-          <option value="en">€163,000.00</option>
-        </select>
-      </Field>
-      <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2 dark:text-slate-300">
+    <div className="space-y-4">
+      {totalsBody}
+      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
         <input
           type="checkbox"
           className="h-4 w-4 accent-orange-600"
@@ -649,7 +667,84 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
         />
         Leave space for a signature
       </label>
+      <NotesEditor label="Notes" value={d.notes} markup={!!d.notesMarkup} onChange={(notes) => edit('terms', { notes, notesMarkup: true })} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Document language">
+          <select className={selectCls} value={d.language} onChange={(e) => edit('terms', { language: e.target.value as InvoiceDoc['language'] })}>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+        </Field>
+        <Field label="Numbers look like">
+          <select className={selectCls} value={d.numberStyle} onChange={(e) => edit('terms', { numberStyle: e.target.value as InvoiceDoc['numberStyle'] })}>
+            <option value="fr">163 000,00 €</option>
+            <option value="en">€163,000.00</option>
+          </select>
+        </Field>
+      </div>
     </div>
+  );
+  const termsSummary = [
+    d.kind === 'delivery-note' ? '' : formatMoney(computeTotals(d).gross, d.currency, d.numberStyle, true),
+    notesPlainText(d.notes, !!d.notesMarkup).split('\n')[0],
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  // The page, editable where it is clicked: Live edit, and beside the form in
+  // the Classic editor on a wide screen.
+  const editablePreview = (
+    <PdfPreview
+      doc={doc}
+      highlight={pointed ? PDF_PARTS[pointed] : null}
+      file={signedCurrent ? signedBlob : undefined}
+      hovered={overSection ? PDF_PARTS[overSection] : null}
+      onHover={setOverPart}
+      // A part with no editor on the page (the table's heading) opens its
+      // section in the form — beside the page, so not from Live edit.
+      onPick={pane === 'classic' ? openFromPdf : undefined}
+      parts={{
+        editable: ON_PAGE_PARTS,
+        open: partOpen,
+        onOpen: openPart,
+        onLeave: savePart,
+        editor: partSection && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className={`${sectionTitle} mr-auto`}>{partOpen === 'totals' ? 'Totals' : SECTION_TITLES[partSection]}</h3>
+              {partSection === 'from' ? fromActions : partSection === 'client' ? clientActions : null}
+            </div>
+            {partOpen === 'totals' && totalsBody ? totalsBody : partSection === 'from' ? fromBody : partSection === 'document' ? documentBody : partSection === 'client' ? clientBody : partSection === 'payment' ? paymentBody : termsBody}
+            {partSection === 'from' && <p className="text-xs text-slate-500 dark:text-slate-400">The company’s own details are changed in Your companies.</p>}
+            <div className="flex justify-end">
+              <button type="button" className={btnPrimary} onClick={() => openPart(null)}>
+                Done
+              </button>
+            </div>
+          </div>
+        ),
+      }}
+      lines={{
+        open: lineOpen !== null && lineOpen < d.lines.length ? lineOpen : null,
+        onOpen: openLine,
+        onLeave: saveLines,
+        onMoveTo: moveLine,
+        editor: lineEditor(lineOpen, setLineOpen, () => openLine(null)),
+        add: (
+          <>
+            <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => addLine(blankLine(d.taxMode === 'standard' ? (company?.defaults.taxRate ?? 20) : undefined))}>
+              + Add line
+            </button>
+            {catalogue.length > 0 && (
+              <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => setPicking(true)} aria-haspopup="dialog">
+                + From catalogue
+              </button>
+            )}
+            {removedChip}
+          </>
+        ),
+      }}
+    />
   );
 
   return (
@@ -669,20 +764,37 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             {doc.client.name && <span className="font-normal text-slate-500 dark:text-slate-400"> · {doc.client.name}</span>}
           </div>
         </div>
-        <button
-          type="button"
-          className={btnGhost}
-          onClick={() => {
-            const saved = save(dirty);
-            setSigning(renderPdf(saved).blob);
-          }}
-        >
-          Sign
-        </button>
-        <ShareLink doc={doc} openSignal={shareSignal} pdf={signedCurrent ? signedBlob : undefined} onOpen={() => snapshot('share')} />
-        <button type="button" className={btnPrimary} onClick={() => void download()}>
-          Download PDF
-        </button>
+        {/* Export (James, 2026-11-30: "Have an Export button with - Download
+            PDF, Share document, Sign document"). The link's panel opens under it. */}
+        <div className="relative">
+          <MoreMenu
+            label="Export"
+            trigger={
+              <>
+                Export
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                  <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </>
+            }
+            triggerClass={btnPrimary}
+          >
+            {(close) => (
+              <>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void download(); }}>
+                  Download PDF
+                </button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); share(); }}>
+                  Share document
+                </button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); sign(); }}>
+                  Sign document
+                </button>
+              </>
+            )}
+          </MoreMenu>
+          <ShareLink bare doc={doc} openSignal={shareSignal} pdf={signedCurrent ? signedBlob : undefined} />
+        </div>
         <MoreMenu label="More for this document">
           {(close) => (
             <>
@@ -788,218 +900,198 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
         }
       />
 
-      {/* Phone: one pane at a time. */}
-      <div className="u-tabs w-full lg:hidden" role="tablist" aria-label="Pane">
-        {(['edit', 'preview'] as const).map((p) => (
+      {/* Live edit, Classic editor, PDF preview (lib/panes.ts): tabs on every screen. */}
+      <div className="u-tabs w-full lg:mx-auto lg:max-w-xl" role="tablist" aria-label="View">
+        {PANES.map((p) => (
           <button
-            key={p}
+            key={p.value}
             type="button"
             role="tab"
-            aria-selected={pane === p}
-            onClick={() => setPane(p)}
-            className="u-tab flex-1 justify-center"
+            aria-selected={pane === p.value}
+            {...paneView.buttonProps(p.value, p.label)}
+            onClick={() => {
+              paneView.tap(p.value);
+              setPane(p.value);
+            }}
+            className="u-tab flex-1 justify-center whitespace-nowrap"
           >
-            {p === 'edit' ? 'Edit' : 'Preview'}
+            {p.label}
           </button>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className={`space-y-4 ${pane === 'edit' ? '' : 'hidden lg:block'}`}>
-          {/* From, first (James, 2026-10-30): who the document is from decides
-              everything under it. Not a choice here (2026-10-31): a document
-              comes from the active company, picked in Your companies. */}
-          <Section
-            {...section('from')}
-            title="From"
-            summary={d.issuer.name || 'No company'}
-            actions={fromActions}
-          >
-            {fromBody}
-          </Section>
+      {pane === 'live' && <div className="mx-auto w-full max-w-4xl">{editablePreview}</div>}
 
-          <Section {...section('document')} title="Document" summary={[d.number, d.subject].filter(Boolean).join(' · ')}>
-            {documentBody}
-          </Section>
-
-          <Section
-            {...section('client')}
-            title="Client"
-            summary={d.client.name || 'No client yet'}
-            actions={clientActions}
-          >
-            {clientBody}
-          </Section>
-
-          <Section
-            {...section('lines')}
-            title="Lines"
-            summary={`${d.lines.length} line${d.lines.length === 1 ? '' : 's'}${d.kind === 'delivery-note' ? '' : ` · ${formatMoney(computeTotals(d).gross, d.currency, d.numberStyle, true)}`}`}
-          >
-            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-              {onPage ? 'Click a line to edit it on the preview, or drag it there to move it.' : 'Tap a line to edit it. Under Preview, tap one there, or hold it and drag to move it.'}
+      {pane === 'preview' && (
+        // The PDF as it goes out — no editing on it — and what to do with it.
+        <div className="mx-auto w-full max-w-4xl space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="w-full min-w-0 text-sm text-slate-600 sm:mr-auto sm:w-auto dark:text-slate-400">
+              {signedCurrent ? 'The signed copy, ready to download, print or share.' : 'Ready to download, print or share.'}
             </p>
-            <LinesSummary
-              doc={d}
-              open={onPage ? lineOpen : formLine}
-              editor={onPage ? null : lineEditor(formLine, setFormLine, () => {
-                saveLines();
-                setFormLine(null);
-              })}
-              onOpen={openFromList}
-              onDiscount={(discount) => edit('lines', { discount })}
-              actions={
-                <>
-                  <button type="button" className={btnGhost} onClick={addBlank}>
-                    + Add line
-                  </button>
-                  {catalogue.length > 0 && (
-                    <button type="button" className={btnGhost} onClick={() => setPicking(true)} aria-haspopup="dialog">
-                      + From catalogue
-                    </button>
-                  )}
-                  {!onPage && removedChip}
-                </>
-              }
-            />
-            {/* What each line prints besides its description (James, 2026-11-11):
-                units are off unless asked for; the origin comes from the catalogue. */}
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700 dark:text-slate-300">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className={checkboxCls} checked={!!d.showUnits} onChange={(e) => edit('lines', { showUnits: e.target.checked || undefined })} />
-                Show units
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className={checkboxCls} checked={!!d.showOrigin} onChange={(e) => edit('lines', { showOrigin: e.target.checked || undefined })} />
-                Show the country of origin
-              </label>
-            </div>
-          </Section>
-
-          {d.kind !== 'delivery-note' && (
-            <Section {...section('payment')} title="Payment details" summary={d.paymentTerms || d.issuer.bank[0]}>
-              {paymentBody}
-            </Section>
-          )}
-
-          <Section {...section('terms')} title="Notes and more" summary={d.notes.split('\n')[0]}>
-            {termsBody}
-          </Section>
-
-          {/* Advanced options (James, 2026-11-16: "have an advanced options
-              beneath notes and more and move the currency converter, the
-              upload document and simplified for customs copy options there"). */}
-          <section className={card}>
-            <button
-              type="button"
-              aria-expanded={advanced}
-              aria-controls={advancedId}
-              onClick={() => setAdvanced((a) => !a)}
-              className="-ml-1 flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`shrink-0 text-slate-400 transition-transform ${advanced ? '' : '-rotate-90'}`}>
-                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <h2 className={sectionTitle}>Advanced options</h2>
+            <button type="button" className={btnGhost} onClick={print}>
+              Print
             </button>
-            <div id={advancedId} hidden={!advanced} className="mt-3 space-y-5">
-              {d.kind !== 'delivery-note' && (
-                <CurrencyConvert
-                  doc={d}
-                  banks={banks}
-                  onConvert={(r, where, bank) => {
-                    if (where === 'copy') {
-                      // What is being edited here is saved first, so the copy is of this document as it reads now.
-                      save(dirty);
-                      // In the same project as this one (James, 2026-11-11), so it groups with it.
-                      void duplicate(doc.id, { currency: r.currency, lines: r.lines, discount: r.discount, ...(bank ? { issuer: { ...d.issuer, bank: [...bank] } } : {}) }, true);
-                      return;
-                    }
-                    snapshot('convert');
-                    edit('terms', { currency: r.currency });
-                    edit('lines', { lines: r.lines, discount: r.discount });
-                    if (bank) edit('payment', { issuer: { ...d.issuer, bank: [...bank] } });
-                  }}
-                />
-              )}
-              {d.kind !== 'delivery-note' && d.lines.length > 0 && (
-                <div className="space-y-2">
-                  <button type="button" className={`${btnGhost} text-sm`} aria-expanded={customs} onClick={() => setCustoms((c) => !c)}>
-                    Simplified copy for customs…
-                  </button>
-                  {customs && (
-                    <CustomsCopy
-                      doc={d}
-                      onClose={() => setCustoms(false)}
-                      onMake={(r) => {
-                        // What is being edited is saved first, so the copy is of this document as it reads now.
-                        save(dirty);
-                        setCustoms(false);
-                        void duplicate(doc.id, { lines: r.lines, discount: r.discount }, true);
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-              <UploadStep doc={doc} />
-            </div>
-          </section>
+            <button type="button" className={btnGhost} onClick={share}>
+              Share
+            </button>
+            <button type="button" className={btnPrimary} onClick={() => void download()}>
+              Download PDF
+            </button>
+          </div>
+          <PdfPreview doc={doc} highlight={null} file={signedCurrent ? signedBlob : undefined} />
         </div>
+      )}
 
-        <div className={`${pane === 'preview' ? '' : 'hidden lg:block'}`}>
-          <div className="lg:sticky lg:top-4">
-            <PdfPreview
-              doc={doc}
-              highlight={pointed ? PDF_PARTS[pointed] : null}
-              file={signedCurrent ? signedBlob : undefined}
-              hovered={overSection ? PDF_PARTS[overSection] : null}
-              onHover={setOverPart}
-              onPick={openFromPdf}
-              parts={{
-                editable: ON_PAGE_PARTS,
-                open: partOpen,
-                onOpen: openPart,
-                onLeave: savePart,
-                editor: partSection && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className={`${sectionTitle} mr-auto`}>{partSection === 'lines' ? 'Totals' : SECTION_TITLES[partSection]}</h3>
-                      {partSection === 'from' ? fromActions : partSection === 'client' ? clientActions : null}
-                    </div>
-                    {partSection === 'lines' ? <TotalsFields doc={d} onDiscount={(discount) => edit('lines', { discount })} /> : partSection === 'from' ? fromBody : partSection === 'document' ? documentBody : partSection === 'client' ? clientBody : partSection === 'payment' ? paymentBody : termsBody}
-                    {partSection === 'from' && <p className="text-xs text-slate-500 dark:text-slate-400">The company’s own details are changed in Your companies.</p>}
-                    <div className="flex justify-end">
-                      <button type="button" className={btnPrimary} onClick={() => openPart(null)}>
-                        Done
-                      </button>
-                    </div>
-                  </div>
-                ),
-              }}
-              lines={{
-                open: lineOpen !== null && lineOpen < d.lines.length ? lineOpen : null,
-                onOpen: openLine,
-                onLeave: saveLines,
-                onMoveTo: moveLine,
-                editor: lineEditor(lineOpen, setLineOpen, () => openLine(null)),
-                add: (
+      {pane === 'classic' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            {/* From, first (James, 2026-10-30): who the document is from decides
+                everything under it. Not a choice here (2026-10-31): a document
+                comes from the active company, picked in Your companies. */}
+            <Section
+              {...section('from')}
+              title="From"
+              summary={d.issuer.name || 'No company'}
+              actions={fromActions}
+            >
+              {fromBody}
+            </Section>
+
+            <Section {...section('document')} title="Document" summary={[d.number, d.subject].filter(Boolean).join(' · ')}>
+              {documentBody}
+            </Section>
+
+            <Section
+              {...section('client')}
+              title="Client"
+              summary={d.client.name || 'No client yet'}
+              actions={clientActions}
+            >
+              {clientBody}
+            </Section>
+
+            <Section
+              {...section('lines')}
+              title="Lines"
+              summary={`${d.lines.length} line${d.lines.length === 1 ? '' : 's'}${d.kind === 'delivery-note' ? '' : ` · ${formatMoney(computeTotals(d).gross, d.currency, d.numberStyle, true)}`}`}
+            >
+              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+                {onPage ? 'Click a line to edit it on the preview, or drag it there to move it.' : 'Tap a line to edit it. Under Live edit, tap one on the page, or hold it and drag to move it.'}
+              </p>
+              <LinesSummary
+                doc={d}
+                open={onPage ? lineOpen : formLine}
+                editor={onPage ? null : lineEditor(formLine, setFormLine, () => {
+                  saveLines();
+                  setFormLine(null);
+                })}
+                onOpen={openFromList}
+                actions={
                   <>
-                    <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => addLine(blankLine(d.taxMode === 'standard' ? (company?.defaults.taxRate ?? 20) : undefined))}>
+                    <button type="button" className={btnGhost} onClick={addBlank}>
                       + Add line
                     </button>
                     {catalogue.length > 0 && (
-                      <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => setPicking(true)} aria-haspopup="dialog">
+                      <button type="button" className={btnGhost} onClick={() => setPicking(true)} aria-haspopup="dialog">
                         + From catalogue
                       </button>
                     )}
-                    {removedChip}
+                    {!onPage && removedChip}
                   </>
-                ),
-              }}
-            />
+                }
+              />
+              {/* What each line prints besides its description (James, 2026-11-11):
+                  units are off unless asked for; the origin comes from the catalogue. */}
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700 dark:text-slate-300">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className={checkboxCls} checked={!!d.showUnits} onChange={(e) => edit('lines', { showUnits: e.target.checked || undefined })} />
+                  Show units e.g. day(s), hour(s)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className={checkboxCls} checked={!!d.showOrigin} onChange={(e) => edit('lines', { showOrigin: e.target.checked || undefined })} />
+                  Show the country of origin
+                </label>
+              </div>
+            </Section>
+
+            <Section {...section('terms')} title="Notes and more" summary={termsSummary}>
+              {termsBody}
+            </Section>
+
+            {/* Under Notes and more, as the PDF prints the payment details under the notes. */}
+            {d.kind !== 'delivery-note' && (
+              <Section {...section('payment')} title="Payment details" summary={d.paymentTerms || d.issuer.bank[0]}>
+                {paymentBody}
+              </Section>
+            )}
+
+            {/* Advanced options (James, 2026-11-16: "have an advanced options
+                beneath notes and more and move the currency converter, the
+                upload document and simplified for customs copy options there"). */}
+            <section className={card}>
+              <button
+                type="button"
+                aria-expanded={advanced}
+                aria-controls={advancedId}
+                onClick={() => setAdvanced((a) => !a)}
+                className="-ml-1 flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`shrink-0 text-slate-400 transition-transform ${advanced ? '' : '-rotate-90'}`}>
+                  <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <h2 className={sectionTitle}>Advanced options</h2>
+              </button>
+              <div id={advancedId} hidden={!advanced} className="mt-3 space-y-5">
+                {d.kind !== 'delivery-note' && (
+                  <CurrencyConvert
+                    doc={d}
+                    banks={banks}
+                    onConvert={(r, where, bank) => {
+                      if (where === 'copy') {
+                        // What is being edited here is saved first, so the copy is of this document as it reads now.
+                        save(dirty);
+                        // In the same project as this one (James, 2026-11-11), so it groups with it.
+                        void duplicate(doc.id, { currency: r.currency, lines: r.lines, discount: r.discount, ...(bank ? { issuer: { ...d.issuer, bank: [...bank] } } : {}) }, true);
+                        return;
+                      }
+                      snapshot('convert');
+                      edit('terms', { currency: r.currency, discount: r.discount });
+                      edit('lines', { lines: r.lines });
+                      if (bank) edit('payment', { issuer: { ...d.issuer, bank: [...bank] } });
+                    }}
+                  />
+                )}
+                {d.kind !== 'delivery-note' && d.lines.length > 0 && (
+                  <div className="space-y-2">
+                    <button type="button" className={`${btnGhost} text-sm`} aria-expanded={customs} onClick={() => setCustoms((c) => !c)}>
+                      Simplified copy for customs…
+                    </button>
+                    {customs && (
+                      <CustomsCopy
+                        doc={d}
+                        onClose={() => setCustoms(false)}
+                        onMake={(r) => {
+                          // What is being edited is saved first, so the copy is of this document as it reads now.
+                          save(dirty);
+                          setCustoms(false);
+                          void duplicate(doc.id, { lines: r.lines, discount: r.discount }, true);
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+                <UploadStep doc={doc} />
+              </div>
+            </section>
           </div>
+          {wide && (
+            <div>
+              <div className="lg:sticky lg:top-4">{editablePreview}</div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {picking && (
         <CataloguePicker
@@ -1034,7 +1126,9 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
 
 const TEXT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url', 'number', 'password']);
 
-const isTextBox = (el: Element | null): el is HTMLElement => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && TEXT_TYPES.has(el.type));
+// The notes' formatted box (NotesEditor) is one too: it keeps its edits while the cursor is in it.
+const isTextBox = (el: Element | null): el is HTMLElement =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && TEXT_TYPES.has(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** Whether a section is still being worked in: the cursor is in the box its edit was typed in, or on its Cancel (reached with Tab). */
 function stillIn(section: SectionId, box: Element | null | undefined): boolean {
@@ -1171,4 +1265,37 @@ function ImportedCheck({ doc, onChecked }: { doc: InvoiceDoc; onChecked: () => v
       </button>
     </div>
   );
+}
+
+/**
+ * Print the PDF: from a hidden frame where the browser's own PDF viewer can
+ * print it (Chrome, Edge, Firefox on a computer); elsewhere — Safari, a phone
+ * or tablet — it opens in a new tab, where the viewer's own Print or Share is.
+ */
+function printPdf(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const ua = navigator.userAgent;
+  const touch = navigator.maxTouchPoints > 1 || /Android|iPhone|iPad|iPod/.test(ua);
+  const safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
+  if (touch || safari) {
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  frame.src = url;
+  frame.onload = () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      window.open(url, '_blank', 'noopener');
+    }
+  };
+  document.body.appendChild(frame);
+  setTimeout(() => {
+    frame.remove();
+    URL.revokeObjectURL(url);
+  }, 120_000);
 }

@@ -97,7 +97,18 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   const [draft, setDraft] = useState<T | null>(null);
   const isNew = draft !== null && !rows.some((r) => r.id === draft.id);
   const sel = useSelection(rows.map((r) => r.id));
-  const [closed, setClosed] = useState<Set<string>>(new Set());
+  // Folders start folded to their first product, with "Open more" for the
+  // rest (James, 2026-11-30: "collapse the folders by default - show one item
+  // and then a 'Open more' to open the folder for each group"). The ones
+  // opened this visit:
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const toggleFolder = (id: string) =>
+    setOpened((o) => {
+      const next = new Set(o);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const levels = useMemo(() => {
     const out = new Map<string | null, string[]>([[null, (tree ?? []).map((n) => (n.kind === 'folder' ? n.id : n.row.id))]]);
     for (const n of tree ?? []) if (n.kind === 'folder') out.set(n.id, n.rows.map((r) => r.id));
@@ -105,7 +116,9 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   }, [tree]);
   const { drag, handle } = useArrangeDrag({
     levels,
-    open: (id) => !closed.has(id),
+    // A folded folder still shows its first product, so a drop under its
+    // heading lands above that one, as in an open folder.
+    open: () => true,
     // Dragging a ticked row takes all the ticked ones with it; they are unticked once moved.
     onMove: (id, target) => {
       const many = sel.has(id) && sel.selected.size > 1;
@@ -298,9 +311,12 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                 </div>
               );
             }
-            const open = !closed.has(node.id);
-            // Dropping into a closed or empty folder lights its heading; an open one shows the line.
-            const into = drag?.kind === 'item' && drag.target?.parent === node.id && (!open || !node.rows.length);
+            const open = opened.has(node.id);
+            // Folded: the first product, and the one open for editing if it is further in.
+            const shown = open ? node.rows : node.rows.filter((r, i) => i === 0 || r.id === draft?.id);
+            const more = node.rows.length - shown.length;
+            // Dropping into an empty folder lights its heading; one with products shows the line.
+            const into = drag?.kind === 'item' && drag.target?.parent === node.id && !node.rows.length;
             return (
               <div key={node.id} className="space-y-3">
                 {lineAt(null, node.id)}
@@ -315,43 +331,45 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                       type="button"
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
                       aria-expanded={open}
-                      aria-label={open ? 'Close this folder' : 'Open this folder'}
-                      onClick={() =>
-                        setClosed((c) => {
-                          const next = new Set(c);
-                          if (next.has(node.id)) next.delete(node.id);
-                          else next.add(node.id);
-                          return next;
-                        })
-                      }
+                      aria-label={open ? 'Fold this folder' : 'Open this folder'}
+                      onClick={() => toggleFolder(node.id)}
                     >
                       <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
                     </button>
                     <div className="min-w-0 flex-1">{folderHead?.(node.id, node.rows.length)}</div>
                   </div>
-                  {open && (
-                    <div className="space-y-3 border-l-2 border-slate-200 pl-3 sm:pl-5 dark:border-slate-800">
-                      {node.rows.map((row) => (
+                  <div className="space-y-3 border-l-2 border-slate-200 pl-3 sm:pl-5 dark:border-slate-800">
+                    {shown.map((row) => {
+                      // Folded, a drop under a product lands before the hidden one after it.
+                      const next = node.rows[node.rows.indexOf(row) + 1];
+                      return (
                         <div key={row.id} className="space-y-3">
                           {lineAt(node.id, row.id)}
                           {rowView(row, node.id)}
+                          {next && !shown.includes(next) && lineAt(node.id, next.id)}
                         </div>
-                      ))}
-                      {node.rows.length > 0 && lineAt(node.id, null)}
-                      {!node.rows.length && (
-                        // An empty folder: the Viewfinder with nothing in frame
-                        // (BRANDING.md → Boxes, D · empty), its leading corner
-                        // lighting while rows are dragged over it.
-                        <div
-                          data-drop="into"
-                          data-id={node.id}
-                          className={`u-box u-box--frame u-box--row px-4 py-3 text-left text-sm text-slate-500 dark:text-slate-400 ${into ? 'bg-orange-50 dark:bg-orange-950/30' : 'u-box--empty'}`}
-                        >
-                          {into && carrying > 1 ? `Drop ${carrying} ${plural(noun)} here.` : `Empty. Drag ${plural(noun)} here by their handle.`}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                      );
+                    })}
+                    {more > 0 && (
+                      <button type="button" className={`${btnGhost} u-btn--sm`} aria-expanded={false} onClick={() => toggleFolder(node.id)}>
+                        Open more
+                        <span className="text-slate-500 dark:text-slate-400">· {more}</span>
+                      </button>
+                    )}
+                    {shown.length > 0 && shown[shown.length - 1] === node.rows[node.rows.length - 1] && lineAt(node.id, null)}
+                    {!node.rows.length && (
+                      // An empty folder: the Viewfinder with nothing in frame
+                      // (BRANDING.md → Boxes, D · empty), its leading corner
+                      // lighting while rows are dragged over it.
+                      <div
+                        data-drop="into"
+                        data-id={node.id}
+                        className={`u-box u-box--frame u-box--row px-4 py-3 text-left text-sm text-slate-500 dark:text-slate-400 ${into ? 'bg-orange-50 dark:bg-orange-950/30' : 'u-box--empty'}`}
+                      >
+                        {into && carrying > 1 ? `Drop ${carrying} ${plural(noun)} here.` : `Empty. Drag ${plural(noun)} here by their handle.`}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );

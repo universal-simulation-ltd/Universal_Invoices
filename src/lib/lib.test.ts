@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeTotals, layoutBusinessDoc } from '@unisim/doc';
 import { makeBackup, mergeDataset, parseBackup } from './backup';
-import { convertDocument, duplicateDocument, newDocument, pdfFileName, toBusinessDoc } from './convert';
+import { convertDocument, copyDetails, duplicateDocument, newDocument, pdfFileName, pdfFingerprint, toBusinessDoc } from './convert';
 import { exampleData } from './example';
 import { companyFromOrg, hasBusinessDetails, type OrgDetails } from './fromOrg';
 import { moneyInputValue, parseDecimal, parseMoney } from './money';
@@ -94,6 +94,20 @@ describe('documents', () => {
   it('blank address lines do not print', () => {
     const bd = toBusinessDoc({ ...doc, client: { ...doc.client, address: ['A', '', '  ', 'B'] } });
     expect(bd.client.address).toEqual(['A', 'B']);
+  });
+
+  it('formatted notes print formatted; plain notes print as typed and keep their fingerprint', () => {
+    const plain = { ...doc, notes: 'Prices **exclude** delivery' };
+    expect(toBusinessDoc(plain).notesMarkup).toBeUndefined();
+    const texts = layoutBusinessDoc(toBusinessDoc(plain))[0].ops.flatMap((o) => (o.op === 'text' ? [o.text] : []));
+    expect(texts).toContain('Prices **exclude** delivery');
+    const formatted = { ...doc, notes: 'Prices **exclude** delivery', notesMarkup: true as const };
+    const ops = layoutBusinessDoc(toBusinessDoc(formatted))[0].ops;
+    expect(ops.some((o) => o.op === 'text' && o.text === 'exclude' && o.font === 'helvB')).toBe(true);
+    // Signed before formatted notes existed: the same fingerprint.
+    expect(pdfFingerprint({ ...plain, notesMarkup: undefined })).toBe(pdfFingerprint(plain));
+    expect(pdfFingerprint(formatted)).not.toBe(pdfFingerprint(plain));
+    expect(copyDetails(doc, formatted).notesMarkup).toBe(true);
   });
 
   it('names the file after the number and client, safely', () => {

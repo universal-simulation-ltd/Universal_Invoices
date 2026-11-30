@@ -11,7 +11,8 @@ const money = (doc: InvoiceDoc) => {
 /**
  * The document-wide discount and the totals, as the PDF prints them (@unisim/doc
  * 0.14.0): before tax, a row per rate — VAT 0% when none — then what is due.
- * In the Lines section and in the card a click on the preview's totals opens.
+ * In Notes and more, beside the tax they follow (James, 2026-11-30), and in
+ * the card a click on the preview's totals opens.
  */
 export function TotalsFields({ doc, onDiscount }: { doc: InvoiceDoc; onDiscount: (d: Discount | undefined) => void }) {
   const totals = computeTotals(doc);
@@ -73,7 +74,6 @@ export default function LinesSummary({
   editor,
   onOpen,
   actions,
-  onDiscount,
 }: {
   doc: InvoiceDoc;
   /** The line whose fields are open under its row here, if any. */
@@ -82,7 +82,6 @@ export default function LinesSummary({
   onOpen: (line: number) => void;
   /** + Add line, + From catalogue. */
   actions: ReactNode;
-  onDiscount: (d: Discount | undefined) => void;
 }) {
   const priced = doc.kind !== 'delivery-note';
   const totals = computeTotals(doc);
@@ -126,11 +125,6 @@ export default function LinesSummary({
         </ol>
       )}
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
-      {priced && doc.lines.length > 0 && (
-        <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
-          <TotalsFields doc={doc} onDiscount={onDiscount} />
-        </div>
-      )}
     </div>
   );
 }

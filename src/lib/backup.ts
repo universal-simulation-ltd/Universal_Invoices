@@ -3,6 +3,7 @@
 // `updatedAt` wins per row) rather than replacing: restoring the Mac's backup
 // on the Windows box must not delete what was only ever made on Windows.
 
+import { maxCounters } from './numbering';
 import type { Client, Company, Folder, InvoiceDoc, Product } from './types';
 
 export const BACKUP_APP = 'universal-invoices';
@@ -67,8 +68,20 @@ export function mergeDataset(current: Dataset, incoming: Dataset): { write: Data
     }
     return out;
   };
+  // A company's counters only go forward: the newer row wins, with the higher counter of the two.
+  const byId = new Map(current.companies.map((c) => [c.id, c]));
+  const companies = pick(current.companies, incoming.companies).map((c) => {
+    const numbering = maxCounters(c.numbering, byId.get(c.id)?.numbering);
+    return numbering === c.numbering ? c : { ...c, numbering };
+  });
+  for (const c of incoming.companies) {
+    const have = byId.get(c.id);
+    if (!have || companies.some((x) => x.id === c.id)) continue;
+    const numbering = maxCounters(have.numbering, c.numbering);
+    if (numbering !== have.numbering) companies.push({ ...have, numbering });
+  }
   const write: Dataset = {
-    companies: pick(current.companies, incoming.companies),
+    companies,
     clients: pick(current.clients, incoming.clients),
     products: pick(current.products, incoming.products),
     folders: pick(current.folders, incoming.folders),

@@ -63,6 +63,12 @@ export default function App() {
   // and its dropdowns are inline-styled, so without it they stay light in a
   // dark app while AppMenu's rows go dark.
   const theme = useThemeStore((s) => s.effective);
+  // The phone's status bar and the installed app's title bar follow the theme:
+  // white while the app is light (the default until you choose dark — James,
+  // 2026-11-30: "most invoicing will be done by office staff during the day").
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f172a' : '#ffffff');
+  }, [theme]);
 
   // Each Universal ID has its own rows in this browser, and signed out has
   // its own (lib/store.ts): signing in, out or across loads that account's.

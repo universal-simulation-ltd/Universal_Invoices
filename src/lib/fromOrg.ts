@@ -2,6 +2,8 @@
 // platform 0318) → a Company in this app. Pure, so it is tested in Node; the
 // logo is fetched separately, because that needs the network and a canvas.
 
+import { guessCountry } from './business';
+import { defaultTaxNote } from './legal';
 import { defaultNumbering } from './numbering';
 import type { Company } from './types';
 
@@ -53,6 +55,8 @@ export function footerFor(org: OrgDetails): string[] {
  * settings — numbering, defaults, the contact person — are never touched.
  */
 export function companyFromOrg(org: OrgDetails, existing: Company | undefined, contactName: string, makeId: () => string): Company {
+  // A new one's country from the hub's address, so its no-VAT wording is French only for a French company.
+  const country = existing ? undefined : guessCountry({ address: tidy(org.address_lines), footer: [org.vat_number ?? ''] });
   const base: Company = existing ?? {
     id: makeId(),
     name: org.name,
@@ -65,7 +69,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
       numberStyle: 'en',
       currency: 'EUR',
       taxMode: 'export-exempt',
-      taxNote: 'Exonération de TVA, art. 262 I du CGI',
+      taxNote: defaultTaxNote('export-exempt', country),
       taxRate: 20,
       paymentTerms: '',
       notes: '',
@@ -73,6 +77,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
       dueDays: 30,
     },
     numbering: defaultNumbering('en'),
+    ...(country ? { country, registeredCountry: country } : {}),
     updatedAt: Date.now(),
   };
   const address = tidy(org.address_lines);
@@ -89,12 +94,22 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
     },
     bank: bank.length ? bank : base.bank,
     footer: hasBusinessDetails(org) ? footerFor(org) : base.footer,
+    // The hub's numbers fill the form's boxes too (read-only while they follow it).
+    ...(org.registration_number?.trim() || org.vat_number?.trim()
+      ? {
+          legalIds: {
+            ...base.legalIds,
+            ...(org.registration_number?.trim() ? { registration: org.registration_number.trim() } : {}),
+            ...(org.vat_number?.trim() ? { vat: org.vat_number.trim() } : {}),
+          },
+        }
+      : {}),
     updatedAt: Date.now(),
   };
 }
 
 /** The fields of a Company the hub can own. */
-export type LiveField = 'name' | 'address' | 'phone' | 'email' | 'bank' | 'footer' | 'logo';
+export type LiveField = 'name' | 'address' | 'phone' | 'email' | 'bank' | 'footer' | 'logo' | 'registration' | 'vat';
 
 /**
  * Which fields follow the hub — the ones it has a value for. A field the hub
@@ -109,11 +124,13 @@ export function liveFields(org: OrgDetails): Set<LiveField> {
   if (tidy(org.bank_details).length) out.add('bank');
   if (hasBusinessDetails(org)) out.add('footer');
   if (org.logo_url) out.add('logo');
+  if (org.registration_number?.trim()) out.add('registration');
+  if (org.vat_number?.trim()) out.add('vat');
   return out;
 }
 
 /** Whether syncing `next` over `stored` would change anything the hub owns (the logo is compared by URL, elsewhere). */
 export function hubFieldsDiffer(next: Company, stored: Company): boolean {
-  const pick = (c: Company) => JSON.stringify([c.name, c.address, c.contact.phone, c.contact.email, c.bank, c.footer]);
+  const pick = (c: Company) => JSON.stringify([c.name, c.address, c.contact.phone, c.contact.email, c.bank, c.footer, c.legalIds?.registration ?? '', c.legalIds?.vat ?? '']);
   return pick(next) !== pick(stored);
 }

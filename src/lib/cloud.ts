@@ -14,6 +14,8 @@
 
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import type { Dataset } from './backup';
+import { maxCounters } from './numbering';
+import type { Company } from './types';
 
 export const CLOUD_PRODUCT = 'invoices';
 export const CLOUD_TABLE = 'app_backups';
@@ -116,6 +118,18 @@ export function mergeCloud(local: Dataset, localDeleted: Tombstone[], remote: Cl
       const gone = tomb.get(`${table}:${id}`);
       if (gone !== undefined && gone >= (row.updatedAt ?? 0)) continue;
       const have = mine.get(id);
+      if (table === 'companies' && have) {
+        // A company's counters only go forward, whichever copy is newer
+        // (James, 2026-11-30: a quote number handed out twice after a sync).
+        const here = have as unknown as Company;
+        const copy = row as unknown as Company;
+        const base = (copy.updatedAt ?? 0) > (here.updatedAt ?? 0) ? copy : here;
+        const numbering = maxCounters(base.numbering, base === copy ? here.numbering : copy.numbering);
+        const merged = numbering === base.numbering ? base : { ...base, numbering };
+        if (merged !== here) (write.companies as Company[]).push(merged);
+        if ((here.updatedAt ?? 0) > (copy.updatedAt ?? 0) || merged !== base) localAhead = true;
+        continue;
+      }
       if (!have || (row.updatedAt ?? 0) > (have.updatedAt ?? 0)) (write[table] as unknown[]).push(row);
       else if ((have.updatedAt ?? 0) > (row.updatedAt ?? 0)) localAhead = true;
     }

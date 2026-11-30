@@ -66,7 +66,7 @@ export interface CompanySharePayload {
 }
 
 /** The fields of a received company that follow the owner's — the rest (defaults, numbering) is the recipient's. */
-export const SHARED_FIELDS: ReadonlySet<LiveField> = new Set<LiveField>(['name', 'address', 'phone', 'email', 'bank', 'footer', 'logo']);
+export const SHARED_FIELDS: ReadonlySet<LiveField> = new Set<LiveField>(['name', 'address', 'phone', 'email', 'bank', 'footer', 'logo', 'registration', 'vat']);
 
 // ---- codes: the suite standard (Docs ARCHITECTURE.md → Company codes) ----
 
@@ -234,6 +234,13 @@ export function followShared(mine: Company, payload: CompanySharePayload, update
     bank: [...c.bank],
     moreBanks: c.moreBanks ? structuredClone(c.moreBanks) : undefined,
     footer: [...c.footer],
+    // The business details behind those lines (lib/business.ts) follow too; absent on an owner's older copy.
+    country: c.country,
+    addressParts: c.addressParts ? { ...c.addressParts } : undefined,
+    registeredCountry: c.registeredCountry,
+    legalIds: c.legalIds ? { ...c.legalIds } : undefined,
+    bankRows: c.bankRows ? c.bankRows.map((r) => ({ ...r })) : undefined,
+    footerAuto: c.footerAuto,
     sharedFrom: { ...mine.sharedFrom!, updatedAt },
     updatedAt: now,
   };
@@ -251,7 +258,8 @@ export const forCopy = (products: Product[], copyId: string, mine: Product[] = [
 /** Whether following would change anything (so an unchanged link writes nothing). */
 export function sharedDiffers(mine: Company, payload: CompanySharePayload): boolean {
   const c = payload.company;
-  const pick = (x: Company) => JSON.stringify([x.name, x.logo?.dataUrl, x.address, x.contact.phone, x.contact.email, x.bank, x.moreBanks ?? [], x.footer]);
+  const pick = (x: Company) =>
+    JSON.stringify([x.name, x.logo?.dataUrl, x.address, x.contact.phone, x.contact.email, x.bank, x.moreBanks ?? [], x.footer, x.country, x.registeredCountry, x.legalIds ?? {}]);
   return pick(mine) !== pick(c);
 }
 

@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
           name: 'Universal Invoices',
           short_name: 'Invoices',
           description: 'Quotes, proformas, invoices and delivery notes as clean PDFs. No account, nothing uploaded.',
-          theme_color: '#0f172a',
+          theme_color: '#ffffff',
           background_color: '#f8fafc',
           display: 'standalone',
           start_url: BASE_PATH,

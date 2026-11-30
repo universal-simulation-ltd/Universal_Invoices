@@ -1,42 +1,92 @@
+import { useState } from 'react';
 import { GrowingTextarea } from '@unisim/sdk';
+import { businessDraft, legalCountry, nextTaxNote, withBusinessLines } from '../lib/business';
+import { browserCountry } from '../lib/countries';
 import { uid } from '../lib/convert';
-import { defaultNumbering, formatNumber, todayIso } from '../lib/numbering';
-import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, taxNameOf, type BankAccount, type Company } from '../lib/types';
+import { defaultTaxNote } from '../lib/legal';
+import { catchUpCounters, defaultNumbering, formatNumber, todayIso, wordyPattern } from '../lib/numbering';
+import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
+import { AddressFields, BankRowsInput, FieldBox, LegalIdFields } from './BusinessFields';
+import CountrySelect from './CountrySelect';
 import ImagePicker from './ImagePicker';
 import FromBefore from './FromBefore';
 import { HUB_DETAILS, OrgRestore, useLiveOrg } from './OrgSync';
 import { CompanySharePanel } from './CompanyShare';
 import { saveSpreadsheet } from './exportSheet';
 import RecordList from './RecordList';
-import { DecimalInput, Field, LinesInput, SyncedChip, btnGhost, inputCls, labelCls, liveInputCls, sectionTitle, selectCls } from './ui';
+import { DecimalInput, Field, LinesInput, SyncedChip, btnGhost, btnPrimary, inputCls, labelCls, liveInputCls, sectionTitle, selectCls } from './ui';
 
-const EXPORT_NOTE_FR = 'Exonération de TVA, art. 262 I du CGI';
+/**
+ * The company as its form edits it: the stored row with its business details
+ * split out (lib/business.ts), plus what the form needs to remember and
+ * never saves — the address as it was typed before it was split, and which
+ * kinds' numbering you changed.
+ */
+type Draft = Company & { _addressWas?: string[]; _editedKinds?: BusinessDocKind[] };
 
-function blankCompany(): Company {
+const CURRENCY_FOR: Record<string, CurrencyCode> = { GB: 'GBP', US: 'USD', IN: 'INR' };
+
+function blankCompany(): Draft {
+  // Where this browser is, as a start: the country, its currency and its wording.
+  const country = browserCountry();
+  const fr = country === 'FR';
   return {
     id: uid(),
     name: '',
     address: [],
+    country,
+    registeredCountry: country,
+    addressParts: {},
     contact: { name: '', phone: '', email: '' },
     bank: [],
+    bankRows: [],
     footer: [],
+    footerAuto: true,
     defaults: {
-      language: 'en',
-      numberStyle: 'en',
-      currency: 'EUR',
+      language: fr ? 'fr' : 'en',
+      numberStyle: fr ? 'fr' : 'en',
+      currency: (country && CURRENCY_FOR[country]) || 'EUR',
       taxMode: 'export-exempt',
-      taxNote: EXPORT_NOTE_FR,
+      taxNote: defaultTaxNote('export-exempt', country),
       taxRate: 20,
       paymentTerms: '',
       notes: '',
       validityDays: 180,
       dueDays: 30,
     },
-    numbering: defaultNumbering('en'),
+    numbering: defaultNumbering(fr ? 'fr' : 'en'),
     updatedAt: Date.now(),
   };
+}
+
+/** Opening a company: its details split out of the printed lines, remembering the lines when the split changes them. */
+function prepare(row: Draft): Draft {
+  const { company, split } = businessDraft(row);
+  return split ? { ...company, _addressWas: [...row.address] } : company;
+}
+
+/** The modal "Share this company" opens in (James, 2026-11-30: a Share button after Duplicate). */
+function ShareDialog({ companyId, onClose }: { companyId: string; onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-[1000] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-6"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <div role="dialog" aria-modal aria-label="Share this company" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 shadow-2xl sm:rounded-2xl dark:bg-slate-900">
+        <CompanySharePanel companyId={companyId} />
+        <div className="mt-3 flex justify-end">
+          <button type="button" className={btnPrimary} onClick={onClose} autoFocus>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function CompaniesView() {
@@ -44,21 +94,42 @@ export default function CompaniesView() {
   const { org, liveFor } = useLiveOrg();
   const { active, setActive } = useActiveCompany();
   const mine = ownCompanies(companies);
+  const [sharing, setSharing] = useState<string | null>(null);
   return (
     <div className="space-y-4">
     <OrgRestore />
     <FromBefore />
-    <RecordList<Company>
+    {sharing && <ShareDialog companyId={sharing} onClose={() => setSharing(null)} />}
+    <RecordList<Draft>
       rows={companies}
       noun="company"
       addBelow
       make={blankCompany}
+      prepare={prepare}
+      // Share, after Duplicate: the company's link, in a box over the form.
+      editorActions={(c) =>
+        c.example || c.sharedFrom ? null : (
+          <button type="button" className={btnGhost} onClick={() => setSharing(c.id)}>
+            Share
+          </button>
+        )
+      }
       emptyText="The company your documents come from. Add more than one if you trade under more than one name."
       // The link fields are not in the form: whatever the stored row has now
       // (a link made while the form was open, a copy brought up to date) stays.
       onSave={(c) => {
         const stored = companies.find((x) => x.id === c.id);
-        const draft = { ...c, shareLink: stored?.shareLink, sharedFrom: stored?.sharedFrom };
+        const { _addressWas, _editedKinds, ...rest } = c;
+        void _addressWas;
+        // A counter you did not touch is the stored one as it is NOW: a
+        // document made while this form was open has moved it on.
+        const numbering = Object.fromEntries(
+          KIND_ORDER.map((k) => {
+            const n = _editedKinds?.includes(k) || !stored ? rest.numbering[k] : stored.numbering[k];
+            return [k, { ...n, pattern: wordyPattern(n.pattern) }];
+          }),
+        ) as Company['numbering'];
+        const draft: Company = withBusinessLines({ ...rest, numbering, shareLink: stored?.shareLink, sharedFrom: stored?.sharedFrom }, liveFor(rest));
         if (!draft.shareLink) delete draft.shareLink;
         if (!draft.sharedFrom) delete draft.sharedFrom;
         return saveCompany(draft);
@@ -122,6 +193,16 @@ export default function CompaniesView() {
             <input className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} autoFocus={autoFocus} />
           );
         const back = encodeURIComponent(window.location.href);
+        const legal = legalCountry(c);
+        // The printed lines as they will be saved — for the footer's preview.
+        const printed = withBusinessLines(c, lf);
+        const setRegistered = (registeredCountry: string) =>
+          set({
+            registeredCountry,
+            // The address follows until it is given a country of its own.
+            ...(!c.country || c.country === c.registeredCountry ? { country: registeredCountry } : {}),
+            defaults: { ...d, taxNote: d.taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, d.taxMode, registeredCountry, d.taxName) },
+          });
         return (
           <div className="space-y-6">
             {c.sharedFrom && (
@@ -152,9 +233,15 @@ export default function CompaniesView() {
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Company name" hint="Required. Also the running header on every page.">
-                {text(lf.has('name'), c.name, (name) => set({ name }), true)}
-              </Field>
+              <div className="grid content-start gap-3">
+                <Field label="Company name" hint="Required. Also the running header on every page.">
+                  {text(lf.has('name'), c.name, (name) => set({ name }), true)}
+                </Field>
+                {/* Where it is registered: names its numbers (CRN, SIRET…), its footer and its tax wording. */}
+                <FieldBox label="Registered country" hint="Names the numbers below, and writes the legal footer and the no-VAT wording.">
+                  <CountrySelect value={c.registeredCountry} onChange={setRegistered} ariaLabel="Registered country" />
+                </FieldBox>
+              </div>
               <div>
                 <span className={labelCls}>Logo</span>
                 {lf.has('logo') ? (
@@ -165,10 +252,32 @@ export default function CompaniesView() {
                   <ImagePicker value={c.logo} onChange={(logo) => set({ logo })} maxEdge={1200} label="logo" />
                 )}
               </div>
-              <Field label="Address">
-                <LinesInput rows={5} value={c.address} onChange={(address) => set({ address })} live={lf.has('address')} />
-              </Field>
-              <div className="grid gap-3">
+              <div className="sm:col-span-2">
+                {/* Keyed by country: the More list starts closed again for a new one. */}
+                <LegalIdFields key={legal ?? 'none'} country={legal} ids={c.legalIds ?? {}} onChange={(legalIds) => set({ legalIds })} readOnly={lf} />
+              </div>
+
+              <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Address and contact</h3>
+              <div className="grid content-start gap-3">
+                <FieldBox label="Country">
+                  <CountrySelect value={c.country} onChange={(country) => set({ country })} ariaLabel="Address country" />
+                </FieldBox>
+                {lf.has('address') ? (
+                  <Field label="Address">
+                    <LinesInput rows={5} value={c.address} onChange={() => undefined} live />
+                  </Field>
+                ) : (
+                  <>
+                    <AddressFields country={c.country} parts={c.addressParts ?? {}} onChange={(addressParts) => set({ addressParts })} />
+                    {c._addressWas && (
+                      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                        Split into lines from the address as it was typed — check it before you save. It was: {c._addressWas.filter((l) => l.trim()).join(' / ')}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="grid content-start gap-3">
                 <Field label="Contact name">
                   <input className={inputCls} value={c.contact.name} onChange={(e) => set({ contact: { ...c.contact, name: e.target.value } })} />
                 </Field>
@@ -182,9 +291,13 @@ export default function CompaniesView() {
               <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Bank and legal</h3>
               {/* The main account, and more to pick per document in its From section — kept together. */}
               <div className="space-y-3">
-              <Field label="Bank details" hint="One line each: bank, BIC, IBAN. The account documents use unless you pick another.">
-                <LinesInput rows={3} value={c.bank} onChange={(bank) => set({ bank })} live={lf.has('bank')} />
-              </Field>
+                <FieldBox label="Bank details" hint="The account documents use unless you pick another. A line with no detail is not printed.">
+                  {lf.has('bank') ? (
+                    <LinesInput rows={3} value={c.bank} onChange={() => undefined} live />
+                  ) : (
+                    <BankRowsInput rows={c.bankRows ?? []} onChange={(bankRows) => set({ bankRows })} country={c.country ?? legal} />
+                  )}
+                </FieldBox>
                 {(c.moreBanks ?? []).map((b, i) => {
                   const update = (patch: Partial<BankAccount>) => set({ moreBanks: (c.moreBanks ?? []).map((x, n) => (n === i ? { ...x, ...patch } : x)) });
                   return (
@@ -195,17 +308,54 @@ export default function CompaniesView() {
                           Remove
                         </button>
                       </div>
-                      <LinesInput rows={3} value={b.lines} onChange={(lines) => update({ lines })} placeholder={'Bank\nBIC : …\nIBAN : …'} />
+                      <BankRowsInput rows={b.rows ?? []} onChange={(rows) => update({ rows })} country={c.country ?? legal} />
                     </div>
                   );
                 })}
-                <button type="button" className={btnGhost} onClick={() => set({ moreBanks: [...(c.moreBanks ?? []), { id: uid(), label: '', lines: [] }] })}>
+                <button type="button" className={btnGhost} onClick={() => set({ moreBanks: [...(c.moreBanks ?? []), { id: uid(), label: '', lines: [], rows: [] }] })}>
                   + Another bank account
                 </button>
               </div>
-              <Field label="Legal footer" hint={lf.has('footer') ? 'Made from the hub’s registered name, address, numbers and contact details.' : 'On every page. The first line prints bold — usually the registered name; then SIRET / VAT / RCS.'}>
-                <LinesInput rows={4} value={c.footer} onChange={(footer) => set({ footer })} live={lf.has('footer')} />
-              </Field>
+              <div className="min-w-0">
+                <span className={labelCls}>Legal footer</span>
+                {lf.has('footer') ? (
+                  <>
+                    <LinesInput rows={4} value={c.footer} onChange={() => undefined} live />
+                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Made from the hub’s registered name, address, numbers and contact details.</span>
+                  </>
+                ) : c.footerAuto ? (
+                  <>
+                    {/* Automatic: made from the name, registered country, numbers and address above. */}
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300" aria-live="polite">
+                      {printed.footer.length ? (
+                        printed.footer.map((l, i) => (
+                          <div key={i} className={i === 0 ? 'font-semibold text-slate-900 dark:text-slate-100' : ''}>
+                            {l}
+                          </div>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">Fills in from the company name, numbers and address.</span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Automatic: made from the details above, on every page.</span>
+                      <button type="button" className={`${btnGhost} u-btn--sm`} onClick={() => set({ footerAuto: false, footer: [...printed.footer] })}>
+                        Customise
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <LinesInput rows={4} value={c.footer} onChange={(footer) => set({ footer })} />
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Your own, on every page. The first line prints bold — usually the registered name.</span>
+                      <button type="button" className={`${btnGhost} u-btn--sm`} onClick={() => set({ footerAuto: true })}>
+                        Use the automatic footer
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
             <div>
@@ -231,7 +381,15 @@ export default function CompaniesView() {
                   </select>
                 </Field>
                 <Field label="Tax">
-                  <select className={selectCls} value={d.taxMode} onChange={(e) => setDefaults({ taxMode: e.target.value as Company['defaults']['taxMode'] })}>
+                  <select
+                    className={selectCls}
+                    value={d.taxMode}
+                    onChange={(e) => {
+                      const taxMode = e.target.value as Company['defaults']['taxMode'];
+                      // The wording follows the mode — in French only for a French company.
+                      setDefaults({ taxMode, taxNote: taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, taxMode, legal, d.taxName) });
+                    }}
+                  >
                     <option value="export-exempt">No {taxNameOf(d)} — export</option>
                     <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
                     <option value="standard">{taxNameOf(d)} on each line</option>
@@ -279,26 +437,41 @@ export default function CompaniesView() {
             <div>
               <h3 className={sectionTitle}>Numbering</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {'{YYYY} {MM} {DD}'} are the document’s date; {'{N}'} is the counter ({'{N:5}'} pads it to five digits). “Next” is the number the next one gets.
+                {'{YEAR} {MONTH} {DAY}'} are the document’s date; {'{N}'} is the counter, and {'{N:3}'} pads it to three digits (007).
               </p>
-              <div className="mt-3 space-y-2">
-                {KIND_ORDER.map((k) => {
-                  const n = c.numbering[k];
-                  const setN = (patch: Partial<typeof n>) => set({ numbering: { ...c.numbering, [k]: { ...n, ...patch } } });
-                  return (
-                    <div key={k} className="grid grid-cols-[7rem_minmax(0,1fr)_5rem] items-center gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_6rem_minmax(0,1fr)]">
-                      <span className="text-sm text-slate-700 dark:text-slate-300">{KIND_NAMES[k]}</span>
-                      <input className={inputCls} value={n.pattern} onChange={(e) => setN({ pattern: e.target.value })} aria-label={`${KIND_NAMES[k]} number pattern`} />
-                      <DecimalInput value={n.next} onChange={(v) => setN({ next: Math.max(1, Math.round(v ?? 1)) })} ariaLabel={`Next ${KIND_NAMES[k]} number`} />
-                      <span className="col-span-3 truncate text-xs text-slate-500 sm:col-span-1">→ {formatNumber(n.pattern, todayIso(), n.next)}</span>
+              {(() => {
+                // What the next one really gets: never a number already used (lib/numbering.ts).
+                const ahead = catchUpCounters(c, documents).numbering;
+                const grid = 'grid grid-cols-[6.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_6rem_minmax(0,1fr)]';
+                return (
+                  <div className="mt-3 space-y-2">
+                    <div className={`${grid} text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400`} aria-hidden>
+                      <span />
+                      <span>Pattern</span>
+                      <span className="text-right">Start at</span>
+                      <span className="hidden sm:block">Next number</span>
                     </div>
-                  );
-                })}
-              </div>
+                    {KIND_ORDER.map((k) => {
+                      const n = c.numbering[k];
+                      const setN = (patch: Partial<typeof n>) =>
+                        set({ numbering: { ...c.numbering, [k]: { ...n, ...patch } }, _editedKinds: [...new Set([...(c._editedKinds ?? []), k])] });
+                      const next = Math.max(n.next, ahead[k].next);
+                      return (
+                        <div key={k} className={grid}>
+                          <span className="text-sm text-slate-700 dark:text-slate-300">{KIND_NAMES[k]}</span>
+                          <input className={inputCls} value={wordyPattern(n.pattern)} onChange={(e) => setN({ pattern: e.target.value })} aria-label={`${KIND_NAMES[k]} number pattern`} />
+                          <DecimalInput value={n.next} onChange={(v) => setN({ next: Math.max(1, Math.round(v ?? 1)) })} ariaLabel={`${KIND_NAMES[k]} numbers start at`} />
+                          <span className="col-span-3 truncate text-xs text-slate-500 sm:col-span-1" title={next > n.next ? `${n.next} and up to ${next - 1} are already used` : undefined}>
+                            → {formatNumber(n.pattern, todayIso(), next)}
+                            {next > n.next && <span className="text-slate-400"> (the numbers before are used)</span>}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
-
-            {/* A saved company of your own can be shared by link (CompanyShare.tsx). */}
-            <CompanySharePanel companyId={c.id} />
           </div>
         );
       }}

@@ -44,6 +44,8 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   aside,
   selectionActions,
   addBelow = false,
+  prepare = (row) => row,
+  editorActions,
 }: {
   rows: T[];
   make: () => T;
@@ -92,6 +94,10 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
    * there is none of your own yet (Your companies; James, 2026-11-04).
    */
   addBelow?: boolean;
+  /** The draft a row is edited as, made when it opens (a company's address split into lines). */
+  prepare?: (row: T) => T;
+  /** More buttons after Duplicate in a saved row's editor (a company's Share). */
+  editorActions?: (draft: T) => ReactNode;
 }) {
   const [dropOn, setDropOn] = useState<string | null>(null);
   const [draft, setDraft] = useState<T | null>(null);
@@ -126,7 +132,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
 
   useEffect(() => {
     if (!startNew) return;
-    setDraft(make());
+    setDraft(prepare(make()));
     onStarted?.();
     // Once, when asked: `make` and `onStarted` are fresh closures every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,12 +172,13 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
             className={btnGhost}
             onClick={async () => {
               const copy = await onDuplicate(d);
-              if (copy) setDraft(structuredClone(copy));
+              if (copy) setDraft(prepare(structuredClone(copy)));
             }}
           >
             Duplicate
           </button>
         )}
+        {!isNew && editorActions?.(d)}
         {!isNew && (
           <button
             type="button"
@@ -211,7 +218,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
         <button
           type="button"
           disabled={draft !== null}
-          onClick={() => setDraft(structuredClone(row))}
+          onClick={() => setDraft(prepare(structuredClone(row)))}
           onDragOver={
             onDropFiles &&
             ((e) => {
@@ -254,7 +261,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
       type="button"
       className={addBelow && rows.some((r) => !r.example) ? btnGhost : btnPrimary}
       disabled={draft !== null || !!adding}
-      onClick={() => (onAdd ? onAdd() : setDraft(make()))}
+      onClick={() => (onAdd ? onAdd() : setDraft(prepare(make())))}
     >
       <Key>
         <PlusIcon />

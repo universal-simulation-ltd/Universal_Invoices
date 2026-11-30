@@ -19,6 +19,7 @@
 // Pure, so the tests run it in Node.
 
 import { arrange, flatten } from './arrange';
+import { alpha3, countryFromText } from './countries';
 import { uid } from './convert';
 import { defaultNumbering } from './numbering';
 import type { Dataset } from './backup';
@@ -140,11 +141,18 @@ const COMPANY_COLUMNS: Column<Company>[] = [
   { header: 'Email', width: 24, get: (c) => c.contact.email },
   { header: 'Bank details', width: 30, get: (c) => lines(c.bank) },
   { header: 'Legal footer', width: 40, get: (c) => lines(c.footer) },
+  // The business details (2026-11-30): the address's country and where it is registered, as GBR, FRA…
+  { header: 'Country', width: 9, get: (c) => (c.country ? alpha3(c.country) : null) },
+  { header: 'Registered country', width: 9, get: (c) => (c.registeredCountry ? alpha3(c.registeredCountry) : null) },
+  { header: 'Registration number', width: 18, get: (c) => c.legalIds?.registration ?? null },
+  { header: 'VAT number', width: 18, get: (c) => c.legalIds?.vat ?? null },
+  { header: 'EORI number', width: 18, get: (c) => c.legalIds?.eori ?? null },
   { header: 'Language', width: 10, get: (c) => LANGUAGE_NAMES[c.defaults.language] },
   { header: 'Numbers look like', width: 12, get: (c) => LANGUAGE_NAMES[c.defaults.numberStyle] },
   { header: 'Currency', width: 9, get: (c) => c.defaults.currency },
   { header: 'Tax', width: 22, get: (c) => TAX_NAMES[c.defaults.taxMode] },
   { header: 'VAT rate %', width: 9, get: (c) => c.defaults.taxRate },
+  { header: 'Tax name', width: 10, get: (c) => c.defaults.taxName ?? null },
   { header: 'Exemption wording', width: 30, get: (c) => c.defaults.taxNote },
   { header: 'Payment terms', width: 20, get: (c) => c.defaults.paymentTerms },
   { header: 'Notes', width: 24, get: (c) => c.defaults.notes },
@@ -200,6 +208,7 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'Currency', width: 9, get: (d) => d.currency },
   { header: 'Discount', width: 10, get: (d) => discountCell(d.discount) },
   { header: 'Tax', width: 22, get: (d) => TAX_NAMES[d.taxMode] },
+  { header: 'Tax name', width: 10, get: (d) => d.taxName ?? null },
   { header: 'Exemption wording', width: 30, get: (d) => d.taxNote },
   { header: 'Payment terms', width: 20, get: (d) => d.paymentTerms },
   { header: 'Notes', width: 24, get: (d) => d.notes },
@@ -392,6 +401,8 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
 
   // Companies first: documents need them.
   const companies = new Map(current.companies.map((c) => [c.id, c]));
+  // Columns a sheet from before 2026-11-30 does not have: their values stay as they are here.
+  const companyHas = (h: string) => hasColumn(sheets, SHEETS.companies, h);
   for (const r of rowsOf(sheets, SHEETS.companies)) {
     const id = idOf(r) || makeId();
     const old = companies.get(id);
@@ -414,6 +425,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.defaults.currency ?? 'EUR'),
         taxMode: oneOf(r('Tax'), TAX_NAMES, old?.defaults.taxMode ?? 'export-exempt'),
         taxRate: toNumber(r('VAT rate %')) ?? old?.defaults.taxRate ?? 20,
+        taxName: companyHas('Tax name') ? optional(str(r('Tax name'))) : old?.defaults.taxName,
         taxNote: str(r('Exemption wording')),
         paymentTerms: str(r('Payment terms')),
         notes: str(r('Notes')),
@@ -432,6 +444,24 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       updatedAt: now,
     };
     if (!next.example) delete next.example;
+    if (next.defaults.taxName === undefined) delete next.defaults.taxName;
+    for (const [header, key] of [['Country', 'country'], ['Registered country', 'registeredCountry']] as const) {
+      if (!companyHas(header)) continue;
+      const code = countryFromText(str(r(header)));
+      if (code) next[key] = code;
+      else delete next[key];
+    }
+    const ids = { ...old?.legalIds };
+    for (const [header, key] of [['Registration number', 'registration'], ['VAT number', 'vat'], ['EORI number', 'eori']] as const) {
+      if (!companyHas(header)) continue;
+      const value = str(r(header));
+      if (value) ids[key] = value;
+      else delete ids[key];
+    }
+    if (Object.keys(ids).length) next.legalIds = ids;
+    else delete next.legalIds;
+    // A footer changed in the sheet is your own from now on.
+    if (old?.footerAuto && !same(old.footer, next.footer)) delete next.footerAuto;
     companies.set(id, settle('companies', old, next));
   }
 
@@ -503,6 +533,8 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
 
   const documents = new Map(current.documents.map((d) => [d.id, d]));
   const docRows = rowsOf(sheets, SHEETS.documents);
+  // No Tax name column (a sheet from before 2026-11-30) keeps the name a document has.
+  const taxNameColumn = hasColumn(sheets, SHEETS.documents, 'Tax name');
   for (const r of docRows) {
     const givenId = idOf(r);
     const id = givenId || makeId();
@@ -608,6 +640,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency),
       taxMode: oneOf(r('Tax'), TAX_NAMES, old?.taxMode ?? company.defaults.taxMode),
       taxNote: str(r('Exemption wording')),
+      taxName: taxNameColumn ? optional(str(r('Tax name'))) : old?.taxName,
       lines: docLines,
       discount: toDiscount(r('Discount')),
       notes: str(r('Notes')),
@@ -622,7 +655,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       if (contact.name || contact.role || contact.email) next.client.contact = contact;
     }
     delete next.example;
-    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount'] as const) if (next[k] === undefined) delete next[k];
+    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName'] as const) if (next[k] === undefined) delete next[k];
     if (next.issuer.logo === undefined) delete next.issuer.logo;
     documents.set(id, settle('documents', old, next));
   }

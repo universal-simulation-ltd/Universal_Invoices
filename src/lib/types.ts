@@ -11,7 +11,9 @@ import type {
   TaxMode,
 } from '@unisim/doc';
 
+import type { AddressParts } from './address';
 import type { CompanyShareLink, SharedFrom } from './companyShare';
+import type { LegalIds } from './legal';
 
 export type { BusinessDocLanguage, CurrencyCode, NumberStyle, TaxMode };
 
@@ -39,7 +41,11 @@ export interface StoredImage {
 }
 
 export interface Numbering {
-  /** Tokens: {YYYY} {YY} {MM} {DD} {N} {N:5} (zero-padded to 5). */
+  /**
+   * Tokens: {YEAR} {MONTH} {DAY} {N} {N:3} (zero-padded to 3), and {YEAR:2}
+   * for the last two digits of the year. The short codes from before
+   * 2026-11-30 — {YYYY} {YY} {MM} {DD} — still work (lib/numbering.ts).
+   */
   pattern: string;
   /** The number the NEXT document of this kind gets. */
   next: number;
@@ -67,11 +73,20 @@ export interface CompanyDefaults {
   showOrigin?: boolean;
 }
 
+/** One line of bank details: "Sort code" | "12-34-56". */
+export interface BankRow {
+  label: string;
+  value: string;
+}
+
 export interface BankAccount {
   id: string;
   /** What it is called in the list: "USD account", "Barclays". Not printed. */
   label: string;
+  /** As printed — made from `rows` on save when there are rows. */
   lines: string[];
+  /** Name | detail (lib/business.ts). Absent = `lines` as typed. */
+  rows?: BankRow[];
 }
 
 /** A company you send documents from. You may have more than one. */
@@ -104,6 +119,23 @@ export interface Company {
    */
   moreBanks?: BankAccount[];
   footer: string[];
+  // ── Business details (2026-11-30; lib/business.ts). The printed `address`,
+  // `bank` and `footer` above are MADE from these on save, so everything that
+  // prints or compares those lines is unchanged. Each is optional: a company
+  // saved before has none, and its lines are split into them when its form
+  // opens (and only saved if you save).
+  /** The address's country, ISO alpha-2 ("GB"). */
+  country?: string;
+  /** The address line by line, laid out for `country` (lib/address.ts). */
+  addressParts?: AddressParts;
+  /** Where the company is registered, ISO alpha-2. Sets the number labels, the footer and the tax wording. */
+  registeredCountry?: string;
+  /** Registration, VAT, EORI and the country's other numbers (lib/legal.ts). */
+  legalIds?: LegalIds;
+  /** The main account as Name | detail rows. */
+  bankRows?: BankRow[];
+  /** The legal footer is made from the details (lib/legal.ts `autoFooter`); unset = `footer` as typed. */
+  footerAuto?: boolean;
   defaults: CompanyDefaults;
   numbering: Record<BusinessDocKind, Numbering>;
   /**

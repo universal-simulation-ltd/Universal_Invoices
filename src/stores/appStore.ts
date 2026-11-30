@@ -10,8 +10,8 @@ import { exampleData } from '../lib/example';
 import { exportXlsx, planImport, selectionFor } from '../lib/spreadsheet';
 import type { CloudMerge } from '../lib/cloud';
 import { recordDeleted } from '../lib/deletions';
-import { todayIso } from '../lib/numbering';
-import { getScope, loadAll, put, putMany, remove, removeMany, setScope, type Rows, type Table } from '../lib/store';
+import { catchUpCounters, maxCounters, todayIso } from '../lib/numbering';
+import { getOne, getScope, loadAll, put, putMany, remove, removeMany, setScope, type Rows, type Table } from '../lib/store';
 import type { Attachment, BusinessDocKind, Client, Company, Folder, InvoiceDoc, JourneyMark, Product } from '../lib/types';
 
 export type Tab = 'documents' | 'clients' | 'catalogue' | 'companies';
@@ -219,6 +219,24 @@ export const useAppStore = create<AppState>((set, get) => {
     if (isNew && !row.example) await dropExample(table);
   }
 
+  /**
+   * The company about to number a document, every counter moved past the
+   * numbers already used: its documents' here, and the counter this browser
+   * has stored (another tab may have moved it). A number is never handed out
+   * twice (James, 2026-11-30).
+   */
+  async function counted(company: Company): Promise<Company> {
+    let c = catchUpCounters(company, get().documents);
+    try {
+      const stored = await getOne('companies', company.id);
+      const numbering = stored ? maxCounters(c.numbering, stored.numbering) : c.numbering;
+      if (numbering !== c.numbering) c = { ...c, numbering };
+    } catch {
+      /* storage blocked: the documents here are enough */
+    }
+    return c;
+  }
+
   /** A new document is in: store it with its company's advanced counter, open it, drop the example document. */
   async function added(doc: InvoiceDoc, company: Company) {
     set({ documents: [...get().documents, doc], companies: upsert(get().companies, company), openId: doc.id, tab: 'documents' });
@@ -338,7 +356,13 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ products: p.reduce(upsert, products), folders: f.reduce(upsert, folders) });
       await putMany({ products: p, folders: f });
     },
-    syncCompany: (c) => saveRow('companies', c),
+    // The hub and a link never number anything: the counters stay as they are
+    // NOW, not as they were when the sync began (a logo fetch can take a while,
+    // and a document made meanwhile must keep its advance).
+    syncCompany: (c) => {
+      const now = get().companies.find((x) => x.id === c.id);
+      return saveRow('companies', now ? { ...c, numbering: maxCounters(now.numbering, c.numbering) } : c);
+    },
     takeShared: async (company, rows) => {
       const s = get();
       set({
@@ -431,7 +455,7 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         return;
       }
-      const { doc, company: next } = newDocument(kind, company, todayIso());
+      const { doc, company: next } = newDocument(kind, await counted(company), todayIso());
       await added(doc, next);
     },
     updateDocument: (doc) => {
@@ -451,7 +475,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const source = get().documents.find((d) => d.id === id);
       const company = source && get().companies.find((c) => c.id === source.companyId);
       if (!source || !company) return;
-      const { doc, company: next } = (fresh ? freshDocument : convertDocument)(source, kind, company, todayIso());
+      const { doc, company: next } = (fresh ? freshDocument : convertDocument)(source, kind, await counted(company), todayIso());
       await added(doc, next);
     },
     copyDetailsFrom: (id, sourceId) => {
@@ -467,7 +491,7 @@ export const useAppStore = create<AppState>((set, get) => {
         company = companyFromRead(read);
         made = true;
       }
-      const result = importedDocument(read, company, file, fallbackKind, todayIso());
+      const result = importedDocument(read, made ? company : await counted(company), file, fallbackKind, todayIso());
       const doc = { ...result.doc, lines: withCataloguePictures(result.doc.lines, get().products) };
       const next = result.company;
       await added(doc, next);
@@ -518,7 +542,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const source = get().documents.find((d) => d.id === id);
       const company = source && get().companies.find((c) => c.id === source.companyId);
       if (!source || !company) return;
-      const { doc, company: next } = duplicateDocument(patch ? { ...source, ...patch } : source, company, todayIso(), sameProject);
+      const { doc, company: next } = duplicateDocument(patch ? { ...source, ...patch } : source, await counted(company), todayIso(), sameProject);
       await added(doc, next);
     },
 
@@ -530,7 +554,8 @@ export const useAppStore = create<AppState>((set, get) => {
         const key = journeyOf(d, s.documents).root.id;
         byProject.set(key, [...(byProject.get(key) ?? []), d]);
       }
-      let companies = s.companies;
+      const ticked = new Set(picked.map((d) => d.companyId));
+      let companies = await Promise.all(s.companies.map((c) => (ticked.has(c.id) ? counted(c) : c)));
       const made: InvoiceDoc[] = [];
       for (const group of byProject.values()) {
         const out = duplicateJourney(group, companies, todayIso());

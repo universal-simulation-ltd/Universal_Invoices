@@ -70,6 +70,11 @@ export async function loadAll(account: string | null = scope): Promise<{ [K in T
   return out;
 }
 
+/** One row, as this browser has it now — another tab may have changed it since this one loaded. */
+export async function getOne<K extends Table>(table: K, id: string): Promise<Rows[K] | undefined> {
+  return (await run(table, 'readonly', (t) => t.objectStore(table).get(id))) as Rows[K] | undefined;
+}
+
 export async function put<K extends Table>(table: K, row: Rows[K]): Promise<void> {
   await run(table, 'readwrite', (t) => t.objectStore(table).put(row));
 }

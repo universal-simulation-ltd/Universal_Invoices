@@ -9,6 +9,7 @@ import { renderPdf } from '../lib/pdf';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
+import { legalCountry, nextTaxNote } from '../lib/business';
 import { FRENCH_NOTE_SEEN } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
 import { fileSize, openAttachment } from './attachments';
@@ -598,7 +599,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       {d.kind !== 'delivery-note' && (
         <>
           <Field label="Tax">
-            <select className={selectCls} value={d.taxMode} onChange={(e) => edit('terms', { taxMode: e.target.value as InvoiceDoc['taxMode'] })}>
+            <select className={selectCls} value={d.taxMode} onChange={(e) => { const taxMode = e.target.value as InvoiceDoc['taxMode']; edit('terms', { taxMode, ...(taxMode === 'standard' ? {} : { taxNote: nextTaxNote(d.taxNote, taxMode, company && legalCountry(company), d.taxName) }) }); }}>
               <option value="export-exempt">No {taxNameOf(d)} — export</option>
               <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
               <option value="standard">{taxNameOf(d)} on each line</option>

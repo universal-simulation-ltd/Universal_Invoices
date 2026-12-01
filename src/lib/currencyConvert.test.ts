@@ -111,6 +111,17 @@ describe('convertPrices — rounding each price', () => {
     expect(r.lines[1].unitPrice).toBe(9_000_000);
     expect(r.lines[1].discount).toEqual({ amount: 100_000 });
   });
+  it('up: unit price x quantity is each line total, and the lines add up to the total', () => {
+    // The Vezora headset quote: 795 x 12, 750 x 12, 750 x 1 GBP, at 120, up to INR 1,000.
+    const doc = proforma([line(79_500, 12), line(75_000, 12), line(75_000, 1)], { currency: 'GBP' });
+    const r = convertPrices(doc, 'INR', { rate: 120 }, 1000, true)!;
+    const t = computeTotals({ ...doc, lines: r.lines, discount: r.discount });
+    expect(r.lines.map((l) => l.unitPrice)).toEqual([9_600_000, 9_000_000, 9_000_000]);
+    r.lines.forEach((l, i) => expect(t.lines[i]).toBe(l.unitPrice * l.quantity));
+    expect(t.lines).toEqual([115_200_000, 108_000_000, 9_000_000]);
+    expect(t.gross).toBe(232_200_000);
+    expect(r.total).toBe(t.gross);
+  });
   it('no rounding is the old behaviour', () => {
     const doc = proforma([line(79_500, 12)], { currency: 'GBP' });
     expect(convertPrices(doc, 'INR', { rate: 1.234 }, 0)!.lines[0].unitPrice).toBe(98_103);

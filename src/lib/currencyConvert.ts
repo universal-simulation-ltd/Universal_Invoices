@@ -20,8 +20,18 @@ export interface Converted {
   total: number;
 }
 
-const scaleDiscount = (d: Discount | undefined, rate: number): Discount | undefined =>
-  d && 'amount' in d ? { amount: Math.round(d.amount * rate) } : d;
+/**
+ * Round a converted amount (minor units) to the nearest `step` in major units:
+ * 1000 makes INR 95,400 into INR 95,000 (James, 2026-12-01: "convert to nearest
+ * 1XXX as option"). No step, or a step under one cent, rounds to the cent.
+ */
+export const roundTo = (minor: number, step?: number): number => {
+  const unit = step && step > 0 ? Math.round(step * 100) : 1;
+  return unit > 1 ? Math.round(minor / unit) * unit : Math.round(minor);
+};
+
+const scaleDiscount = (d: Discount | undefined, rate: number, step?: number): Discount | undefined =>
+  d && 'amount' in d ? { amount: roundTo(d.amount * rate, step) } : d;
 
 /**
  * Every amount on `doc` times the rate. With a target total, the rate is
@@ -29,17 +39,31 @@ const scaleDiscount = (d: Discount | undefined, rate: number): Discount | undefi
  * new total a few cents out: then a line's unit price moves by a few cents
  * (see `landOn`), so the total is exactly what was asked for wherever that is
  * possible. Null when there is nothing to convert or the input is not usable.
+ *
+ * `round` (major units, e.g. 1000): each converted price and amount discount
+ * goes to the nearest multiple instead of the cent. Round prices win over an
+ * exact total, so with a target total the result lands near it, not on it.
  */
-export function convertPrices(doc: InvoiceDoc, currency: InvoiceDoc['currency'], by: ConvertBy): Converted | null {
+export function convertPrices(
+  doc: InvoiceDoc,
+  currency: InvoiceDoc['currency'],
+  by: ConvertBy,
+  round?: number,
+): Converted | null {
   const before = computeTotals(doc).gross;
   const rate = 'rate' in by ? by.rate : before > 0 ? by.total / before : NaN;
   if (!Number.isFinite(rate) || rate <= 0) return null;
 
-  let lines: DocLine[] = doc.lines.map((l) => ({ ...l, unitPrice: Math.round(l.unitPrice * rate), discount: scaleDiscount(l.discount, rate) }));
-  const discount = scaleDiscount(doc.discount, rate);
+  const step = round && round > 0.01 ? round : undefined;
+  let lines: DocLine[] = doc.lines.map((l) => ({
+    ...l,
+    unitPrice: roundTo(l.unitPrice * rate, step),
+    discount: scaleDiscount(l.discount, rate, step),
+  }));
+  const discount = scaleDiscount(doc.discount, rate, step);
   const totalOf = (ls: DocLine[]) => computeTotals({ ...doc, lines: ls, discount }).gross;
 
-  if ('total' in by) lines = landOn(Math.round(by.total), lines, totalOf);
+  if ('total' in by && !step) lines = landOn(Math.round(by.total), lines, totalOf);
 
   return { currency, lines, discount, rate, total: totalOf(lines) };
 }

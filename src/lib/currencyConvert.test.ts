@@ -81,3 +81,30 @@ describe('convertPrices — landing on the total', () => {
     expect(Math.abs(r.total - 9_500_000)).toBeLessThanOrEqual(3);
   });
 });
+
+describe('convertPrices — rounding each price', () => {
+  it('to the nearest 1,000: the Vezora headsets, GBP to INR at 120', () => {
+    const doc = proforma([line(79_500, 12), line(75_000, 12), line(75_000, 1)], { currency: 'GBP' });
+    const r = convertPrices(doc, 'INR', { rate: 120 }, 1000)!;
+    expect(r.lines.map((l) => l.unitPrice)).toEqual([9_500_000, 9_000_000, 9_000_000]);
+    expect(r.total).toBe(9_500_000 * 12 + 9_000_000 * 13);
+  });
+  it('rounds amount discounts too, and leaves percentages', () => {
+    const doc = proforma([line(10_000, 1, { discount: { amount: 1_234 } }), line(5_000, 1, { discount: { percent: 10 } })]);
+    const r = convertPrices(doc, 'USD', { rate: 1.17 }, 10)!;
+    expect(r.lines[0].unitPrice).toBe(12_000);
+    expect(r.lines[0].discount).toEqual({ amount: 1_000 });
+    expect(r.lines[1].unitPrice).toBe(6_000);
+    expect(r.lines[1].discount).toEqual({ percent: 10 });
+  });
+  it('round prices win over an exact target total', () => {
+    const doc = proforma([line(5_000_000), line(1_733_333), line(1_266_667)]);
+    const r = convertPrices(doc, 'USD', { total: 9_500_000 }, 100)!;
+    expect(r.lines.every((l) => l.unitPrice % 10_000 === 0)).toBe(true);
+    expect(Math.abs(r.total - 9_500_000)).toBeLessThan(30_000);
+  });
+  it('no rounding is the old behaviour', () => {
+    const doc = proforma([line(79_500, 12)], { currency: 'GBP' });
+    expect(convertPrices(doc, 'INR', { rate: 1.234 }, 0)!.lines[0].unitPrice).toBe(98_103);
+  });
+});

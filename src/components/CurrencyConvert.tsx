@@ -24,6 +24,8 @@ export interface BankChoice {
 }
 
 const SYMBOL: Record<InvoiceDoc['currency'], string> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
+/** Rounding choices for the converted prices, in major units (0 = to the cent). */
+const ROUNDING = [0, 1, 10, 100, 1000] as const;
 const sameBank = (a: string[], b: string[]) => a.map((x) => x.trim()).filter(Boolean).join('\n') === b.map((x) => x.trim()).filter(Boolean).join('\n');
 
 export default function CurrencyConvert({
@@ -48,6 +50,9 @@ export default function CurrencyConvert({
   // the invoice in the new currency or edit directly"): the original is
   // usually what was already sent.
   const [where, setWhere] = useState<ConvertWhere>('copy');
+  // Round each converted price (James, 2026-12-01: "convert to nearest 1XXX as
+  // option"): 795 GBP at 120 makes INR 95,400, which reads better as 95,000.
+  const [round, setRound] = useState<(typeof ROUNDING)[number]>(0);
 
   const target = others.some((c) => c.code === to) ? to : others[0].code;
   // The other accounts; the one that names the new currency is picked first.
@@ -59,7 +64,14 @@ export default function CurrencyConvert({
   const before = computeTotals(doc).gross;
   const money = (minor: number, currency: InvoiceDoc['currency']) => formatMoney(minor, currency, doc.numberStyle, true);
   const result =
-    by === 'rate' ? (rate ? convertPrices(doc, target, { rate }) : null) : total ? convertPrices(doc, target, { total }) : null;
+    by === 'rate'
+      ? rate
+        ? convertPrices(doc, target, { rate }, round)
+        : null
+      : total
+        ? convertPrices(doc, target, { total }, round)
+        : null;
+  const stepLabel = (n: number) => n.toLocaleString(doc.numberStyle === 'fr' ? 'fr-FR' : 'en-GB');
 
   if (!doc.lines.length || before <= 0) return null;
 
@@ -117,6 +129,16 @@ export default function CurrencyConvert({
               <DecimalInput value={rate} onChange={setRate} placeholder="e.g. 1.1875" ariaLabel={`How many ${target} for 1 ${doc.currency}`} />
             </label>
           )}
+          <label className="block min-w-0">
+            <span className={labelCls}>Round each price</span>
+            <select className={selectCls} value={round} onChange={(e) => setRound(Number(e.target.value) as (typeof ROUNDING)[number])}>
+              {ROUNDING.map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? 'No — to the cent' : `To the nearest ${stepLabel(n)} ${target}`}
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="tabular text-sm text-slate-700 dark:text-slate-200" aria-live="polite">
             {result ? (
               <>
@@ -124,7 +146,9 @@ export default function CurrencyConvert({
                 <span className="text-slate-500 dark:text-slate-400"> · rate {Number(result.rate.toFixed(6))}</span>
                 {by === 'total' && total !== undefined && result.total !== total && (
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.
+                    {round
+                      ? `Each price is rounded to the nearest ${stepLabel(round)}, so the total lands near ${money(total, target)}, not on it.`
+                      : 'The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.'}
                   </span>
                 )}
               </>
@@ -172,6 +196,7 @@ export default function CurrencyConvert({
                 setBankPick(null);
                 setRate(undefined);
                 setTotal(undefined);
+                setRound(0);
               }}
             >
               {where === 'copy' ? `Make the ${target} copy` : `Convert to ${target}`}

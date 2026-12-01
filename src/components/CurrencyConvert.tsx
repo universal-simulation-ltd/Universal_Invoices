@@ -53,6 +53,9 @@ export default function CurrencyConvert({
   // Round each converted price (James, 2026-12-01: "convert to nearest 1XXX as
   // option"): 795 GBP at 120 makes INR 95,400, which reads better as 95,000.
   const [round, setRound] = useState<(typeof ROUNDING)[number]>(0);
+  // Up by default (James, 2026-12-01: "Round up, we need a conversion margin
+  // for bank charges"): prices up, amount discounts down.
+  const [up, setUp] = useState(true);
 
   const target = others.some((c) => c.code === to) ? to : others[0].code;
   // The other accounts; the one that names the new currency is picked first.
@@ -66,10 +69,10 @@ export default function CurrencyConvert({
   const result =
     by === 'rate'
       ? rate
-        ? convertPrices(doc, target, { rate }, round)
+        ? convertPrices(doc, target, { rate }, round, up)
         : null
       : total
-        ? convertPrices(doc, target, { total }, round)
+        ? convertPrices(doc, target, { total }, round, up)
         : null;
   const stepLabel = (n: number) => n.toLocaleString(doc.numberStyle === 'fr' ? 'fr-FR' : 'en-GB');
 
@@ -134,11 +137,28 @@ export default function CurrencyConvert({
             <select className={selectCls} value={round} onChange={(e) => setRound(Number(e.target.value) as (typeof ROUNDING)[number])}>
               {ROUNDING.map((n) => (
                 <option key={n} value={n}>
-                  {n === 0 ? 'No — to the cent' : `To the nearest ${stepLabel(n)} ${target}`}
+                  {n === 0 ? 'No — to the cent' : `To ${stepLabel(n)} ${target}`}
                 </option>
               ))}
             </select>
           </label>
+          {round > 0 && (
+            <fieldset className="min-w-0">
+              <legend className="sr-only">Which way to round</legend>
+              <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
+                <label className="flex items-start gap-2">
+                  <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-up`} checked={up} onChange={() => setUp(true)} />
+                  <span>
+                    Up <span className="text-slate-500 dark:text-slate-400">— a margin for exchange and bank charges (discounts round down)</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-up`} checked={!up} onChange={() => setUp(false)} />
+                  <span>To the nearest</span>
+                </label>
+              </div>
+            </fieldset>
+          )}
           <p className="tabular text-sm text-slate-700 dark:text-slate-200" aria-live="polite">
             {result ? (
               <>
@@ -147,7 +167,7 @@ export default function CurrencyConvert({
                 {by === 'total' && total !== undefined && result.total !== total && (
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
                     {round
-                      ? `Each price is rounded to the nearest ${stepLabel(round)}, so the total lands near ${money(total, target)}, not on it.`
+                      ? `Each price is rounded ${up ? 'up' : 'to the nearest'} ${stepLabel(round)}, so the total lands near ${money(total, target)}, not on it.`
                       : 'The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.'}
                   </span>
                 )}

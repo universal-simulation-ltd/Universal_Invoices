@@ -20,18 +20,27 @@ export interface Converted {
   total: number;
 }
 
+/** How converted amounts round: to the nearest step, or up (down for a discount) so the seller keeps a margin. */
+export type RoundDir = 'nearest' | 'up' | 'down';
+
 /**
- * Round a converted amount (minor units) to the nearest `step` in major units:
- * 1000 makes INR 95,400 into INR 95,000 (James, 2026-12-01: "convert to nearest
- * 1XXX as option"). No step, or a step under one cent, rounds to the cent.
+ * Round a converted amount (minor units) to `step` in major units: 1000 makes
+ * INR 95,400 into INR 95,000 to the nearest, or INR 96,000 up (James,
+ * 2026-12-01: "convert to nearest 1XXX as option", then "Round up, we need a
+ * conversion margin for bank charges"). No step, or a step under one cent,
+ * rounds to the cent.
  */
-export const roundTo = (minor: number, step?: number): number => {
+export const roundTo = (minor: number, step?: number, dir: RoundDir = 'nearest'): number => {
   const unit = step && step > 0 ? Math.round(step * 100) : 1;
-  return unit > 1 ? Math.round(minor / unit) * unit : Math.round(minor);
+  if (unit <= 1) return Math.round(minor);
+  // The nudge keeps an amount already on the step (95,000.0000001) where it is.
+  if (dir === 'up') return Math.ceil(minor / unit - 1e-9) * unit;
+  if (dir === 'down') return Math.floor(minor / unit + 1e-9) * unit;
+  return Math.round(minor / unit) * unit;
 };
 
-const scaleDiscount = (d: Discount | undefined, rate: number, step?: number): Discount | undefined =>
-  d && 'amount' in d ? { amount: roundTo(d.amount * rate, step) } : d;
+const scaleDiscount = (d: Discount | undefined, rate: number, step?: number, dir: RoundDir = 'nearest'): Discount | undefined =>
+  d && 'amount' in d ? { amount: roundTo(d.amount * rate, step, dir) } : d;
 
 /**
  * Every amount on `doc` times the rate. With a target total, the rate is
@@ -41,26 +50,31 @@ const scaleDiscount = (d: Discount | undefined, rate: number, step?: number): Di
  * possible. Null when there is nothing to convert or the input is not usable.
  *
  * `round` (major units, e.g. 1000): each converted price and amount discount
- * goes to the nearest multiple instead of the cent. Round prices win over an
- * exact total, so with a target total the result lands near it, not on it.
+ * goes to a multiple instead of the cent. `up` rounds prices up and amount
+ * discounts down, so every change is in the seller's favour (a margin for
+ * bank charges). Round prices win over an exact total, so with a target total
+ * the result lands near it, not on it.
  */
 export function convertPrices(
   doc: InvoiceDoc,
   currency: InvoiceDoc['currency'],
   by: ConvertBy,
   round?: number,
+  up = false,
 ): Converted | null {
   const before = computeTotals(doc).gross;
   const rate = 'rate' in by ? by.rate : before > 0 ? by.total / before : NaN;
   if (!Number.isFinite(rate) || rate <= 0) return null;
 
   const step = round && round > 0.01 ? round : undefined;
+  const priceDir: RoundDir = up ? 'up' : 'nearest';
+  const discountDir: RoundDir = up ? 'down' : 'nearest';
   let lines: DocLine[] = doc.lines.map((l) => ({
     ...l,
-    unitPrice: roundTo(l.unitPrice * rate, step),
-    discount: scaleDiscount(l.discount, rate, step),
+    unitPrice: roundTo(l.unitPrice * rate, step, priceDir),
+    discount: scaleDiscount(l.discount, rate, step, discountDir),
   }));
-  const discount = scaleDiscount(doc.discount, rate, step);
+  const discount = scaleDiscount(doc.discount, rate, step, discountDir);
   const totalOf = (ls: DocLine[]) => computeTotals({ ...doc, lines: ls, discount }).gross;
 
   if ('total' in by && !step) lines = landOn(Math.round(by.total), lines, totalOf);

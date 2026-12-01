@@ -103,6 +103,14 @@ describe('convertPrices — rounding each price', () => {
     expect(r.lines.every((l) => l.unitPrice % 10_000 === 0)).toBe(true);
     expect(Math.abs(r.total - 9_500_000)).toBeLessThan(30_000);
   });
+  it('up: prices up, amount discounts down — a margin for bank charges', () => {
+    const doc = proforma([line(79_500, 12), line(75_000, 12, { discount: { amount: 1_234 } })], { currency: 'GBP' });
+    const r = convertPrices(doc, 'INR', { rate: 120 }, 1000, true)!;
+    expect(r.lines[0].unitPrice).toBe(9_600_000);
+    // 750 x 120 is already on the step and stays there.
+    expect(r.lines[1].unitPrice).toBe(9_000_000);
+    expect(r.lines[1].discount).toEqual({ amount: 100_000 });
+  });
   it('no rounding is the old behaviour', () => {
     const doc = proforma([line(79_500, 12)], { currency: 'GBP' });
     expect(convertPrices(doc, 'INR', { rate: 1.234 }, 0)!.lines[0].unitPrice).toBe(98_103);

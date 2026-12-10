@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState, type DragEvent } from 'react';
+import { useCallback, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import { formatMoney } from '@unisim/doc';
 import { GrowingTextarea, useScrollHint } from '@unisim/sdk';
 import { arrange, flatten, step } from '../lib/arrange';
 import { uid } from '../lib/convert';
 import { codeFromFileName, isPicture, toStored } from '../lib/picture';
-import type { Folder, NumberStyle, Product } from '../lib/types';
+import type { CurrencyCode, Folder, NumberStyle, Product } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { companiesOf, withCompanies } from '../lib/soldBy';
 import { useActiveCompany } from './activeCompany';
@@ -196,36 +196,74 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
  * the header of a group"): the folder shows what it holds without opening.
  * More than fit scroll sideways, the last one cut off under a fade.
  */
-function FolderThumbs({ items }: { items: Product[] }) {
+function FolderThumbs({ items, onOpen, currency, style }: { items: Product[]; onOpen?: () => void; currency: CurrencyCode; style: NumberStyle }) {
   const hint = useScrollHint<HTMLDivElement>();
+  // Hovering a thumbnail shows a glimpse of the product (James, 2026-12-10:
+  // "a hover on the thumbnail could show more info on that product"). Fixed,
+  // not absolute: the strip scrolls sideways, so it would clip the card.
+  const [glimpse, setGlimpse] = useState<{ p: Product; left: number; top: number } | null>(null);
   if (!items.length) return null;
+  const show = (p: Product, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const width = 256;
+    setGlimpse({ p, left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)), top: r.bottom + 8 });
+  };
+  const hide = () => setGlimpse(null);
   return (
-    <div ref={hint.ref} className={`flex min-w-0 flex-1 items-center gap-1.5 ${hint.className}`} style={{ ...hint.style, overflowX: 'auto' }}>
-      {items.map((p) =>
-        p.image ? (
-          <img
-            key={p.id}
-            src={p.image.dataUrl}
-            alt={p.code}
-            title={p.code}
-            className="h-7 w-7 shrink-0 rounded-md border border-slate-200 bg-white object-contain dark:border-slate-700"
-          />
-        ) : (
-          <span
-            key={p.id}
-            title={p.code}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-[10px] font-semibold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
-          >
-            {p.code.trim().slice(0, 2) || '·'}
-          </span>
-        ),
+    <>
+      {/* A click opens the folder; the arrow before the name is the keyboard's way in. */}
+      <div
+        ref={hint.ref}
+        aria-hidden="true"
+        onClick={onOpen}
+        onScroll={hide}
+        className={`flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 ${hint.className}`}
+        style={{ ...hint.style, overflowX: 'auto' }}
+      >
+        {items.map((p) => {
+          const hover = { onMouseEnter: (e: MouseEvent<HTMLElement>) => show(p, e.currentTarget), onMouseLeave: hide };
+          return p.image ? (
+            <img
+              key={p.id}
+              src={p.image.dataUrl}
+              alt={p.code}
+              {...hover}
+              className="h-7 w-7 shrink-0 rounded-md border border-slate-200 bg-white object-contain dark:border-slate-700"
+            />
+          ) : (
+            <span
+              key={p.id}
+              {...hover}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-[10px] font-semibold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+            >
+              {p.code.trim().slice(0, 2) || '·'}
+            </span>
+          );
+        })}
+      </div>
+      {glimpse && (
+        <div
+          role="tooltip"
+          className="pointer-events-none fixed z-50 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          style={{ left: glimpse.left, top: glimpse.top }}
+        >
+          {glimpse.p.image && <img src={glimpse.p.image.dataUrl} alt="" className="mb-2 h-28 w-full rounded-md bg-white object-contain" />}
+          <div className="truncate font-medium text-slate-900 dark:text-slate-100">{glimpse.p.code || 'No code'}</div>
+          {glimpse.p.description.trim() && (
+            <div className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{glimpse.p.description.trim()}</div>
+          )}
+          <div className="tabular mt-1 text-sm">
+            <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(glimpse.p.unitPrice, currency, style, true)}</span>
+            {glimpse.p.unit && <span className="text-xs italic text-slate-500"> · {shownUnit(glimpse.p.unit)}</span>}
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
 /** A folder's heading: its name (click to rename), how many it holds, folded its thumbnails, Delete. */
-function FolderTitle({ folder, count, items, fresh, onRenamed }: { folder: Folder; count: number; items?: Product[]; fresh: boolean; onRenamed: () => void }) {
+function FolderTitle({ folder, count, items, onOpen, currency, style, fresh, onRenamed }: { folder: Folder; count: number; items?: Product[]; onOpen?: () => void; currency: CurrencyCode; style: NumberStyle; fresh: boolean; onRenamed: () => void }) {
   const { saveFolder, deleteFolder } = useAppStore();
   const [name, setName] = useState<string | null>(fresh ? folder.name : null);
   const done = async () => {
@@ -264,7 +302,7 @@ function FolderTitle({ folder, count, items, fresh, onRenamed }: { folder: Folde
         </button>
       )}
       <span className="shrink-0 text-sm text-slate-500 dark:text-slate-400">{count}</span>
-      {items && <FolderThumbs items={items} />}
+      {items && <FolderThumbs items={items} onOpen={onOpen} currency={currency} style={style} />}
       <button
         type="button"
         className="ml-auto shrink-0 rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-400"
@@ -358,10 +396,10 @@ export default function CatalogueView() {
           const target = step(products, folders, id, dir);
           if (target) void moveInCatalogue(id, target);
         }}
-        folderHead={(id, count, open) => {
+        folderHead={(id, count, open, toggle) => {
           const folder = folders.find((f) => f.id === id);
           const items = open ? undefined : (tree.find((n) => n.kind === 'folder' && n.id === id) as { rows: Product[] } | undefined)?.rows;
-          return folder && <FolderTitle folder={folder} count={count} items={items} fresh={fresh === id} onRenamed={() => setFresh(null)} />;
+          return folder && <FolderTitle folder={folder} count={count} items={items} onOpen={toggle} currency={currency} style={style} fresh={fresh === id} onRenamed={() => setFresh(null)} />;
         }}
         toolbar={
           <button type="button" className={btnGhost} disabled={adding} onClick={() => void newFolder()}>

@@ -83,8 +83,8 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   onMove?: (ids: string[], target: Target) => void;
   /** ↑ / ↓ on a handle. */
   onStep?: (id: string, dir: -1 | 1) => void;
-  /** A folder's heading, after its handle and its open/closed arrow: name, rename, delete (and, folded, the catalogue's thumbnails). */
-  folderHead?: (id: string, count: number, open: boolean) => ReactNode;
+  /** A folder's heading, after its handle and its open/closed arrow: name, rename, delete (and, folded, the catalogue's thumbnails, which open it). */
+  folderHead?: (id: string, count: number, open: boolean, toggle: () => void) => ReactNode;
   /** Beside a row's card, outside its button (Your companies' "Make active"). */
   aside?: (row: T) => ReactNode;
   /** More actions for the ticked rows, in the selection bar (the catalogue's "Sold by…"). */
@@ -103,10 +103,11 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   const [draft, setDraft] = useState<T | null>(null);
   const isNew = draft !== null && !rows.some((r) => r.id === draft.id);
   const sel = useSelection(rows.map((r) => r.id));
-  // Folders start folded to their first product, with "Open more" for the
-  // rest (James, 2026-11-30: "collapse the folders by default - show one item
-  // and then a 'Open more' to open the folder for each group"). The ones
-  // opened this visit:
+  // Folders start folded (James, 2026-11-30: "collapse the folders by
+  // default"). Folded, a folder is its heading alone, its products shown as
+  // thumbnails on that line (James, 2026-12-10: "remove the one product
+  // that's highlighted"), so the first product and "Open more" went. The
+  // ones opened this visit:
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const toggleFolder = (id: string) =>
     setOpened((o) => {
@@ -122,9 +123,8 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   }, [tree]);
   const { drag, handle } = useArrangeDrag({
     levels,
-    // A folded folder still shows its first product, so a drop under its
-    // heading lands above that one, as in an open folder.
-    open: () => true,
+    // A drop on a folded folder's heading goes in at the end.
+    open: (id) => opened.has(id),
     // Dragging a ticked row takes all the ticked ones with it; they are unticked once moved.
     onMove: (id, target) => {
       const many = sel.has(id) && sel.selected.size > 1;
@@ -319,11 +319,10 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
               );
             }
             const open = opened.has(node.id);
-            // Folded: the first product, and the one open for editing if it is further in.
-            const shown = open ? node.rows : node.rows.filter((r, i) => i === 0 || r.id === draft?.id);
-            const more = node.rows.length - shown.length;
-            // Dropping into an empty folder lights its heading; one with products shows the line.
-            const into = drag?.kind === 'item' && drag.target?.parent === node.id && !node.rows.length;
+            // Folded: only the product open for editing, if there is one.
+            const shown = open ? node.rows : node.rows.filter((r) => r.id === draft?.id);
+            // Dropping into an empty or folded folder lights its heading; an open one shows the line.
+            const into = drag?.kind === 'item' && drag.target?.parent === node.id && (!node.rows.length || !open);
             return (
               <div key={node.id} className="space-y-3">
                 {lineAt(null, node.id)}
@@ -343,7 +342,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                     >
                       <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
                     </button>
-                    <div className="min-w-0 flex-1">{folderHead?.(node.id, node.rows.length, open)}</div>
+                    <div className="min-w-0 flex-1">{folderHead?.(node.id, node.rows.length, open, () => toggleFolder(node.id))}</div>
                   </div>
                   <div className="space-y-3 border-l-2 border-slate-200 pl-3 sm:pl-5 dark:border-slate-800">
                     {shown.map((row) => {
@@ -357,12 +356,6 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                         </div>
                       );
                     })}
-                    {more > 0 && (
-                      <button type="button" className={`${btnGhost} u-btn--sm`} aria-expanded={false} onClick={() => toggleFolder(node.id)}>
-                        Open more
-                        <span className="text-slate-500 dark:text-slate-400">· {more}</span>
-                      </button>
-                    )}
                     {shown.length > 0 && shown[shown.length - 1] === node.rows[node.rows.length - 1] && lineAt(node.id, null)}
                     {!node.rows.length && (
                       // An empty folder: the Viewfinder with nothing in frame

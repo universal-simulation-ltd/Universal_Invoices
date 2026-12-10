@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type DragEvent } from 'react';
 import { formatMoney } from '@unisim/doc';
-import { GrowingTextarea } from '@unisim/sdk';
+import { GrowingTextarea, useScrollHint } from '@unisim/sdk';
 import { arrange, flatten, step } from '../lib/arrange';
 import { uid } from '../lib/convert';
 import { codeFromFileName, isPicture, toStored } from '../lib/picture';
@@ -190,8 +190,42 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
   );
 }
 
-/** A folder's heading: its name (click to rename), how many it holds, Delete. */
-function FolderTitle({ folder, count, fresh, onRenamed }: { folder: Folder; count: number; fresh: boolean; onRenamed: () => void }) {
+/**
+ * Folded, a folder's products as small thumbnails on its heading's line
+ * (James, 2026-12-10: "test having the thumbnails (small) in the same line as
+ * the header of a group"): the folder shows what it holds without opening.
+ * More than fit scroll sideways, the last one cut off under a fade.
+ */
+function FolderThumbs({ items }: { items: Product[] }) {
+  const hint = useScrollHint<HTMLDivElement>();
+  if (!items.length) return null;
+  return (
+    <div ref={hint.ref} className={`flex min-w-0 flex-1 items-center gap-1.5 ${hint.className}`} style={{ ...hint.style, overflowX: 'auto' }}>
+      {items.map((p) =>
+        p.image ? (
+          <img
+            key={p.id}
+            src={p.image.dataUrl}
+            alt={p.code}
+            title={p.code}
+            className="h-7 w-7 shrink-0 rounded-md border border-slate-200 bg-white object-contain dark:border-slate-700"
+          />
+        ) : (
+          <span
+            key={p.id}
+            title={p.code}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-[10px] font-semibold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+          >
+            {p.code.trim().slice(0, 2) || '·'}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** A folder's heading: its name (click to rename), how many it holds, folded its thumbnails, Delete. */
+function FolderTitle({ folder, count, items, fresh, onRenamed }: { folder: Folder; count: number; items?: Product[]; fresh: boolean; onRenamed: () => void }) {
   const { saveFolder, deleteFolder } = useAppStore();
   const [name, setName] = useState<string | null>(fresh ? folder.name : null);
   const done = async () => {
@@ -230,6 +264,7 @@ function FolderTitle({ folder, count, fresh, onRenamed }: { folder: Folder; coun
         </button>
       )}
       <span className="shrink-0 text-sm text-slate-500 dark:text-slate-400">{count}</span>
+      {items && <FolderThumbs items={items} />}
       <button
         type="button"
         className="ml-auto shrink-0 rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-400"
@@ -323,9 +358,10 @@ export default function CatalogueView() {
           const target = step(products, folders, id, dir);
           if (target) void moveInCatalogue(id, target);
         }}
-        folderHead={(id, count) => {
+        folderHead={(id, count, open) => {
           const folder = folders.find((f) => f.id === id);
-          return folder && <FolderTitle folder={folder} count={count} fresh={fresh === id} onRenamed={() => setFresh(null)} />;
+          const items = open ? undefined : (tree.find((n) => n.kind === 'folder' && n.id === id) as { rows: Product[] } | undefined)?.rows;
+          return folder && <FolderTitle folder={folder} count={count} items={items} fresh={fresh === id} onRenamed={() => setFresh(null)} />;
         }}
         toolbar={
           <button type="button" className={btnGhost} disabled={adding} onClick={() => void newFolder()}>

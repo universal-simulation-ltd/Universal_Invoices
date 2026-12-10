@@ -83,8 +83,8 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   onMove?: (ids: string[], target: Target) => void;
   /** ↑ / ↓ on a handle. */
   onStep?: (id: string, dir: -1 | 1) => void;
-  /** A folder's heading, after its handle and its open/closed arrow: name, rename, delete. */
-  folderHead?: (id: string, count: number) => ReactNode;
+  /** A folder's heading, after its handle and its open/closed arrow: name, rename, delete (and, folded, the catalogue's thumbnails). */
+  folderHead?: (id: string, count: number, open: boolean) => ReactNode;
   /** Beside a row's card, outside its button (Your companies' "Make active"). */
   aside?: (row: T) => ReactNode;
   /** More actions for the ticked rows, in the selection bar (the catalogue's "Sold by…"). */
@@ -343,7 +343,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                     >
                       <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
                     </button>
-                    <div className="min-w-0 flex-1">{folderHead?.(node.id, node.rows.length)}</div>
+                    <div className="min-w-0 flex-1">{folderHead?.(node.id, node.rows.length, open)}</div>
                   </div>
                   <div className="space-y-3 border-l-2 border-slate-200 pl-3 sm:pl-5 dark:border-slate-800">
                     {shown.map((row) => {

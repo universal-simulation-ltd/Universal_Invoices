@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DefaultViewSelect, UniversalAppsNavBar, UpdateNotice, useDefaultView, useUser, useUserPrefs, withShownOrder } from '@unisim/sdk';
 import ProductLogo from './components/Header/ProductLogo';
-import AppMenu from './components/Header/AppMenu';
+import AppMenu, { ABOUT } from './components/Header/AppMenu';
 import CatalogueView from './components/CatalogueView';
 import ClientsView from './components/ClientsView';
 import CompaniesView from './components/CompaniesView';
@@ -115,7 +115,8 @@ export default function App() {
         product="invoices"
         productLogo={<ProductLogo />}
         productHomeHref={import.meta.env.BASE_URL}
-        actions={<AppMenu />}
+        advanced={<AppMenu />}
+        about={ABOUT}
         theme={theme}
         themeStore={useThemeStore}
         appPreferences={

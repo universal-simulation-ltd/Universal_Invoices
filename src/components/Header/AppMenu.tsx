@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { AdvancedMenu, AdvancedMenuItem } from '@unisim/sdk';
+import { AdvancedMenuItem } from '@unisim/sdk';
 import { saveBlob } from '@unisim/media/save';
 // Generated — `npm run credits` after any dependency change. Never edit it by
 // hand: it is read off the installed tree.
@@ -11,16 +11,28 @@ import { saveSpreadsheet } from '../exportSheet';
 import { cloudControls } from '../CloudBackup';
 import { cloudMenu } from '../cloudText';
 
-// The per-app rows that slot into <UniversalAppsNavBar />'s `actions` prop —
-// ROWS ONLY, no trigger and no panel of its own. No Appearance rows: the
-// colour scheme lives only in Tune this app.
+// The rows of Tune this app ▸ Advanced: <UniversalAppsNavBar />'s `advanced`
+// prop (SDK 0.308.0). ROWS ONLY. Until then they were the Advanced section of
+// the actions pill, which held nothing else (James, 2026-12-16: Advanced and
+// the knowledge base live in Tune). A row closes Tune once it has run; the
+// Import row's file picker holds that close until the file is chosen.
 //
 // Everything is in Advanced (James, 2026-10-30): backing up and restoring is
-// occasional, so it sits with About rather than above the account rows; and
-// the example is offered on the landing page while nothing is saved, not here.
+// occasional, so it sits with About rather than up front; and the example is
+// offered on the landing page while nothing is saved, not here.
 //
 // A spreadsheet export sits beside the backup (James, 2026-10-30): one sheet
 // per list, to edit or to bring into another account. One Import takes both.
+
+// About this app, at the foot of Tune this app (the navbar's `about`).
+export const ABOUT = {
+  repo: 'https://github.com/universal-simulation-ltd/Universal_Invoices',
+  subject: 'Your companies, clients, catalogue and documents',
+  headline: 'Other invoicing tools keep your customers and prices on their servers, behind a subscription.',
+  version: __APP_VERSION__,
+  credits,
+  noticesHref: 'https://github.com/universal-simulation-ltd/Universal_Invoices/blob/main/THIRD-PARTY-NOTICES.md',
+};
 
 export default function AppMenu() {
   const backupJson = useAppStore((s) => s.backupJson);
@@ -34,17 +46,6 @@ export default function AppMenu() {
 
   return (
     <>
-      <AdvancedMenu
-        theme={theme}
-        about={{
-          repo: 'https://github.com/universal-simulation-ltd/Universal_Invoices',
-          subject: 'Your companies, clients, catalogue and documents',
-          headline: 'Other invoicing tools keep your customers and prices on their servers, behind a subscription.',
-          version: __APP_VERSION__,
-          credits,
-          noticesHref: 'https://github.com/universal-simulation-ltd/Universal_Invoices/blob/main/THIRD-PARTY-NOTICES.md',
-        }}
-      >
         {cloudRow && (
           <AdvancedMenuItem
             theme={theme}
@@ -81,7 +82,6 @@ export default function AppMenu() {
           info="A backup or a spreadsheet. Adds what is new and updates what changed; never deletes anything here"
           onSelect={() => file.current?.click()}
         />
-      </AdvancedMenu>
       <input
         ref={file}
         type="file"

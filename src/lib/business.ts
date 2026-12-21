@@ -14,7 +14,7 @@
 // tables (unisim-central src/lib/businessDetails/) — change both together.
 
 import { formatAddress, partsMatch, splitAddress } from './address';
-import { countryFromText, isCountry } from './countries';
+import { EU, countryFromText, isCountry } from './countries';
 import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, isDefaultTaxNote } from './legal';
 import type { BankRow, BusinessDocLanguage, Company } from './types';
 
@@ -160,4 +160,35 @@ export function withBusinessLines(c: Company, live: ReadonlySet<string> = new Se
 /** The tax wording after the mode or country changed: a wording this app wrote follows; one you typed stays. */
 export function nextTaxNote(current: string, mode: Company['defaults']['taxMode'], country: string | undefined, taxName?: string): string {
   return isDefaultTaxNote(current) ? defaultTaxNote(mode, country, taxName?.trim() || 'VAT') : current;
+}
+
+const UK_POSTCODE_LINE = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+
+/**
+ * Where a client is: the country chosen for them, else the one their address
+ * ends with ("United Kingdom", "France"), else a UK postcode on its own line
+ * or ending one. Undefined when nothing says.
+ */
+export function clientCountry(c: { country?: string; address: string[] }): string | undefined {
+  if (isCountry(c.country)) return c.country;
+  const lines = c.address.map((l) => l.trim()).filter(Boolean);
+  const named = lines.length ? countryFromText(lines[lines.length - 1]) : undefined;
+  if (named) return named;
+  return lines.slice(-2).some((l) => UK_POSTCODE_LINE.test(l)) ? 'GB' : undefined;
+}
+
+/**
+ * The tax a document for this client should have, from where you and they are
+ * (James, 2026-12-21: a UK company and a UK client started on "No VAT,
+ * export"). Same country: tax on each line. Both in the EU with a VAT number:
+ * reverse charge. Otherwise: export. Undefined when either country is unknown,
+ * so the document keeps what it had.
+ */
+export function taxForClient(company: Company, client: { country?: string; address: string[]; vatNumber?: string }): Company['defaults']['taxMode'] | undefined {
+  const ours = legalCountry(company);
+  const theirs = clientCountry(client);
+  if (!ours || !theirs) return undefined;
+  if (ours === theirs) return 'standard';
+  if (EU.has(ours) && EU.has(theirs)) return client.vatNumber?.trim() ? 'reverse-charge' : 'standard';
+  return 'export-exempt';
 }

@@ -2,6 +2,7 @@
 // (new, convert, refresh). Pure: no IndexedDB, no DOM — the tests run it in Node.
 
 import type { BusinessDoc, PdfImage } from '@unisim/doc';
+import { legalCountry, nextTaxNote, taxForClient } from './business';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
 import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
 import { printedUnit, unitOf } from './units';
@@ -167,10 +168,26 @@ export function newDocument(
     createdAt: now,
     updatedAt: now,
   };
+  // The client decides the tax when you and they say where you are.
+  const mode = client && taxForClient(company, client);
+  if (mode && mode !== doc.taxMode) Object.assign(doc, withTaxMode(doc, mode, company));
   return {
     doc,
     company: { ...company, numbering: { ...company.numbering, [kind]: { ...numbering, next: numbering.next + 1 } }, updatedAt: now },
   };
+}
+
+/**
+ * The document with another tax: wording this app wrote follows the mode, and
+ * lines with no rate get the company's when tax goes on (James, 2026-12-21:
+ * each line had to be set by hand).
+ */
+export function withTaxMode(doc: InvoiceDoc, taxMode: InvoiceDoc['taxMode'], company: Company | undefined): Pick<InvoiceDoc, 'taxMode' | 'taxNote' | 'lines'> {
+  if (taxMode === 'standard') {
+    const rate = company?.defaults.taxRate ?? 20;
+    return { taxMode, taxNote: doc.taxNote, lines: doc.lines.map((l) => (l.taxRate === undefined ? { ...l, taxRate: rate } : l)) };
+  }
+  return { taxMode, taxNote: nextTaxNote(doc.taxNote, taxMode, company && legalCountry(company), doc.taxName), lines: doc.lines };
 }
 
 /**
@@ -444,7 +461,7 @@ export function documentFromPurchaseOrder(
         ...(po.client.email ? { contact: { name: '', role: '', email: po.client.email } } : {}),
       };
   if (po.client.vatNumber && !client.vatNumber) client.vatNumber = po.client.vatNumber;
-  const taxMode = po.taxRate !== undefined ? 'standard' : fresh.doc.taxMode;
+  const taxMode = po.taxRate !== undefined ? 'standard' : saved ? fresh.doc.taxMode : (taxForClient(company, client) ?? fresh.doc.taxMode);
   const reference = po.number ? (/[a-z]/i.test(po.number) ? po.number : `PO ${po.number}`) : undefined;
   const doc: InvoiceDoc = {
     ...fresh.doc,
@@ -452,7 +469,7 @@ export function documentFromPurchaseOrder(
     ...(reference ? { reference } : {}),
     currency: po.currency ?? fresh.doc.currency,
     taxMode,
-    taxNote: taxMode === 'standard' ? '' : fresh.doc.taxNote,
+    taxNote: taxMode === 'standard' ? '' : withTaxMode(fresh.doc, taxMode, company).taxNote,
     lines: po.lines.map((l) => ({
       id: uid(),
       ...l,

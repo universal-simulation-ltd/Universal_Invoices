@@ -1,7 +1,10 @@
+import { clientCountry } from '../lib/business';
 import { uid } from '../lib/convert';
+import { countryName } from '../lib/countries';
 import type { Client } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { saveSpreadsheet } from './exportSheet';
+import CountrySelect from './CountrySelect';
 import RecordList from './RecordList';
 import { Field, LinesInput, inputCls } from './ui';
 
@@ -60,6 +63,17 @@ export default function ClientsView() {
           </Field>
           <Field label="VAT no. (optional)" hint="Printed under their address.">
             <input className={inputCls} value={c.vatNumber ?? ''} onChange={(e) => set({ vatNumber: e.target.value || undefined })} />
+          </Field>
+          <Field label="Country" hint="Picks the tax on their documents: yours, export or reverse charge.">
+            <CountrySelect
+              value={c.country}
+              onChange={(country) => set({ country })}
+              ariaLabel="Client's country"
+              placeholder={(() => {
+                const guess = clientCountry({ address: c.address });
+                return guess ? `${countryName(guess)}, from the address` : 'Choose a country';
+              })()}
+            />
           </Field>
         </div>
       )}

@@ -173,6 +173,7 @@ const CLIENT_COLUMNS: Column<Client>[] = [
   { header: 'Contact role', width: 16, get: (c) => c.contact?.role ?? '' },
   { header: 'Email', width: 24, get: (c) => c.email },
   { header: 'VAT no.', width: 16, get: (c) => c.vatNumber ?? null },
+  { header: 'Country', width: 10, get: (c) => c.country ?? null },
 ];
 
 /** `folder` is the name of the folder it sits in (the catalogue's arrangement). */
@@ -473,6 +474,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
 
   const clients = new Map(current.clients.map((c) => [c.id, c]));
   const clientVatColumn = hasColumn(sheets, SHEETS.clients, 'VAT no.');
+  const clientCountryColumn = hasColumn(sheets, SHEETS.clients, 'Country');
   for (const r of rowsOf(sheets, SHEETS.clients)) {
     const id = idOf(r) || makeId();
     const old = clients.get(id);
@@ -485,6 +487,11 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     // A sheet from before the column keeps what the client had.
     if (clientVatColumn) next.vatNumber = optional(str(r('VAT no.')));
     if (next.vatNumber === undefined) delete next.vatNumber;
+    if (clientCountryColumn) {
+      const typed = str(r('Country'));
+      next.country = typed ? countryFromText(typed) : undefined;
+    }
+    if (next.country === undefined) delete next.country;
     delete next.example;
     clients.set(id, settle('clients', old, next));
   }

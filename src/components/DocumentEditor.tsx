@@ -4,12 +4,12 @@ import { saveBlob } from '@unisim/media/save';
 import { computeTotals, formatMoney, notesPlainText, type BusinessSection } from '@unisim/doc';
 import { useDefaultView, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
-import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint } from '../lib/convert';
+import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint, withTaxMode } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
-import { legalCountry, nextTaxNote } from '../lib/business';
+import { taxForClient } from '../lib/business';
 import { PANES, PANE_IDS, PANE_VIEW_ID, paneFallback, type Pane } from '../lib/panes';
 import { FRENCH_NOTE_SEEN } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
@@ -124,6 +124,11 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     boxOf.current.set(section, isTextBox(el) ? el : null);
     setDraft((d) => ({ ...d, ...patch }));
     setDirty((s) => new Set(s).add(section));
+  };
+  const setTaxMode = (taxMode: InvoiceDoc['taxMode']) => {
+    const next = withTaxMode(draft, taxMode, company);
+    edit('terms', { taxMode: next.taxMode, taxNote: next.taxNote });
+    if (next.lines.some((l, i) => l !== draft.lines[i])) edit('lines', { lines: next.lines });
   };
   const save = (sections: Iterable<SectionId>) => {
     const list = [...sections];
@@ -527,7 +532,11 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           aria-label="Choose a client"
           onChange={(e) => {
             const c = clients.find((x) => x.id === e.target.value);
-            if (c) edit('client', { clientId: c.id, client: clientSnapshot(c) });
+            if (!c) return;
+            edit('client', { clientId: c.id, client: clientSnapshot(c) });
+            // Where they are picks the tax (James, 2026-12-21).
+            const mode = company && taxForClient(company, c);
+            if (mode && mode !== d.taxMode) setTaxMode(mode);
           }}
         >
           <option value="">Choose a saved client…</option>
@@ -661,13 +670,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Tax">
-          <select className={selectCls} value={d.taxMode} onChange={(e) => { const taxMode = e.target.value as InvoiceDoc['taxMode']; edit('terms', { taxMode, ...(taxMode === 'standard' ? {} : { taxNote: nextTaxNote(d.taxNote, taxMode, company && legalCountry(company), d.taxName) }) });
-            // Lines typed with no tax get the company's rate when tax is
-            // switched on (James, 2026-12-21: each line had to be set by hand).
-            if (taxMode === 'standard' && d.lines.some((l) => l.taxRate === undefined)) {
-              const rate = company?.defaults.taxRate ?? 20;
-              edit('lines', { lines: d.lines.map((l) => (l.taxRate === undefined ? { ...l, taxRate: rate } : l)) });
-            } }}>
+          <select className={selectCls} value={d.taxMode} onChange={(e) => setTaxMode(e.target.value as InvoiceDoc['taxMode'])}>
             <option value="export-exempt">No {taxNameOf(d)} — export</option>
             <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
             <option value="standard">{taxNameOf(d)} on each line</option>

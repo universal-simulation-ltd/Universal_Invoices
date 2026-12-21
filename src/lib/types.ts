@@ -169,6 +169,11 @@ export interface Client {
   email: string;
   /** Their VAT number, printed "VAT no." under their address (2026-12-21). */
   vatNumber?: string;
+  /**
+   * Where they are, ISO alpha-2 ("GB"). Unset = read from the address's last
+   * line. Picks a new document's tax (lib/business.ts taxForClient).
+   */
+  country?: string;
   updatedAt: number;
 }
 

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { mergeDataset } from './backup';
-import { bankLines, businessDraft, splitBank, withBusinessLines } from './business';
+import { bankLines, businessDraft, clientCountry, splitBank, taxForClient, withBusinessLines } from './business';
 import { mergeCloud, type CloudPayload } from './cloud';
 import { alpha3, countryFromText, countryOptions, searchCountries } from './countries';
-import { newDocument } from './convert';
+import { newDocument, withTaxMode } from './convert';
 import { exampleData } from './example';
 import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, ukJurisdiction } from './legal';
 import { catchUpCounters, counterIn, defaultNumbering, formatNumber, maxCounters, wordyPattern } from './numbering';
 import { planImport, toWorkbook } from './spreadsheet';
-import type { Company, InvoiceDoc } from './types';
+import type { Client, Company, InvoiceDoc } from './types';
 import { writeXlsx } from './xlsx';
 
 const company = (patch: Partial<Company> = {}): Company => ({ ...exampleData('2026-11-30').company, example: undefined, id: 'co', ...patch });
@@ -242,5 +242,42 @@ describe('spreadsheet round trip of the new fields', () => {
     expect(back.country).toBe('IN');
     expect(back.legalIds).toEqual({ registration: 'U123', vat: '27AAAAA0000A1Z5', eori: 'X' });
     expect(plan.write.documents[0].taxName).toBe('GST');
+  });
+});
+
+describe('tax from where the client is', () => {
+  const gb = (patch: Partial<Company> = {}) => company({ country: 'GB', registeredCountry: 'GB', defaults: { ...company().defaults, taxMode: 'export-exempt', taxRate: 20 }, ...patch });
+  const client = (patch: Partial<Client> = {}): Client => ({ id: 'cl', name: 'Example Dental Ltd', address: ['1 High Street', 'Townsville', 'AB1 2CD'], reference: '', email: '', updatedAt: 0, ...patch });
+
+  it('reads the country from the last line, else a UK postcode, else nothing', () => {
+    expect(clientCountry({ address: ['Rue de Rivoli', '75001 Paris', 'France'] })).toBe('FR');
+    expect(clientCountry({ address: ['1 High Street', 'Townsville', 'AB1 2CD'] })).toBe('GB');
+    expect(clientCountry({ address: ['Somewhere'] })).toBeUndefined();
+    expect(clientCountry({ country: 'DE', address: ['1 High Street', 'AB1 2CD'] })).toBe('DE');
+  });
+
+  it('same country: tax on each line; outside: export; EU to EU with a VAT number: reverse charge', () => {
+    expect(taxForClient(gb(), client())).toBe('standard');
+    expect(taxForClient(gb(), client({ country: 'US' }))).toBe('export-exempt');
+    expect(taxForClient(gb(), client({ country: 'FR' }))).toBe('export-exempt');
+    const fr = company({ country: 'FR', registeredCountry: 'FR' });
+    expect(taxForClient(fr, client({ country: 'DE', vatNumber: 'DE123456789' }))).toBe('reverse-charge');
+    expect(taxForClient(fr, client({ country: 'DE' }))).toBe('standard');
+    expect(taxForClient(gb(), client({ address: ['Somewhere'] }))).toBeUndefined();
+  });
+
+  it('a new document for a UK client of a UK company starts with VAT, whatever the default', () => {
+    const doc = newDocument('proforma', gb(), '2026-12-21', client()).doc;
+    expect(doc.taxMode).toBe('standard');
+    expect(doc.taxNote).toBe('');
+    const abroad = newDocument('proforma', gb(), '2026-12-21', client({ country: 'US' })).doc;
+    expect(abroad.taxMode).toBe('export-exempt');
+  });
+
+  it('switching tax on gives untaxed lines the company rate; switching off rewrites only our own wording', () => {
+    const doc = { ...newDocument('proforma', gb(), '2026-12-21').doc, lines: [{ id: 'a', code: '', description: 'x', quantity: 1, unitPrice: 100 }] } as InvoiceDoc;
+    expect(withTaxMode(doc, 'standard', gb()).lines[0].taxRate).toBe(20);
+    expect(withTaxMode({ ...doc, taxNote: 'Our own words' }, 'reverse-charge', gb()).taxNote).toBe('Our own words');
+    expect(withTaxMode({ ...doc, taxNote: '' }, 'reverse-charge', gb()).taxNote).toBe('Reverse charge: customer to account for VAT to HMRC');
   });
 });

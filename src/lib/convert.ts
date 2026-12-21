@@ -61,6 +61,8 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     deposit: doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
     issuer: {
       name: issuer.name,
+      shortName: issuer.shortName?.trim() || undefined,
+      vatNumber: issuer.legalIds?.vat?.trim() || undefined,
       logo: imageOf(issuer.logo),
       address: lines(issuer.address),
       contact: issuer.contact,
@@ -94,8 +96,18 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
 }
 
 export function issuerSnapshot(company: Company): InvoiceDoc['issuer'] {
-  const { name, logo, address, contact, bank, footer } = company;
-  return { name, logo, address: [...address], contact: { ...contact }, bank: [...bank], footer: [...footer] };
+  const { name, shortName, logo, address, contact, bank, footer, legalIds } = company;
+  // The VAT number prints in the sender's column, so the numbers come along.
+  return {
+    name,
+    ...(shortName?.trim() ? { shortName: shortName.trim() } : {}),
+    logo,
+    address: [...address],
+    contact: { ...contact },
+    bank: [...bank],
+    footer: [...footer],
+    ...(legalIds ? { legalIds: { ...legalIds } } : {}),
+  };
 }
 
 export function clientSnapshot(client: Client): InvoiceDoc['client'] {

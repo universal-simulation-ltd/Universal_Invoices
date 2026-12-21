@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { computeTotals } from '@unisim/doc';
-import { clientSnapshot, companyForImport, convertDocument, copyDetails, documentFromPurchaseOrder, importedDocument, newDocument, withCataloguePictures } from './convert';
+import { computeTotals, layoutBusinessDoc } from '@unisim/doc';
+import { clientSnapshot, companyForImport, toBusinessDoc, convertDocument, copyDetails, documentFromPurchaseOrder, importedDocument, newDocument, withCataloguePictures } from './convert';
 import { exampleData } from './example';
 import { copySource, groupByJourney, journeyOf, nextStep, passedBy, relinkAfterDelete, sourceFor, startOf, stepsOf } from './journey';
 import { changedBy, upgrade } from './legacy';
@@ -50,6 +50,16 @@ describe('import PDF', () => {
     expect(read.lines.map(({ code, quantity, unit, unitPrice, discount }) => ({ code, quantity, unit, unitPrice, discount }))).toEqual(
       doc.lines.map(({ code, quantity, unit, unitPrice, discount }) => ({ code, quantity, unit: printedUnit(unit, quantity, 'en') ?? '', unitPrice, discount })),
     );
+  });
+
+  it("prints the sender's name, short name and VAT no. in its column, and reads its address back without them", async () => {
+    const issuer = { ...doc.issuer, shortName: 'EXS', legalIds: { vat: 'GB000000000' } };
+    const sender = layoutBusinessDoc(toBusinessDoc({ ...doc, issuer }))[0]
+      .ops.filter((o) => o.op === 'text' && o.section === 'issuer')
+      .map((o) => (o as { text: string }).text);
+    expect(sender).toEqual(expect.arrayContaining(['Example Studio Ltd (EXS)', 'VAT no.: GB000000000']));
+    const read = await readBack({ ...doc, issuer, client: clientSnapshot(client) });
+    expect(read.issuer).toMatchObject({ name: 'Example Studio Ltd', address: ['1 Example Street', 'Bristol BS1 1AA', 'United Kingdom'] });
   });
 
   it('reads French numbers, a wrapped description and a delivery note with no prices', async () => {

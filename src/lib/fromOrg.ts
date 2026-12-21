@@ -143,8 +143,11 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
     registration: org.registration_number ?? '',
     vat: org.vat_number ?? '',
   });
+  // The hub's name is the short one when it also has a legal name.
+  const shortName = org.legal_name?.trim() && org.name?.trim() && org.name.trim() !== org.legal_name.trim() ? org.name.trim() : undefined;
   const out: Company = {
     ...linked,
+    shortName,
     country: addressCountry,
     registeredCountry: hubRegistered ?? base.registeredCountry ?? addressCountry,
     addressParts: parts,
@@ -157,6 +160,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
     moreBanks: hub?.more_banks != null ? hub.more_banks.map(hubAccount(lang)).filter((b) => b.label || b.lines.length) : base.moreBanks,
     footerAuto: hub?.footer_auto !== false,
   };
+  if (!out.shortName) delete out.shortName;
   if (!out.country) delete out.country;
   if (!out.registeredCountry) delete out.registeredCountry;
   if (!out.addressParts) delete out.addressParts;
@@ -205,7 +209,7 @@ export function liveFields(org: OrgDetails): Set<LiveField> {
 }
 
 /** The Company keys a hub sync writes. Everything else is this app's. */
-const HUB_KEYS = ['orgId', 'name', 'country', 'registeredCountry', 'addressParts', 'address', 'legalIds', 'bankRows', 'bank', 'moreBanks', 'footerAuto', 'footer', 'logo', 'orgLogoUrl'] as const;
+const HUB_KEYS = ['orgId', 'name', 'shortName', 'country', 'registeredCountry', 'addressParts', 'address', 'legalIds', 'bankRows', 'bank', 'moreBanks', 'footerAuto', 'footer', 'logo', 'orgLogoUrl'] as const;
 
 const hubPick = (c: Company) => JSON.stringify([...HUB_KEYS.filter((k) => k !== 'logo' && k !== 'orgLogoUrl').map((k) => c[k] ?? null), c.contact.phone, c.contact.email]);
 

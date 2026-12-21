@@ -231,6 +231,7 @@ export function followShared(mine: Company, payload: CompanySharePayload, update
   return {
     ...mine,
     name: c.name,
+    shortName: c.shortName,
     logo: c.logo,
     address: [...c.address],
     contact: { ...mine.contact, phone: c.contact.phone, email: c.contact.email },

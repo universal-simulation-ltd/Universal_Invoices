@@ -108,6 +108,12 @@ export interface Company {
   /** The hub logo `logo` was made from — re-fetched only when the hub's changes. */
   orgLogoUrl?: string;
   name: string;
+  /**
+   * A short or trading name, printed after the name at the top of the
+   * sender's column: "Universal Simulation Ltd (UNI·SIM)" (James, 2026-12-21).
+   * From the hub when its company has a legal name besides its name.
+   */
+  shortName?: string;
   logo?: StoredImage;
   address: string[];
   contact: { name: string; phone: string; email: string };

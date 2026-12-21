@@ -246,6 +246,9 @@ export default function CompaniesView() {
                 <Field label="Company name" hint="Required. Also the running header on every page.">
                   {text(lf.has('name'), c.name, (name) => set({ name }), true)}
                 </Field>
+                <Field label="Short name (optional)" hint="Printed after the company name, in brackets.">
+                  {text(lf.has('name'), c.shortName ?? '', (shortName) => set({ shortName: shortName || undefined }))}
+                </Field>
                 {/* Where it is registered: names its numbers (CRN, SIRET…), its footer and its tax wording. */}
                 <FieldBox label="Registered country" hint="Names the numbers below, and writes the legal footer and the no-VAT wording.">
                   <CountrySelect value={c.registeredCountry} onChange={setRegistered} ariaLabel="Registered country" live={lf.has('registeredCountry')} />

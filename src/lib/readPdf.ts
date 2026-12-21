@@ -388,8 +388,10 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
       above.unshift(r);
       prev = r;
     }
-    const addr = above.map((r) => r.segs[0].text);
-    if (addr.length && out.issuer.name && addr[0].toLowerCase() === out.issuer.name.toLowerCase()) addr.shift();
+    // The sender's own VAT number, under its address since @unisim/doc 0.23.0, is not an address line.
+    const addr = above.map((r) => r.segs[0].text).filter((t) => !/^(?:vat no\.?|n° tva)\s*:/i.test(t));
+    // Its name heads the column, with a short name in brackets after it.
+    if (addr.length && out.issuer.name && addr[0].toLowerCase().startsWith(out.issuer.name.toLowerCase())) addr.shift();
     else if (addr.length > 1 && !out.issuer.name) out.issuer.name = addr.shift()!;
     out.issuer.address = addr;
     for (const r of [contact, ...above]) used.add(r);

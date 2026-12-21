@@ -18,7 +18,7 @@
     "test:tune-sync": "node e2e/tune-sync.e2e.mjs"
   },
   "dependencies": {
-    "@unisim/doc": "^0.22.0",
+    "@unisim/doc": "^0.23.0",
     "@unisim/media": "^0.8.1",
     "@unisim/sdk": "^0.316.0",
     "fflate": "^0.8.3",

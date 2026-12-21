@@ -634,7 +634,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           the PDF, and "Paid on" and "Balance due" under the total. */}
       {(d.kind === 'invoice' || d.kind === 'proforma') && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               className={checkboxCls}
@@ -646,7 +646,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             Paid in full
           </label>
           {d.paid && (
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700 dark:text-slate-300">
               Paid on
               <input type="date" className={`${inputCls} w-auto`} value={d.paid.date ?? ''} onChange={(e) => edit('payment', { paid: { date: e.target.value || undefined } })} />
             </label>

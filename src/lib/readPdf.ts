@@ -9,6 +9,7 @@
 // find is left empty for you to fill in, never guessed.
 
 import { BUSINESS_LABELS } from '@unisim/doc';
+import { SENDER_NUMBER_LINE } from './legal';
 import { parseDecimal, parseMoney } from './money';
 import type { BusinessDocKind, BusinessDocLanguage, CurrencyCode, Discount, NumberStyle } from './types';
 
@@ -388,8 +389,8 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
       above.unshift(r);
       prev = r;
     }
-    // The sender's own VAT number, under its address since @unisim/doc 0.23.0, is not an address line.
-    const addr = above.map((r) => r.segs[0].text).filter((t) => !/^(?:vat no\.?|n° tva)\s*:/i.test(t));
+    // The sender's own company and VAT numbers, under its address since @unisim/doc 0.23.0, are not address lines.
+    const addr = above.map((r) => r.segs[0].text).filter((t) => !SENDER_NUMBER_LINE.test(t));
     // Its name heads the column, with a short name in brackets after it.
     if (addr.length && out.issuer.name && addr[0].toLowerCase().startsWith(out.issuer.name.toLowerCase())) addr.shift();
     else if (addr.length > 1 && !out.issuer.name) out.issuer.name = addr.shift()!;

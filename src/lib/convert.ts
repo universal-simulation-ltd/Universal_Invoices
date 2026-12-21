@@ -3,6 +3,7 @@
 
 import type { BusinessDoc, PdfImage } from '@unisim/doc';
 import { legalCountry, nextTaxNote, taxForClient } from './business';
+import { registrationLine } from './legal';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
 import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
 import { printedUnit, unitOf } from './units';
@@ -62,6 +63,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     issuer: {
       name: issuer.name,
       shortName: issuer.shortName?.trim() || undefined,
+      registration: registrationLine(issuer.legalIds, issuer.registeredCountry ?? issuer.country, doc.language),
       vatNumber: issuer.legalIds?.vat?.trim() || undefined,
       logo: imageOf(issuer.logo),
       address: lines(issuer.address),
@@ -97,7 +99,9 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
 
 export function issuerSnapshot(company: Company): InvoiceDoc['issuer'] {
   const { name, shortName, logo, address, contact, bank, footer, legalIds } = company;
-  // The VAT number prints in the sender's column, so the numbers come along.
+  const country = company.registeredCountry ?? company.country;
+  // The company number and VAT number print in the sender's column, so the
+  // numbers come along, with the country that names them.
   return {
     name,
     ...(shortName?.trim() ? { shortName: shortName.trim() } : {}),
@@ -107,6 +111,7 @@ export function issuerSnapshot(company: Company): InvoiceDoc['issuer'] {
     bank: [...bank],
     footer: [...footer],
     ...(legalIds ? { legalIds: { ...legalIds } } : {}),
+    ...(country ? { registeredCountry: country } : {}),
   };
 }
 

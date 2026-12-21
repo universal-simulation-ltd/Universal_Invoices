@@ -6,7 +6,7 @@ import { mergeCloud, type CloudPayload } from './cloud';
 import { alpha3, countryFromText, countryOptions, searchCountries } from './countries';
 import { newDocument, withTaxMode } from './convert';
 import { exampleData } from './example';
-import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, ukJurisdiction } from './legal';
+import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, registrationLine, SENDER_NUMBER_LINE, ukJurisdiction } from './legal';
 import { catchUpCounters, counterIn, defaultNumbering, formatNumber, maxCounters, wordyPattern } from './numbering';
 import { planImport, toWorkbook } from './spreadsheet';
 import type { Client, Company, InvoiceDoc } from './types';
@@ -104,6 +104,21 @@ describe('registration and the legal footer', () => {
     expect(fr[0]).toBe('Exemple SAS · SAS au capital de 10 000 €');
     expect(fr[1]).toBe('SIRET 123 456 789 00012 · RCS Paris · TVA intracommunautaire FR12123456789');
     expect(fr[2]).toBe('Siège social : 12 rue de la Paix, 75002 Paris, France');
+  });
+});
+
+describe("the company number in the sender's column", () => {
+  it('is named as the country names it, in the document language', () => {
+    expect(registrationLine({ registration: '793 796 806 00032' }, 'FR', 'fr')).toBe('SIRET : 793 796 806 00032');
+    expect(registrationLine({ registration: 'SIRET 79379680600032' }, 'FR', 'en')).toBe('SIRET: 79379680600032');
+    expect(registrationLine({ registration: '01234567' }, 'GB')).toBe('Company no.: 01234567');
+    expect(registrationLine({ registration: '01234567' }, undefined, 'fr')).toBe('N° d’immatriculation : 01234567');
+    expect(registrationLine({ registration: 'HRB 12345' }, 'DE')).toBe('HRB 12345');
+    expect(registrationLine({ vat: 'GB1' }, 'GB')).toBeUndefined();
+  });
+  it('is told apart from an address line when a PDF is read back', () => {
+    for (const l of ['SIRET : 793 796 806 00032', 'Company no.: 01234567', 'N° TVA : FR1', 'VAT no.: GB1', 'CIF / NIF: B1', 'HRB 12345']) expect(SENDER_NUMBER_LINE.test(l)).toBe(true);
+    for (const l of ['Company House', '12 Sirettes Road', '53810 CHANGE']) expect(SENDER_NUMBER_LINE.test(l)).toBe(false);
   });
 });
 

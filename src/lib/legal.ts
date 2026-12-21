@@ -127,6 +127,42 @@ const UK_JURISDICTION_FR: Record<string, string> = {
   'Northern Ireland': 'Irlande du Nord',
 };
 
+/** What each country calls its company number; anywhere else it is "Company no.". */
+const REGISTRATION_NAME: Record<string, string> = {
+  FR: 'SIRET',
+  IE: 'CRO no.',
+  US: 'EIN',
+  IN: 'CIN',
+  ES: 'CIF / NIF',
+  IT: 'REA',
+  NL: 'KvK',
+  CH: 'UID',
+  CA: 'BN',
+  AU: 'ABN',
+};
+
+/**
+ * The company number for the sender's column, with its label: "SIRET: 123…",
+ * "Company no.: 12345678" (James, 2026-12-21: the company number and VAT in
+ * the left column by default). A number typed with its own label
+ * ("SIRET 123…") does not get a second one.
+ */
+export function registrationLine(ids: LegalIds | undefined, country: string | undefined, language: BusinessDocLanguage = 'en'): string | undefined {
+  const reg = id(ids, 'registration');
+  if (!reg) return undefined;
+  if (country === 'DE' && /^HR[AB]\b/i.test(reg)) return reg;
+  const fr = language === 'fr';
+  const label = (country && REGISTRATION_NAME[country]) || (fr ? 'N° d’immatriculation' : 'Company no.');
+  const number = reg.toLowerCase().startsWith(label.toLowerCase()) ? reg.slice(label.length).replace(/^[\s:]+/, '') : reg;
+  return `${label}${fr ? ' : ' : ': '}${number}`;
+}
+
+/** The sender's own number lines in a printed column, to tell them from its address. */
+export const SENDER_NUMBER_LINE = new RegExp(
+  `^(?:vat no\\.?|n° tva|company no\\.?|n° d[’']immatriculation|${Object.values(REGISTRATION_NAME).map((l) => l.replace(/[.]/g, '\\.')).join('|')})\\s*:|^HR[AB]\\s*\\d`,
+  'i',
+);
+
 /** What the legal footer is made from. */
 export interface FooterSource {
   name: string;

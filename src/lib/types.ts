@@ -316,6 +316,12 @@ export interface InvoiceDoc {
   deliverTo?: string[];
   /** A part paid up front: "Deposit due now (50%)" and "Balance" under the total. Priced kinds only. */
   deposit?: { percent: number };
+  /**
+   * Paid in full (James, 2026-12-21: "add a paid mark"): a PAID stamp on the
+   * PDF, and "Paid on" and "Balance due" under the total (@unisim/doc
+   * 0.25.0). Invoices and proformas. `status` is 'paid' while it is set.
+   */
+  paid?: { date?: string };
   language: BusinessDocLanguage;
   numberStyle: NumberStyle;
   currency: CurrencyCode;
@@ -402,7 +408,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

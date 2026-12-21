@@ -27,7 +27,18 @@ function total(doc: InvoiceDoc): string {
  * journey's header does that, so it shows its number — and its columns are
  * pulled in by the extra indent, so date and total still line up.
  */
-function DocRow({ d, sel, open, inJourney }: { d: InvoiceDoc; sel: ListSelection; open: (id: string) => void; inJourney?: boolean }) {
+/** A small label on a row: "Most recent", "Paid". */
+function RowTag({ children, tone = 'plain' }: { children: string; tone?: 'plain' | 'paid' }) {
+  const colours =
+    tone === 'paid'
+      ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
+      : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400';
+  return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-px text-[10px] font-semibold uppercase tracking-wide ${colours}`}>{children}</span>;
+}
+
+function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListSelection; open: (id: string) => void; inJourney?: boolean; latest?: boolean }) {
+  // Paid in full (James, 2026-12-21: "add a paid mark"), as the PDF's stamp says.
+  const paid = d.paid && (d.kind === 'invoice' || d.kind === 'proforma') ? <RowTag tone="paid">Paid</RowTag> : null;
   return (
     // Each document is a row you tap to open it: the suite's Orbit corner
     // (BRANDING.md → Boxes, A). The tick box sits beside the row, outside its
@@ -48,12 +59,18 @@ function DocRow({ d, sel, open, inJourney }: { d: InvoiceDoc; sel: ListSelection
         <span className="justify-self-end text-sm text-slate-600 sm:order-3 sm:justify-self-auto dark:text-slate-400">{formatDate(d.date)}</span>
         {inJourney ? (
           // On a phone the number and total share a line: the header has the client.
-          <span className="min-w-0 truncate text-sm text-slate-700 sm:order-2 dark:text-slate-300">{d.number}</span>
+          <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700 sm:order-2 dark:text-slate-300">
+            <span className="truncate">{d.number}</span>
+            {/* Folded, a project shows only its newest document: say so (James, 2026-12-21: "make it clear that the one document showing in a group is 'Most recent'"). */}
+            {latest && <RowTag>Most recent</RowTag>}
+            {paid}
+          </span>
         ) : (
           <span className="col-span-2 min-w-0 sm:order-2 sm:col-span-1">
             <span className="flex items-center gap-2">
               <span className="truncate font-medium text-slate-900 dark:text-slate-100">{d.client.name || 'No client yet'}</span>
               {d.example && <ExampleChip />}
+              {paid}
             </span>
             <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
               {d.number}
@@ -117,8 +134,19 @@ function JourneyGroup({ docs, sel, open, folded, onToggle }: { docs: InvoiceDoc[
       </div>
       <ul id={body} className="ml-3 mt-1 space-y-2 border-l-2 border-slate-200 pl-3 sm:pl-4 dark:border-slate-800">
         {(folded ? [newest] : docs).map((d) => (
-          <DocRow key={d.id} d={d} sel={sel} open={open} inJourney />
+          <DocRow key={d.id} d={d} sel={sel} open={open} inJourney latest={folded} />
         ))}
+        {/* ...and that there is more under it, with a way in (James, 2026-12-21: "it's not obvious you can open the group and it's not just 1 item"). */}
+        {folded && (
+          <li>
+            <button type="button" onClick={onToggle} aria-expanded={false} aria-controls={body} className="flex items-center gap-1.5 px-1 py-0.5 text-xs font-medium text-orange-700 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300">
+              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden className="shrink-0">
+                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {docs.length === 2 ? '1 earlier document in this project' : `${docs.length - 1} earlier documents in this project`}
+            </button>
+          </li>
+        )}
       </ul>
     </li>
   );

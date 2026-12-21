@@ -9,6 +9,7 @@ import { toBusinessDoc } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import type { InvoiceDoc } from '../lib/types';
 import { useMedia } from './ui';
+import { useAppStore } from '../stores/appStore';
 
 /**
  * The document's real PDF, drawn page by page with pdf.js rather than in the
@@ -68,6 +69,8 @@ export default function PdfPreview({
   const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [pages, setPages] = useState<{ src: string; count: number; dropped: string[]; url: string } | null>(null);
+  // Backed up when signed in with the online backup on (CloudBackup.tsx).
+  const backedUp = useAppStore((st) => ['loading', 'saving', 'saved', 'too-large', 'error'].includes(st.cloud.status));
 
   // The pane's width, so pages are drawn sharp at whatever size it is.
   useEffect(() => {
@@ -516,7 +519,10 @@ export default function PdfPreview({
       </span>
       {pages && (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          {pages.count} page{pages.count === 1 ? '' : 's'} · made in this browser, nothing uploaded ·{' '}
+          {/* The PDF is drawn here, but signed in with the online backup on, the
+              document itself is copied to the account: "nothing uploaded" was
+              not true then (James, 2026-12-21: "surely they are uploaded?"). */}
+          {pages.count} page{pages.count === 1 ? '' : 's'} · drawn in this browser, {backedUp ? 'backed up to your account' : 'kept on this device'} ·{' '}
           <a href={pages.url} target="_blank" rel="noreferrer" className="font-medium text-orange-700 hover:underline dark:text-orange-400">
             Open full size
           </a>

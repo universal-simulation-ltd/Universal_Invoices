@@ -6,6 +6,7 @@ import { useDefaultView, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
 import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint, withTaxMode } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
+import { todayIso } from '../lib/numbering';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
@@ -55,7 +56,7 @@ const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   // (James: "Include totals with notes and more as that is where VAT etc is
   // defined").
   terms: ['discount', 'deposit', 'taxMode', 'currency', 'taxNote', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
-  payment: ['paymentTerms'],
+  payment: ['paymentTerms', 'paid', 'status'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
   from: ['issuer'],
@@ -629,6 +630,29 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           <input className={inputCls} value={d.paymentTerms} onChange={(e) => edit('payment', { paymentTerms: e.target.value })} />
         </Field>
       )}
+      {/* Paid in full (James, 2026-12-21: "add a paid mark"): a PAID stamp on
+          the PDF, and "Paid on" and "Balance due" under the total. */}
+      {(d.kind === 'invoice' || d.kind === 'proforma') && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              className={checkboxCls}
+              checked={!!d.paid}
+              onChange={(e) =>
+                edit('payment', e.target.checked ? { paid: { date: todayIso() }, status: 'paid' } : { paid: undefined, status: d.status === 'paid' ? 'sent' : d.status })
+              }
+            />
+            Paid in full
+          </label>
+          {d.paid && (
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+              Paid on
+              <input type="date" className={`${inputCls} w-auto`} value={d.paid.date ?? ''} onChange={(e) => edit('payment', { paid: { date: e.target.value || undefined } })} />
+            </label>
+          )}
+        </div>
+      )}
       {/* The bank this document is paid into (James, 2026-11-03: "select
           between multiple banks / make edits directly"): one of the
           company's accounts, or edited here for this document alone.
@@ -1089,7 +1113,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
 
             {/* Under Notes and more, as the PDF prints the payment details under the notes. */}
             {d.kind !== 'delivery-note' && (
-              <Section {...section('payment')} title="Payment details" summary={d.paymentTerms || d.issuer.bank[0]}>
+              <Section {...section('payment')} title="Payment details" summary={[d.paid && "Paid in full", d.paymentTerms || d.issuer.bank[0]].filter(Boolean).join(" · ")}>
                 {paymentBody}
               </Section>
             )}

@@ -60,6 +60,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     deliverTo: doc.deliverTo ? lines(doc.deliverTo) : undefined,
     // Not on a delivery note, and not at 0% or 100% (nothing to split).
     deposit: doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
+    paid: doc.paid && (doc.kind === 'invoice' || doc.kind === 'proforma') ? { date: doc.paid.date || undefined } : undefined,
     issuer: {
       name: issuer.name,
       shortName: issuer.shortName?.trim() || undefined,
@@ -525,8 +526,8 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   if (doc.taxName?.trim()) printed.push({ taxName: doc.taxName.trim() });
   // Added 2026-11-30 (formatted notes), likewise only when set.
   if (doc.notesMarkup) printed.push({ notesMarkup: true });
-  // Added 2026-12-21 (your ref., For, Deliver to, deposit), likewise only when set.
-  const more = { reference: doc.reference?.trim() || undefined, endUser: doc.endUser?.trim() || undefined, deliverTo: doc.deliverTo?.length ? doc.deliverTo : undefined, deposit: doc.deposit };
+  // Added 2026-12-21 (your ref., For, Deliver to, deposit; then paid in full), likewise only when set.
+  const more = { reference: doc.reference?.trim() || undefined, endUser: doc.endUser?.trim() || undefined, deliverTo: doc.deliverTo?.length ? doc.deliverTo : undefined, deposit: doc.deposit, paid: doc.paid };
   if (Object.values(more).some((v) => v !== undefined)) printed.push(more);
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.

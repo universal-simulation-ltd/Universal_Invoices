@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { computeTotals } from '@unisim/doc';
-import { clientSnapshot, companyForImport, convertDocument, copyDetails, importedDocument, newDocument, withCataloguePictures } from './convert';
+import { clientSnapshot, companyForImport, convertDocument, copyDetails, documentFromPurchaseOrder, importedDocument, newDocument, withCataloguePictures } from './convert';
 import { exampleData } from './example';
 import { copySource, groupByJourney, journeyOf, nextStep, passedBy, relinkAfterDelete, sourceFor, startOf, stepsOf } from './journey';
 import { changedBy, upgrade } from './legacy';
 import { counterAfter } from './numbering';
 import { renderPdf } from './pdf';
 import { textPages } from './pdfText';
-import { readBusinessPdf, readDate } from './readPdf';
+import { readBusinessPdf, readDate, readPurchaseOrder, type PdfTextPage } from './readPdf';
 import type { InvoiceDoc } from './types';
 import { printedUnit } from './units';
 
@@ -140,6 +140,92 @@ describe('import PDF', () => {
     expect(counterAfter(n, 'DEV-20260927-00411').next).toBe(412);
     expect(counterAfter(n, 'DEV-20260927-00003').next).toBe(7);
     expect(counterAfter(n, 'Q-411')).toBe(n);
+  });
+});
+
+// A purchase order as a printed form lays it out: invented names and prices,
+// the shape of a real one (labels in the artwork, so the number, date and
+// "for" line sit unlabelled on the right; the amounts right-aligned and close).
+function poPage(): PdfTextPage {
+  const items: PdfTextPage['items'] = [];
+  const t = (str: string, x: number, y: number, h = 9) => items.push({ str, x, y, width: str.length * h * 0.5, height: h });
+  t('Example Dealer Supplies Ltd', 35, 37);
+  t('1 Trade Close', 35, 52);
+  t('Testford', 35, 66);
+  t('TF1 1AA', 35, 80);
+  t('Purchase Order', 360, 94);
+  t('Page', 490, 94);
+  t('1', 532, 94);
+  t('VAT Reg No:', 35, 94);
+  t('999999999', 98, 94);
+  t('Example Studio', 35, 188);
+  t('77001', 476, 188);
+  t('21/12/2026', 476, 211);
+  t('Example University', 476, 232);
+  t('Qty', 35, 312, 12);
+  t('Product Code', 65, 312, 12);
+  t('Description', 159, 312, 12);
+  t('Unit', 425, 312, 12);
+  t('Net', 465, 312, 12);
+  t('VAT', 526, 312, 12);
+  t('6.00', 35, 331);
+  t('NON-STOCK', 65, 331);
+  t('Training simulator', 159, 331);
+  t('17,000.00', 410, 331);
+  t('102,000.00', 459, 331);
+  t('20,400.00', 506, 331);
+  t('2.00', 35, 348);
+  t('HS-2', 65, 348);
+  t('Spare handpiece', 159, 348);
+  t('1,500.00', 415, 348);
+  t('3,000.00', 469, 348);
+  t('600.00', 516, 348);
+  t('Total Net Amount', 360, 702);
+  t('105,000.00', 501, 702);
+  t('Total VAT Amount', 360, 745);
+  t('21,000.00', 506, 752);
+  t('Order Total', 360, 764);
+  t('126,000.00', 501, 776);
+  return { width: 595, height: 842, items };
+}
+
+describe('a client\'s purchase order', () => {
+  const { company, client } = exampleData('2026-10-29');
+
+  it('reads the buyer, their number and date, the lines and the totals by their shape', () => {
+    const po = readPurchaseOrder([poPage()])!;
+    expect(po).toMatchObject({
+      client: { name: 'Example Dealer Supplies Ltd', address: ['1 Trade Close', 'Testford', 'TF1 1AA'], vatNumber: '999999999' },
+      number: '77001',
+      date: '2026-12-21',
+      taxRate: 20,
+      statedTotal: 12600000,
+      numberStyle: 'en',
+    });
+    expect(po.lines).toEqual([
+      { code: '', description: 'Training simulator', quantity: 6, unit: '', unitPrice: 1700000 },
+      { code: 'HS-2', description: 'Spare handpiece', quantity: 2, unit: '', unitPrice: 150000 },
+    ]);
+    expect(po.unplaced).toContain('Example University');
+  });
+
+  it('is not a purchase order without the title', () => {
+    const page = poPage();
+    expect(readPurchaseOrder([{ ...page, items: page.items.filter((i) => i.str !== 'Purchase Order') }])).toBeNull();
+  });
+
+  it('becomes a proforma of ours that adds up to their total', () => {
+    const po = readPurchaseOrder([poPage()])!;
+    const saved = { ...client, example: undefined, name: 'Example Dealer Supplies Ltd' };
+    const { doc } = documentFromPurchaseOrder(po, company, undefined, 'proforma', '2026-12-21', [saved]);
+    expect(doc).toMatchObject({ kind: 'proforma', reference: 'PO 77001', clientId: saved.id, taxMode: 'standard', client: { vatNumber: '999999999' } });
+    expect(doc.number).not.toBe('77001');
+    expect(computeTotals(doc).gross).toBe(po.statedTotal);
+  });
+
+  it('is not mistaken for a document of ours', async () => {
+    const read = await readBack(exampleData('2026-10-29').doc);
+    expect(read.kind).toBe('quote');
   });
 });
 

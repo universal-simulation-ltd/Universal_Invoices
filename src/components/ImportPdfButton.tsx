@@ -25,6 +25,7 @@ export default function ImportPdfButton({
   before?: (pick: () => void) => ReactNode;
 }) {
   const importRead = useAppStore((s) => s.importRead);
+  const importPurchaseOrder = useAppStore((s) => s.importPurchaseOrder);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,10 +33,19 @@ export default function ImportPdfButton({
     setBusy(true);
     try {
       // pdf.js (1 MB) arrives with the first import, not with the app.
-      const [{ readPdfText }, { readBusinessPdf }] = await Promise.all([import('../lib/pdfText'), import('../lib/readPdf')]);
+      const [{ readPdfText }, { readBusinessPdf, readPurchaseOrder }] = await Promise.all([import('../lib/pdfText'), import('../lib/readPdf')]);
       for (const f of files) {
         try {
-          const found = readBusinessPdf(await readPdfText(await f.arrayBuffer()));
+          const pages = await readPdfText(await f.arrayBuffer());
+          const found = readBusinessPdf(pages);
+          // A client's purchase order (James, 2026-12-21): not one of our
+          // kinds, so it becomes a new proforma to them rather than a copy.
+          const po = found.kind ? null : readPurchaseOrder(pages);
+          if (po) {
+            const file = await readAttachment(f).catch(() => undefined);
+            await importPurchaseOrder(po, file, kind === 'all' ? 'proforma' : kind, companyId);
+            continue;
+          }
           if (!found.lines.length && !found.number) {
             useAppStore.setState({ notice: `${f.name} has no text to read — a scan or a photo. Make the document with New document instead.` });
             continue;

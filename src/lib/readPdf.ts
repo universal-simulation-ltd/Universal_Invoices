@@ -84,7 +84,12 @@ interface Row {
   segs: Seg[];
 }
 
-function rowsOf(pages: PdfTextPage[]): Row[] {
+/**
+ * `gap` is how wide a space (in letter heights) still joins two runs into one
+ * phrase. 1.5 suits our own PDFs' generous columns; a dense printed form (a
+ * PO) needs less, or a quantity and the code beside it read as one.
+ */
+function rowsOf(pages: PdfTextPage[], gap = 1.5): Row[] {
   const out: Row[] = [];
   pages.forEach((page, p) => {
     const items = page.items.filter((i) => i.str.trim()).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -101,7 +106,7 @@ function rowsOf(pages: PdfTextPage[]): Row[] {
         const h = it.height || 10;
         // A gap of about two letters or less is the same phrase ("Air cargo" + bold "CIF");
         // wider is the next column.
-        if (last && it.x - last.x2 < h * 1.5) {
+        if (last && it.x - last.x2 < h * gap) {
           const glue = it.x - last.x2 > h * 0.15 && !/\s$/.test(last.text) && !/^\s/.test(it.str) ? ' ' : '';
           last.text += glue + it.str;
           last.x2 = Math.max(last.x2, it.x + it.width);
@@ -595,4 +600,231 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
   }
   out.notes = notes.join('\n\n');
   return out;
+}
+
+// --- A client's purchase order ----------------------------------------------
+//
+// James, 2026-12-21, after making two proformas by hand from a dealer's POs:
+// "make a proforma from the client's PO PDF". A PO is THEIR form, so it is
+// read by its shape, not by our labels or any one supplier's coordinates:
+//   - the buyer (our client) is the block at the top left;
+//   - a line is a row that starts with a quantity and ends with amounts, two
+//     of which are the unit price and the net (quantity × price = net), with
+//     the VAT after them when it is printed per line;
+//   - a total is a row labelled "total", its value beside it or just below;
+//   - the PO's number and date sit in the header, labelled or not.
+// What it cannot place is returned in `unplaced`, to show, never guessed into
+// a field. Amounts are checked against the PO's own total on import.
+
+export interface ReadPurchaseOrder {
+  /** The buyer: our client. */
+  client: { name: string; address: string[]; vatNumber?: string; email?: string };
+  /** Their PO number, which becomes the document's "Your ref.". */
+  number?: string;
+  date?: string;
+  lines: ReadLine[];
+  /** One rate when every line (or the totals) says so. */
+  taxRate?: number;
+  /** The order total, VAT included when the PO adds it. Minor units. */
+  statedTotal?: number;
+  currency?: CurrencyCode;
+  numberStyle: NumberStyle;
+  /** Header text the reader could not place (a name it is for, a delivery line). */
+  unplaced: string[];
+}
+
+const PO_TITLE = /^(?:purchase\s*order|official\s*order|order\s*form|bon\s*de\s*commande)\b/i;
+const PO_NUMBER = /^(?:(?:purchase\s*)?order\s*(?:no\.?|number|#|ref\.?)|po\s*(?:no\.?|number|#|ref\.?)?|our\s*order\s*(?:no\.?|ref\.?))\s*:?\s*(.*)$/i;
+const DATE_LABEL = /^(?:(?:order\s*)?date|dated)\s*:?\s*(.*)$/i;
+const TOTAL_LABEL = /\btotal\b|\bamount\s*due\b|\bbalance\s*due\b/i;
+const VAT_LABEL = /\b(?:vat|tax|tva)\b/i;
+const NET_LABEL = /\b(?:net|sub-?total|goods)\b/i;
+const BUYER_VAT = /^vat\s*(?:reg(?:istration)?\.?\s*)?(?:no\.?|number|#)?\s*:?\s*([A-Z0-9].*)$/i;
+
+/**
+ * A client's purchase order, or null when the PDF is not one (no "Purchase
+ * order" title near the top of page one, or no lines found).
+ */
+export function readPurchaseOrder(pages: PdfTextPage[]): ReadPurchaseOrder | null {
+  const rows = rowsOf(pages, 0.6);
+  const pageH = pages[0]?.height ?? 842;
+  const pageW = pages[0]?.width ?? 595;
+  const first = rows.filter((r) => r.page === 0);
+  const titleSeg = first.filter((r) => r.y < pageH * 0.4).flatMap((r) => r.segs).find((s) => PO_TITLE.test(s.text));
+  if (!titleSeg) return null;
+  const all = rows.map(rowText).join('\n');
+  const amountsText: string[] = [];
+  // Their numbers' style first, so "1.500,00" and "1,500.00" both read right.
+  const style = numberStyleOf(rows.flatMap((r) => r.segs.map((s) => s.text)).filter(isAmount));
+
+  // ── The lines: a quantity first, amounts last ──────────────────────────────
+  const lines: ReadLine[] = [];
+  const lineRows = new Set<Row>();
+  const rates: number[] = [];
+  let descX: [number, number] | null = null;
+  let current: ReadLine | null = null;
+  let tableTop = Infinity;
+  for (const r of rows) {
+    // Right-aligned amounts can still touch ("102,000.00 20,400.00"): a piece
+    // made only of amounts with pence is that many amounts. ("1 500,00" is
+    // one: its "1" has no pence.)
+    const segs = r.segs.flatMap((s) => {
+      const parts = s.text.split(' ');
+      if (parts.length < 2 || !parts.every((t) => /\d[.,]\d{2}$/.test(t) && isAmount(t))) return [s];
+      const w = (s.x2 - s.x) / s.text.length;
+      let x = s.x;
+      return parts.map((t) => {
+        const seg = { ...s, text: t, x, x2: x + t.length * w };
+        x += (t.length + 1) * w;
+        return seg;
+      });
+    });
+    const qty = parseDecimal(segs[0].text);
+    const tail: { seg: Seg; v: number }[] = [];
+    for (let i = segs.length - 1; i > 0 && isAmount(segs[i].text); i--) tail.unshift({ seg: segs[i], v: parseMoney(segs[i].text, style) ?? NaN });
+    const texts = segs.slice(1, segs.length - tail.length);
+    if (qty !== null && qty > 0 && tail.length >= 2 && texts.length) {
+      // The unit price and net: the first neighbours that multiply out.
+      let k = -1;
+      for (let i = 0; i + 1 < tail.length && k < 0; i++) if (Math.abs(Math.round(qty * tail[i].v) - tail[i + 1].v) <= 1) k = i;
+      if (k < 0) continue;
+      const vat = tail[k + 2]?.v;
+      if (vat !== undefined && tail[k + 1].v) rates.push(Math.round((vat / tail[k + 1].v) * 1000) / 10);
+      const codeLike = texts.length > 1 && !/\s/.test(texts[0].text);
+      const code = codeLike && !/^non[-\s]?stock$/i.test(texts[0].text) ? texts[0].text : '';
+      const desc = (codeLike ? texts.slice(1) : texts).map((s) => s.text).join(' ');
+      const ds = codeLike ? texts[1] : texts[0];
+      descX = [ds.x - 4, tail[0].seg.x - 2];
+      current = { code, description: desc, quantity: qty, unit: '', unitPrice: tail[k].v };
+      lines.push(current);
+      lineRows.add(r);
+      amountsText.push(...tail.map((t) => t.seg.text));
+      tableTop = Math.min(tableTop, r.page * 10000 + r.y);
+      continue;
+    }
+    // A description carried on to the next row: text only, inside the description column.
+    if (current && descX && !segs.some((s) => isAmount(s.text)) && !TOTAL_LABEL.test(rowText(r))) {
+      const inside = segs.filter((s) => s.x >= descX![0] && s.x2 <= descX![1] + 40);
+      if (inside.length === segs.length && r.y - [...lineRows].at(-1)!.y < 40) {
+        current.description += `\n${inside.map((s) => s.text).join(' ')}`;
+        lineRows.add(r);
+      }
+    } else if (TOTAL_LABEL.test(rowText(r))) current = null;
+  }
+  if (!lines.length) return null;
+
+  // ── Totals: a label, its value beside it or just below ────────────────────
+  const totals: { label: string; value: number }[] = [];
+  for (const r of rows) {
+    const labelSeg = r.segs.find((s) => TOTAL_LABEL.test(s.text) || /^carriage|^delivery|^shipping/i.test(s.text));
+    if (!labelSeg || lineRows.has(r)) continue;
+    const beside = r.segs.find((s) => s.x > labelSeg.x2 && isAmount(s.text));
+    const under = beside ?? rows.filter((o) => o.page === r.page && o.y > r.y && o.y - r.y <= r.h * 2).flatMap((o) => o.segs).find((s) => s.x > labelSeg.x2 && isAmount(s.text));
+    const v = under && parseMoney(under.text, style);
+    if (v !== null && v !== undefined) {
+      totals.push({ label: labelSeg.text, value: v });
+      amountsText.push(under!.text);
+    }
+  }
+  const net = totals.find((t) => NET_LABEL.test(t.label) && !VAT_LABEL.test(t.label))?.value;
+  const vatTotal = totals.find((t) => VAT_LABEL.test(t.label))?.value;
+  const statedTotal = totals.length ? Math.max(...totals.map((t) => t.value)) : undefined;
+  let taxRate: number | undefined;
+  if (rates.length === lines.length && rates.every((x) => Math.abs(x - rates[0]) < 0.11)) taxRate = Math.round(rates[0] * 10) / 10;
+  else if (net && vatTotal !== undefined) taxRate = Math.round((vatTotal / net) * 1000) / 10;
+
+  // ── The buyer: the block at the top left ──────────────────────────────────
+  const leftX = Math.min(...first.map((r) => r.segs[0].x));
+  const buyerRows: Row[] = [];
+  for (const r of first) {
+    if (r.page * 10000 + r.y >= tableTop) break;
+    const s = r.segs[0];
+    if (Math.abs(s.x - leftX) > 6 || s.x > pageW / 2) continue;
+    const prev = buyerRows.at(-1);
+    if (prev && r.y - prev.y > prev.h * 2.4) break;
+    buyerRows.push(r);
+  }
+  const client: ReadPurchaseOrder['client'] = { name: buyerRows[0]?.segs[0].text ?? '', address: [] };
+  for (const r of buyerRows.slice(1)) {
+    const t = r.segs.filter((s) => s.x < pageW / 2).map((s) => s.text).join(' ');
+    const vat = t.match(BUYER_VAT);
+    const mail = t.match(/([\w.+-]+@[\w-]+\.[\w.-]+)/);
+    if (vat) client.vatNumber = vat[1].trim();
+    else if (mail) client.email = mail[1];
+    else if (/^(?:tel|phone|fax|t|f)\b\.?\s*:?/i.test(t)) continue;
+    else client.address.push(t);
+  }
+
+  // ── The header: their number and date, labelled or not ────────────────────
+  const used = new Set<Seg>([...buyerRows.map((r) => r.segs[0]), titleSeg]);
+  // The table's own heading rows ("Qty", "Unit / Price"…) straight above the first line.
+  const firstLine = first.find((r) => lineRows.has(r));
+  const headingRows = new Set<Row>();
+  if (firstLine) {
+    let prev = firstLine;
+    for (const r of first.filter((o) => o.y < firstLine.y).reverse()) {
+      if (prev.y - r.y > Math.max(prev.h, r.h) * 2.4) break;
+      headingRows.add(r);
+      prev = r;
+    }
+  }
+  const header = first.filter((r) => r.page * 10000 + r.y < tableTop && !lineRows.has(r) && !headingRows.has(r) && !r.segs.includes(titleSeg));
+  const headSegs = header.flatMap((r) => r.segs).filter((s) => !used.has(s));
+  let number: string | undefined;
+  let date: string | undefined;
+  for (const s of headSegs) {
+    const n = s.text.match(PO_NUMBER);
+    if (n && !number) {
+      const v = n[1].trim() || headSegs.find((o) => o.y === s.y && o.x > s.x2)?.text;
+      if (v) {
+        number = v;
+        used.add(s);
+        const o = headSegs.find((x) => x.text === v);
+        if (o) used.add(o);
+      }
+    }
+    const d = s.text.match(DATE_LABEL);
+    if (d && !date) {
+      const v = d[1].trim() || headSegs.find((o) => o.y === s.y && o.x > s.x2)?.text;
+      if (v && readDate(v)) {
+        date = readDate(v);
+        used.add(s);
+        const o = headSegs.find((x) => x.text === v);
+        if (o) used.add(o);
+      }
+    }
+  }
+  // Unlabelled (a printed form whose labels are in the artwork): the right
+  // half's first reference-shaped value and first date.
+  const right = headSegs.filter((s) => !used.has(s) && s.x >= pageW / 2 && s.y > titleSeg.y);
+  if (!number) {
+    const s = right.find((x) => /\d/.test(x.text) && x.text.length >= 3 && !readDate(x.text) && /^[A-Z0-9][\w\-/.]*$/i.test(x.text));
+    if (s) {
+      number = s.text;
+      used.add(s);
+    }
+  }
+  if (!date) {
+    const s = right.find((x) => !used.has(x) && readDate(x.text));
+    if (s) {
+      date = readDate(s.text);
+      used.add(s);
+    }
+  }
+  const unplaced = headSegs
+    .filter((s) => !used.has(s) && s.y > titleSeg.y - 2 && !/^page\b/i.test(s.text) && !/^\d+$/.test(s.text) && !PO_TITLE.test(s.text))
+    .filter((s) => !buyerRows.some((r) => r.segs.includes(s)))
+    .map((s) => s.text);
+
+  return {
+    client,
+    number,
+    date,
+    lines,
+    taxRate,
+    statedTotal,
+    currency: currencyOf(all),
+    numberStyle: style,
+    unplaced: [...new Set(unplaced)],
+  };
 }

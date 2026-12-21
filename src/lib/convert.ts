@@ -3,7 +3,7 @@
 
 import type { BusinessDoc, PdfImage } from '@unisim/doc';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
-import type { ReadDocument } from './readPdf';
+import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
 import { printedUnit, unitOf } from './units';
 import type { Attachment, BusinessDocKind, Client, Company, DocLine, InvoiceDoc, Product, StoredImage } from './types';
 
@@ -416,6 +416,51 @@ export function importedDocument(
   // Its own number, not the next one: the counter only moves past it.
   const numbering = read.number ? counterAfter(company.numbering[kind], read.number) : fresh.company.numbering[kind];
   return { doc, company: { ...company, numbering: { ...company.numbering, [kind]: numbering }, updatedAt: now } };
+}
+
+/**
+ * A client's purchase order, made into a document of ours (James, 2026-12-21):
+ * a new number from `company`, the buyer as the client (a saved client with
+ * the same name when there is one), their PO number as "Your ref.", and the
+ * lines at their prices. Kept with the PO, marked unchecked until the amounts
+ * are ticked as matching it, like any imported PDF.
+ */
+export function documentFromPurchaseOrder(
+  po: ReadPurchaseOrder,
+  company: Company,
+  file: Attachment | undefined,
+  kind: BusinessDocKind,
+  today: string,
+  clients: Client[] = [],
+): { doc: InvoiceDoc; company: Company } {
+  const saved = clients.find((c) => !c.example && plain(c.name) === plain(po.client.name));
+  const fresh = newDocument(kind, company, today, saved);
+  const client: InvoiceDoc['client'] = saved
+    ? fresh.doc.client
+    : {
+        name: po.client.name,
+        address: [...po.client.address],
+        reference: '',
+        ...(po.client.email ? { contact: { name: '', role: '', email: po.client.email } } : {}),
+      };
+  if (po.client.vatNumber && !client.vatNumber) client.vatNumber = po.client.vatNumber;
+  const taxMode = po.taxRate !== undefined ? 'standard' : fresh.doc.taxMode;
+  const reference = po.number ? (/[a-z]/i.test(po.number) ? po.number : `PO ${po.number}`) : undefined;
+  const doc: InvoiceDoc = {
+    ...fresh.doc,
+    client,
+    ...(reference ? { reference } : {}),
+    currency: po.currency ?? fresh.doc.currency,
+    taxMode,
+    taxNote: taxMode === 'standard' ? '' : fresh.doc.taxNote,
+    lines: po.lines.map((l) => ({
+      id: uid(),
+      ...l,
+      ...(taxMode === 'standard' ? { taxRate: po.taxRate ?? company.defaults.taxRate } : {}),
+    })),
+    ...(file ? { imported: { file, statedTotal: po.statedTotal, checked: false } } : {}),
+  };
+  return { doc, company: fresh.company };
 }
 
 /**

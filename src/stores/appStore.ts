@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { move, type Target } from '../lib/arrange';
 import { makeBackup, mergeDataset, parseBackup } from '../lib/backup';
-import { companyForImport, companyFromRead, convertDocument, copyDetails, duplicateDocument, duplicateJourney, freshDocument, importedDocument, newDocument, uid, withCataloguePictures } from '../lib/convert';
+import { companyForImport, companyFromRead, convertDocument, documentFromPurchaseOrder, copyDetails, duplicateDocument, duplicateJourney, freshDocument, importedDocument, newDocument, uid, withCataloguePictures } from '../lib/convert';
 import { journeyOf, relinkAfterDelete } from '../lib/journey';
 import { changedBy, upgrade } from '../lib/legacy';
 import { shareHooks } from '../lib/shareHooks';
-import type { ReadDocument } from '../lib/readPdf';
+import type { ReadDocument, ReadPurchaseOrder } from '../lib/readPdf';
 import { exampleData } from '../lib/example';
 import { applyHub } from '../lib/fromOrg';
 import { exportXlsx, planImport, selectionFor } from '../lib/spreadsheet';
@@ -109,6 +109,8 @@ interface AppState {
    * names (or the active one; or, with none yet, a company made from it).
    */
   importRead: (read: ReadDocument, file: Attachment | undefined, fallbackKind: BusinessDocKind, activeId?: string) => Promise<void>;
+  /** A client's purchase order, made into a document of ours (a proforma unless the list says otherwise). */
+  importPurchaseOrder: (po: ReadPurchaseOrder, file: Attachment | undefined, kind: BusinessDocKind, activeId?: string) => Promise<void>;
   /** A journey step done outside the app — or, with null, back to "to do". Kept on the journey's first document. */
   markStep: (rootId: string, kind: BusinessDocKind, mark: JourneyMark | null) => void;
   /** A copy with a fresh number, opened. `patch` is applied to the copy (a currency conversion's prices). */
@@ -509,6 +511,25 @@ export const useAppStore = create<AppState>((set, get) => {
         notice: made
           ? `${next.name} was added to Your companies from this PDF — check its details there.`
           : null,
+      });
+    },
+    importPurchaseOrder: async (po, file, kind, activeId) => {
+      const mine = ownCompanies(get().companies);
+      const company = mine.find((c) => c.id === activeId) ?? mine[0];
+      if (!company) {
+        set({ tab: 'companies', notice: 'First, add the company the proforma comes from. Then import the purchase order again.' });
+        return;
+      }
+      const result = documentFromPurchaseOrder(po, await counted(company), file, kind, todayIso(), get().clients);
+      const doc = { ...result.doc, lines: withCataloguePictures(result.doc.lines, get().products) };
+      await added(doc, result.company);
+      // Their header text the reader could not place: shown, never guessed into a field.
+      // Our own name, as their form prints it: the company's name, its words, and its email's domain ("UNISIM").
+      const domain = company.contact.email.split('@')[1]?.split('.')[0] ?? '';
+      const own = new Set([company.name, ...company.name.split(/\s+/), domain].filter(Boolean).map((s) => s.toLowerCase()));
+      const rest = [...new Map(po.unplaced.filter((t) => !own.has(t.toLowerCase()) && !t.toLowerCase().startsWith(company.name.toLowerCase())).map((t) => [t.toLowerCase(), t])).values()];
+      set({
+        notice: `Made from their purchase order${po.number ? ` ${po.number}` : ''}. Check the amounts against it.${rest.length ? ` Also on it: ${rest.join(', ')}. Put any that belong in For or Deliver to.` : ''}`,
       });
     },
     bringIn: async (companyIds, catalogue) => {

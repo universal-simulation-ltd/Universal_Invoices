@@ -136,7 +136,9 @@ export default function CompaniesView() {
         // row's as they are NOW — a sync while this form was open stands, and
         // only this app's own settings come from the form.
         const live = liveFor(rest);
-        const kept = stored && live.has('address') ? { ...applyHub(own, stored), logo: live.has('logo') ? stored.logo : own.logo } : own;
+        // The short name is typed here (the hub has none), so the form's stands.
+        const kept = stored && live.has('address') ? { ...applyHub(own, stored), shortName: own.shortName, logo: live.has('logo') ? stored.logo : own.logo } : own;
+        if (!kept.shortName) delete kept.shortName;
         const draft: Company = withBusinessLines(kept, live);
         if (!draft.shareLink) delete draft.shareLink;
         if (!draft.sharedFrom) delete draft.sharedFrom;
@@ -247,7 +249,8 @@ export default function CompaniesView() {
                   {text(lf.has('name'), c.name, (name) => set({ name }), true)}
                 </Field>
                 <Field label="Short name (optional)" hint="Printed after the company name, in brackets.">
-                  {text(lf.has('name'), c.shortName ?? '', (shortName) => set({ shortName: shortName || undefined }))}
+                  {/* The hub has no short name: typed here even for a synced company, unless the hub's name and legal name differ. */}
+                  {text(false, c.shortName ?? '', (shortName) => set({ shortName: shortName || undefined }))}
                 </Field>
                 {/* Where it is registered: names its numbers (CRN, SIRET…), its footer and its tax wording. */}
                 <FieldBox label="Registered country" hint="Names the numbers below, and writes the legal footer and the no-VAT wording.">

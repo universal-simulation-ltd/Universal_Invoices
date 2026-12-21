@@ -217,6 +217,15 @@ describe('company from the hub (platform 0318 + 0354)', () => {
     expect(c.numbering).toEqual(mine.numbering);
   });
 
+  it('keeps the short name typed here unless the hub has a legal name besides its name', () => {
+    const { company } = exampleData('2026-10-29');
+    const mine = { ...company, orgId: 'org-1', shortName: 'EXS' };
+    const hub: HubBusiness = { address_country: 'GB', registered_country: 'GB', address_parts: { line1: '1 High Street', town: 'Leeds', postcode: 'LS1 1AA' } };
+    expect(companyFromOrg({ id: 'org-1', name: 'Example Studio Ltd', vat_number: 'GB1' }, mine, '', () => 'x', hub).shortName).toBe('EXS');
+    expect(companyFromOrg({ id: 'org-1', name: 'Example Studio Ltd', legal_name: 'Example Studio Ltd' }, mine, '', () => 'x', hub).shortName).toBe('EXS');
+    expect(companyFromOrg({ id: 'org-1', name: 'ExStudio', legal_name: 'Example Studio Ltd' }, mine, '', () => 'x', hub)).toMatchObject({ name: 'Example Studio Ltd', shortName: 'ExStudio' });
+  });
+
   it('a French company’s lines are made in French', () => {
     const { company } = exampleData('2026-10-29');
     const mine = { ...company, orgId: 'org-1', defaults: { ...company.defaults, language: 'fr' as const } };

@@ -143,8 +143,10 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
     registration: org.registration_number ?? '',
     vat: org.vat_number ?? '',
   });
-  // The hub's name is the short one when it also has a legal name.
-  const shortName = org.legal_name?.trim() && org.name?.trim() && org.name.trim() !== org.legal_name.trim() ? org.name.trim() : undefined;
+  // The hub's name is the short one when it also has a different legal name.
+  // The hub has no short name of its own, so otherwise the one typed here stays.
+  const hubShort = org.legal_name?.trim() && org.name?.trim() && org.name.trim() !== org.legal_name.trim() ? org.name.trim() : undefined;
+  const shortName = hubShort ?? base.shortName;
   const out: Company = {
     ...linked,
     shortName,

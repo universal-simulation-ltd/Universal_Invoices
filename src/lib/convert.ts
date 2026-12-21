@@ -53,6 +53,11 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     validUntil: doc.validUntil,
     dueDate: doc.dueDate,
     subject: doc.subject.trim() || undefined,
+    reference: doc.reference?.trim() || undefined,
+    endUser: doc.endUser?.trim() || undefined,
+    deliverTo: doc.deliverTo ? lines(doc.deliverTo) : undefined,
+    // Not on a delivery note, and not at 0% or 100% (nothing to split).
+    deposit: doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
     issuer: {
       name: issuer.name,
       logo: imageOf(issuer.logo),
@@ -66,6 +71,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
       address: lines(doc.client.address),
       reference: doc.client.reference.trim() || undefined,
       contact: doc.client.contact,
+      vatNumber: doc.client.vatNumber?.trim() || undefined,
     },
     lines: doc.lines.map((l) => ({
       image: imageOf(l.image),
@@ -98,6 +104,7 @@ export function clientSnapshot(client: Client): InvoiceDoc['client'] {
     address: [...client.address],
     reference: client.reference,
     ...(contact.name || contact.role || contact.email ? { contact } : {}),
+    ...(client.vatNumber?.trim() ? { vatNumber: client.vatNumber.trim() } : {}),
   };
 }
 
@@ -195,6 +202,11 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
     clientId: source.clientId,
     client: { ...source.client, address: [...source.client.address], ...(source.client.contact ? { contact: { ...source.client.contact } } : {}) },
     subject: source.subject,
+    reference: source.reference,
+    endUser: source.endUser,
+    deliverTo: source.deliverTo ? [...source.deliverTo] : undefined,
+    // The deposit is the offer's: an invoice says what it asks for itself.
+    deposit: target.kind === 'invoice' ? undefined : source.deposit ? { ...source.deposit } : undefined,
     language: source.language,
     numberStyle: source.numberStyle,
     currency: source.currency,
@@ -210,6 +222,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
   };
   if (source.discount) out.discount = { ...source.discount };
   else delete out.discount;
+  for (const k of ['reference', 'endUser', 'deliverTo', 'deposit'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
 
@@ -227,6 +240,10 @@ export function freshDocument(source: InvoiceDoc, kind: BusinessDocKind, company
       ...out.doc,
       clientId: source.clientId,
       client: { ...source.client, address: [...source.client.address], ...(source.client.contact ? { contact: { ...source.client.contact } } : {}) },
+      // The client's PO and who it is for still apply to a fresh start.
+      ...(source.reference ? { reference: source.reference } : {}),
+      ...(source.endUser ? { endUser: source.endUser } : {}),
+      ...(source.deliverTo ? { deliverTo: [...source.deliverTo] } : {}),
       sourceId: source.id,
     },
   };
@@ -366,7 +383,16 @@ export function importedDocument(
     ...fresh.doc,
     status: 'sent',
     issuer: matched || !read.issuer.name ? fresh.doc.issuer : { ...read.issuer, address: [...read.issuer.address], bank: [...read.issuer.bank], footer: [...read.issuer.footer] },
-    client: { name: read.client.name, address: read.client.address, reference: read.client.reference, ...(read.client.contact ? { contact: read.client.contact } : {}) },
+    client: {
+      name: read.client.name,
+      address: read.client.address,
+      reference: read.client.reference,
+      ...(read.client.contact ? { contact: read.client.contact } : {}),
+      ...(read.client.vatNumber ? { vatNumber: read.client.vatNumber } : {}),
+    },
+    ...(read.reference ? { reference: read.reference } : {}),
+    ...(read.endUser ? { endUser: read.endUser } : {}),
+    ...(read.deliverTo?.length ? { deliverTo: read.deliverTo } : {}),
     number,
     validUntil: kind === 'invoice' || kind === 'delivery-note' ? undefined : (read.validUntil ?? fresh.doc.validUntil),
     dueDate: kind === 'invoice' ? (read.dueDate ?? fresh.doc.dueDate) : undefined,
@@ -420,6 +446,9 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   if (doc.taxName?.trim()) printed.push({ taxName: doc.taxName.trim() });
   // Added 2026-11-30 (formatted notes), likewise only when set.
   if (doc.notesMarkup) printed.push({ notesMarkup: true });
+  // Added 2026-12-21 (your ref., For, Deliver to, deposit), likewise only when set.
+  const more = { reference: doc.reference?.trim() || undefined, endUser: doc.endUser?.trim() || undefined, deliverTo: doc.deliverTo?.length ? doc.deliverTo : undefined, deposit: doc.deposit };
+  if (Object.values(more).some((v) => v !== undefined)) printed.push(more);
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.
   let a = 0x811c9dc5;

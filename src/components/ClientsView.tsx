@@ -58,6 +58,9 @@ export default function ClientsView() {
           <Field label="Email (optional)">
             <input type="email" className={inputCls} value={c.email} onChange={(e) => set({ email: e.target.value })} />
           </Field>
+          <Field label="VAT no. (optional)" hint="Printed under their address.">
+            <input className={inputCls} value={c.vatNumber ?? ''} onChange={(e) => set({ vatNumber: e.target.value || undefined })} />
+          </Field>
         </div>
       )}
     />

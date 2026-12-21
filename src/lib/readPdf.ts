@@ -45,8 +45,14 @@ export interface ReadDocument {
   validUntil?: string;
   dueDate?: string;
   subject: string;
+  /** "Your ref.": the client's own reference, usually their PO (2026-12-21). */
+  reference?: string;
+  /** "For:", who it is for when not the client. */
+  endUser?: string;
+  /** The lines under "Deliver to:". */
+  deliverTo?: string[];
   issuer: { name: string; address: string[]; contact: { name: string; phone: string; email: string }; bank: string[]; footer: string[] };
-  client: { name: string; address: string[]; reference: string; contact?: { name: string; role: string; email: string } };
+  client: { name: string; address: string[]; reference: string; contact?: { name: string; role: string; email: string }; vatNumber?: string };
   lines: ReadLine[];
   notes: string;
   paymentTerms: string;
@@ -140,6 +146,7 @@ const RE = {
   validUntil: new RegExp(`^(?:${anyOf(L.map((l) => l.validUntil))}|valid to|expiry date|expires|offer valid until|date de validité)\\s*:?\\s*(.*)$`, 'i'),
   dueDate: new RegExp(`^(?:${anyOf(L.map((l) => l.dueDate))}|payment due|date d['’]échéance)\\s*:?\\s*(.*)$`, 'i'),
   clientRef: new RegExp(`^(?:${anyOf(L.map((l) => l.clientRef))}|customer no\\.?|client ref\\.?|réf\\.? client)\\s*:?\\s*(.*)$`, 'i'),
+  yourRef: new RegExp(`^(?:${anyOf(L.map((l) => l.yourRef))}|your ref(?:erence)?\\.?|po (?:no\\.?|number)|purchase order (?:no\\.?|number))\\s*:?\\s*(.*)$`, 'i'),
   subject: new RegExp(`^(?:${anyOf(L.map((l) => l.subject))})[\\s:]*(.*)$`, 'i'),
   contact: new RegExp(`^(?:${anyOf(L.map((l) => l.contact))}|contact)\\s*:\\s*(.*)$`, 'i'),
   phone: new RegExp(`^(?:${anyOf(L.map((l) => l.phone))}|tel\\.?|tél\\.?|téléphone|telephone)\\s*:\\s*(.*)$`, 'i'),
@@ -329,6 +336,11 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
     out.client.reference = ref.value;
     used.add(ref.row);
   }
+  const yourRef = findValue(RE.yourRef);
+  if (yourRef && yourRef.value) {
+    out.reference = yourRef.value;
+    used.add(yourRef.row);
+  }
   const subject = findValue(RE.subject);
   if (subject) {
     out.subject = subject.value;
@@ -402,7 +414,30 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
     // "Attn: Name, Role" and "Email: …" under the address are the contact.
     const contact = { name: '', role: '', email: '' };
     const address: string[] = [];
+    // After "Deliver to:", the lines are the delivery address.
+    let delivering = false;
+    const forRe = new RegExp(`^(?:${anyOf(L.map((l) => l.endUser))})\\s*:\\s*(.+)$`, 'i');
+    const deliverRe = new RegExp(`^(?:${anyOf(L.map((l) => l.deliverTo))}|deliver to|delivery address)\\s*:?$`, 'i');
+    const vatRe = new RegExp(`^(?:${anyOf(L.map((l) => l.vatNumber))}|vat (?:no\\.?|number|reg\\.? no\\.?))\\s*:?\\s*(.+)$`, 'i');
     for (const line of block.slice(1)) {
+      if (delivering) {
+        (out.deliverTo ??= []).push(line);
+        continue;
+      }
+      const forM = line.match(forRe);
+      const vatM = line.match(vatRe);
+      if (deliverRe.test(line)) {
+        delivering = true;
+        continue;
+      }
+      if (forM) {
+        out.endUser = forM[1].trim();
+        continue;
+      }
+      if (vatM) {
+        out.client.vatNumber = vatM[1].trim();
+        continue;
+      }
       const attn = line.match(new RegExp(`^(?:${anyOf(L.map((l) => l.attention))}|attention|for the attention of|fao)\\s*:?\\s*(.+)$`, 'i'));
       const mail = line.match(RE.email) ?? line.match(/^(\S+@\S+\.\S+)$/);
       if (attn) {

@@ -26,7 +26,7 @@ import NotesEditor from './NotesEditor';
 import PdfPreview from './PdfPreview';
 import ShareLink from './ShareLink';
 import SignDialog, { type Signed } from './SignDialog';
-import { ExampleChip, Field, LinesInput, btnGhost, btnPrimary, card, checkboxCls, confirmAction, inputCls, sectionTitle, selectBase, selectCls, useMedia } from './ui';
+import { DecimalInput, ExampleChip, Field, LinesInput, btnGhost, btnPrimary, card, checkboxCls, confirmAction, inputCls, sectionTitle, selectBase, selectCls, useMedia } from './ui';
 
 /**
  * The form's sections, the fields each one edits, and the parts of the PDF it
@@ -44,8 +44,8 @@ type SectionId = 'from' | 'document' | 'client' | 'lines' | 'payment' | 'terms';
 // then Payment details.
 const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   from: ['issuer'],
-  document: ['number', 'date', 'validUntil', 'dueDate', 'subject'],
-  client: ['clientId', 'client'],
+  document: ['number', 'date', 'validUntil', 'dueDate', 'subject', 'reference'],
+  client: ['clientId', 'client', 'endUser', 'deliverTo'],
   lines: ['lines', 'showUnits', 'showOrigin'],
   // Payment details and Notes and more were one section, "Terms and notes",
   // until 2026-11-10 (James: "split terms and notes into two separate
@@ -54,7 +54,7 @@ const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   // The totals and the overall discount moved here from Lines on 2026-11-30
   // (James: "Include totals with notes and more as that is where VAT etc is
   // defined").
-  terms: ['discount', 'taxMode', 'currency', 'taxNote', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
+  terms: ['discount', 'deposit', 'taxMode', 'currency', 'taxNote', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
   payment: ['paymentTerms'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
@@ -468,6 +468,21 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     <>
       <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{d.issuer.name || 'No company'}</p>
       {d.issuer.address.length > 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{d.issuer.address.filter(Boolean).join(', ')}</p>}
+      {/* Who the client deals with on THIS document (James, 2026-12-21: "Add
+          per document contact / contact override"). The company's own
+          contact, in Your companies, is what new documents start with. */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {(['name', 'phone', 'email'] as const).map((k) => (
+          <Field key={k} label={k === 'name' ? 'Your contact' : k === 'phone' ? 'Phone' : 'Email'}>
+            <input
+              className={inputCls}
+              type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'}
+              value={d.issuer.contact[k]}
+              onChange={(e) => edit('from', { issuer: { ...d.issuer, contact: { ...d.issuer.contact, [k]: e.target.value } } })}
+            />
+          </Field>
+        ))}
+      </div>
     </>
   );
   const documentBody = (
@@ -497,6 +512,9 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       )}
       <Field label="Subject" className={dated ? '' : 'sm:col-span-2'}>
         <input className={inputCls} value={d.subject} placeholder="Quote for…" onChange={(e) => edit('document', { subject: e.target.value })} />
+      </Field>
+      <Field label="Their reference" hint="Their PO number. Printed Your ref., and kept on the invoice.">
+        <input className={inputCls} value={d.reference ?? ''} placeholder="PO 1234" onChange={(e) => edit('document', { reference: e.target.value || undefined })} />
       </Field>
     </div>
   );
@@ -549,6 +567,17 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
         <Field label="Address" className="sm:col-span-2">
           <LinesInput rows={3} value={d.client.address} onChange={(address) => edit('client', { client: { ...d.client, address } })} />
         </Field>
+        <Field label="VAT no.">
+          <input
+            className={inputCls}
+            value={d.client.vatNumber ?? ''}
+            onChange={(e) => {
+              const client: InvoiceDoc['client'] = { ...d.client, vatNumber: e.target.value };
+              if (!e.target.value) delete client.vatNumber;
+              edit('client', { client });
+            }}
+          />
+        </Field>
       </div>
       {/* Printed "Attn: name, role" and the email under the address.
           One under another, each the full width (James, 2026-11-03:
@@ -569,6 +598,16 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             />
           </Field>
         ))}
+      </div>
+      {/* A dealer ordering for someone else (James, 2026-12-21): who it is
+          for, and where it goes when that is not the client's address. */}
+      <div className="mt-3 grid gap-3">
+        <Field label="For" hint="Who it is for, when that is not the client.">
+          <input className={inputCls} value={d.endUser ?? ''} onChange={(e) => edit('client', { endUser: e.target.value || undefined })} />
+        </Field>
+        <Field label="Deliver to" hint="Only when it goes somewhere other than the address above.">
+          <LinesInput rows={3} value={d.deliverTo ?? []} onChange={(deliverTo) => edit('client', { deliverTo: deliverTo.some((l) => l.trim()) ? deliverTo : undefined })} />
+        </Field>
       </div>
     </>
   );
@@ -622,7 +661,13 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Tax">
-          <select className={selectCls} value={d.taxMode} onChange={(e) => { const taxMode = e.target.value as InvoiceDoc['taxMode']; edit('terms', { taxMode, ...(taxMode === 'standard' ? {} : { taxNote: nextTaxNote(d.taxNote, taxMode, company && legalCountry(company), d.taxName) }) }); }}>
+          <select className={selectCls} value={d.taxMode} onChange={(e) => { const taxMode = e.target.value as InvoiceDoc['taxMode']; edit('terms', { taxMode, ...(taxMode === 'standard' ? {} : { taxNote: nextTaxNote(d.taxNote, taxMode, company && legalCountry(company), d.taxName) }) });
+            // Lines typed with no tax get the company's rate when tax is
+            // switched on (James, 2026-12-21: each line had to be set by hand).
+            if (taxMode === 'standard' && d.lines.some((l) => l.taxRate === undefined)) {
+              const rate = company?.defaults.taxRate ?? 20;
+              edit('lines', { lines: d.lines.map((l) => (l.taxRate === undefined ? { ...l, taxRate: rate } : l)) });
+            } }}>
             <option value="export-exempt">No {taxNameOf(d)} — export</option>
             <option value="reverse-charge">No {taxNameOf(d)} — reverse charge</option>
             <option value="standard">{taxNameOf(d)} on each line</option>
@@ -645,6 +690,24 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             </datalist>
           </Field>
         )}
+        {d.taxMode === 'standard' && d.lines.length > 0 && (
+          <Field label={`${taxNameOf(d)} rate for every line`} hint="Sets each line's rate. Lines can still differ.">
+            <DecimalInput
+              value={d.lines.every((l) => l.taxRate === d.lines[0].taxRate) ? d.lines[0].taxRate : undefined}
+              placeholder="Mixed"
+              ariaLabel={`${taxNameOf(d)} rate for every line`}
+              onChange={(taxRate) => { if (taxRate !== undefined) edit('lines', { lines: d.lines.map((l) => ({ ...l, taxRate })) }); }}
+            />
+          </Field>
+        )}
+        <Field label="Deposit due now (%)" hint="Prints the deposit and the balance under the total.">
+          <DecimalInput
+            value={d.deposit?.percent}
+            placeholder="None"
+            ariaLabel="Deposit due now, percent"
+            onChange={(percent) => edit('terms', { deposit: percent && percent > 0 && percent < 100 ? { percent } : undefined })}
+          />
+        </Field>
         {d.taxMode !== 'standard' && (
           <Field label="Exemption wording" className="sm:col-span-2" hint="Printed under the totals.">
             <input className={inputCls} value={d.taxNote} onChange={(e) => edit('terms', { taxNote: e.target.value })} />

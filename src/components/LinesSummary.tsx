@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { computeTotals, formatMoney, wantsDecimals } from '@unisim/doc';
+import { computeTotals, depositDue, formatMoney, wantsDecimals } from '@unisim/doc';
 import { taxNameOf, type Discount, type InvoiceDoc } from '../lib/types';
 import { DiscountInput } from './ui';
 
@@ -55,6 +55,19 @@ export function TotalsFields({ doc, onDiscount }: { doc: InvoiceDoc; onDiscount:
         <dt>Total due</dt>
         <dd>{m(totals.gross)}</dd>
       </div>
+      {/* The deposit, as the PDF prints it (@unisim/doc 0.22.0). */}
+      {doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 && totals.gross > 0 && (
+        <>
+          <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
+            <dt>Deposit due now ({doc.deposit.percent}%)</dt>
+            <dd>{m(depositDue(totals.gross, doc.deposit.percent))}</dd>
+          </div>
+          <div className="flex justify-between text-slate-600 dark:text-slate-400">
+            <dt>Balance</dt>
+            <dd>{m(totals.gross - depositDue(totals.gross, doc.deposit.percent))}</dd>
+          </div>
+        </>
+      )}
     </dl>
   );
 }

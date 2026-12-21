@@ -167,6 +167,8 @@ export interface Client {
   contact?: { name: string; role: string };
   /** The contact's email, printed under it. */
   email: string;
+  /** Their VAT number, printed "VAT no." under their address (2026-12-21). */
+  vatNumber?: string;
   updatedAt: number;
 }
 
@@ -285,12 +287,24 @@ export interface InvoiceDoc {
   companyId: string;
   issuer: Omit<Company, 'id' | 'defaults' | 'numbering' | 'updatedAt'>;
   clientId?: string;
-  client: { name: string; address: string[]; reference: string; contact?: ClientContact };
+  client: { name: string; address: string[]; reference: string; contact?: ClientContact; vatNumber?: string };
   number: string;
   date: string;
   validUntil?: string;
   dueDate?: string;
   subject: string;
+  /**
+   * The client's own reference for it, usually their purchase order number:
+   * printed "Your ref." under the date, and carried on to the invoice
+   * (James, 2026-12-21, after two proformas made from a dealer's POs).
+   */
+  reference?: string;
+  /** Who it is for when that is not the client (a dealer ordering for a university): printed "For:". */
+  endUser?: string;
+  /** Where it goes when that is not the client's address: printed under "Deliver to:". */
+  deliverTo?: string[];
+  /** A part paid up front: "Deposit due now (50%)" and "Balance" under the total. Priced kinds only. */
+  deposit?: { percent: number };
   language: BusinessDocLanguage;
   numberStyle: NumberStyle;
   currency: CurrencyCode;
@@ -377,7 +391,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName', 'notesMarkup',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

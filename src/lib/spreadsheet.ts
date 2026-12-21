@@ -172,6 +172,7 @@ const CLIENT_COLUMNS: Column<Client>[] = [
   { header: 'Contact name', width: 20, get: (c) => c.contact?.name ?? '' },
   { header: 'Contact role', width: 16, get: (c) => c.contact?.role ?? '' },
   { header: 'Email', width: 24, get: (c) => c.email },
+  { header: 'VAT no.', width: 16, get: (c) => c.vatNumber ?? null },
 ];
 
 /** `folder` is the name of the folder it sits in (the catalogue's arrangement). */
@@ -203,6 +204,11 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'Client contact role', width: 16, get: (d) => d.client.contact?.role ?? '' },
   { header: 'Client contact email', width: 24, get: (d) => d.client.contact?.email ?? '' },
   { header: 'Subject', width: 30, get: (d) => d.subject },
+  { header: 'Your ref.', width: 16, get: (d) => d.reference ?? null },
+  { header: 'Client VAT no.', width: 16, get: (d) => d.client.vatNumber ?? null },
+  { header: 'For', width: 24, get: (d) => d.endUser ?? null },
+  { header: 'Deliver to', width: 30, get: (d) => (d.deliverTo?.length ? lines(d.deliverTo) : null) },
+  { header: 'Deposit %', width: 9, get: (d) => d.deposit?.percent ?? null },
   { header: 'Language', width: 10, get: (d) => LANGUAGE_NAMES[d.language] },
   { header: 'Numbers look like', width: 12, get: (d) => LANGUAGE_NAMES[d.numberStyle] },
   { header: 'Currency', width: 9, get: (d) => d.currency },
@@ -466,6 +472,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
   }
 
   const clients = new Map(current.clients.map((c) => [c.id, c]));
+  const clientVatColumn = hasColumn(sheets, SHEETS.clients, 'VAT no.');
   for (const r of rowsOf(sheets, SHEETS.clients)) {
     const id = idOf(r) || makeId();
     const old = clients.get(id);
@@ -475,6 +482,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     const next: Client = { ...old, id, name: name || old!.name, address: toLines(r('Address')), reference: str(r('Reference')), email: str(r('Email')), updatedAt: now };
     if (contact.name || contact.role) next.contact = contact;
     else delete next.contact;
+    // A sheet from before the column keeps what the client had.
+    if (clientVatColumn) next.vatNumber = optional(str(r('VAT no.')));
+    if (next.vatNumber === undefined) delete next.vatNumber;
     delete next.example;
     clients.set(id, settle('clients', old, next));
   }
@@ -535,6 +545,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
   const docRows = rowsOf(sheets, SHEETS.documents);
   // No Tax name column (a sheet from before 2026-11-30) keeps the name a document has.
   const taxNameColumn = hasColumn(sheets, SHEETS.documents, 'Tax name');
+  // Added 2026-12-21: a sheet without them keeps what the document had.
+  const has = (header: string) => hasColumn(sheets, SHEETS.documents, header);
+  const orderColumns = { ref: has('Your ref.'), vat: has('Client VAT no.'), endUser: has('For'), deliverTo: has('Deliver to'), deposit: has('Deposit %') };
   for (const r of docRows) {
     const givenId = idOf(r);
     const id = givenId || makeId();
@@ -635,6 +648,10 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       validUntil: toIsoDate(r('Valid until')),
       dueDate: toIsoDate(r('Due')),
       subject: str(r('Subject')),
+      reference: orderColumns.ref ? optional(str(r('Your ref.'))) : old?.reference,
+      endUser: orderColumns.endUser ? optional(str(r('For'))) : old?.endUser,
+      deliverTo: orderColumns.deliverTo ? (toLines(r('Deliver to')).length ? toLines(r('Deliver to')) : undefined) : old?.deliverTo,
+      deposit: orderColumns.deposit ? (Number(r('Deposit %')) > 0 ? { percent: Number(r('Deposit %')) } : undefined) : old?.deposit,
       language: oneOf(r('Language'), LANGUAGE_NAMES, old?.language ?? company.defaults.language),
       numberStyle: oneOf(r('Numbers look like'), LANGUAGE_NAMES, old?.numberStyle ?? company.defaults.numberStyle),
       currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency),
@@ -653,9 +670,11 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     {
       const contact = { name: str(r('Client contact name')), role: str(r('Client contact role')), email: str(r('Client contact email')) };
       if (contact.name || contact.role || contact.email) next.client.contact = contact;
+      const vat = orderColumns.vat ? optional(str(r('Client VAT no.'))) : old?.client.vatNumber;
+      if (vat) next.client.vatNumber = vat;
     }
     delete next.example;
-    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName'] as const) if (next[k] === undefined) delete next[k];
+    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName', 'reference', 'endUser', 'deliverTo', 'deposit'] as const) if (next[k] === undefined) delete next[k];
     if (next.issuer.logo === undefined) delete next.issuer.logo;
     documents.set(id, settle('documents', old, next));
   }

@@ -73,6 +73,41 @@ describe('import PDF', () => {
     expect(r.company.numbering.invoice.next).toBe(412);
   });
 
+  it('reads back an order placed through a dealer: their ref., VAT no., For, Deliver to and a deposit', async () => {
+    const order: InvoiceDoc = {
+      ...doc,
+      kind: 'proforma',
+      reference: 'PO 4321',
+      endUser: 'Example University',
+      deliverTo: ['2 Dealer Park', 'Testford TF1 1AA'],
+      deposit: { percent: 50 },
+      client: { ...clientSnapshot(client), vatNumber: 'GB123456789' },
+    };
+    const read = await readBack(order);
+    expect(read).toMatchObject({
+      reference: 'PO 4321',
+      endUser: 'Example University',
+      deliverTo: ['2 Dealer Park', 'Testford TF1 1AA'],
+      client: { name: 'Sample Customer GmbH', address: ['Musterstraße 1', '10115 Berlin', 'Germany'], vatNumber: 'GB123456789' },
+      statedTotal: computeTotals(order).gross,
+    });
+    expect(read.lines).toHaveLength(order.lines.length);
+    const file = { name: 'x.pdf', type: 'application/pdf', size: 1, dataUrl: 'data:application/pdf;base64,' };
+    const r = importedDocument(read, company, file, 'quote', '2026-11-03');
+    expect(r.doc).toMatchObject({ reference: 'PO 4321', endUser: 'Example University', client: { vatNumber: 'GB123456789' } });
+  });
+
+  it('carries their ref., For and Deliver to on to the invoice, but not the deposit', () => {
+    const offer: InvoiceDoc = { ...doc, kind: 'proforma', reference: 'PO 4321', endUser: 'Example University', deliverTo: ['2 Dealer Park'], deposit: { percent: 50 } };
+    const inv = convertDocument(offer, 'invoice', company, '2026-11-03').doc;
+    expect(inv).toMatchObject({ reference: 'PO 4321', endUser: 'Example University', deliverTo: ['2 Dealer Park'] });
+    expect(inv.deposit).toBeUndefined();
+    expect(convertDocument(offer, 'quote', company, '2026-11-03').doc.deposit).toEqual({ percent: 50 });
+    // The contact typed on the document goes with it, not the company's.
+    const own = { ...offer, issuer: { ...offer.issuer, contact: { name: 'Pat Other', phone: '1', email: 'pat@example.org' } } };
+    expect(convertDocument(own, 'invoice', company, '2026-11-03').doc.issuer.contact.name).toBe('Pat Other');
+  });
+
   it('reads a whole-document discount and an amount off a line', async () => {
     const read = await readBack({ ...doc, discount: { percent: 5 }, lines: [{ ...doc.lines[1], discount: { amount: 15000 } }] });
     expect(read.discount).toEqual({ percent: 5 });

@@ -266,16 +266,17 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     [doc, updateDocument],
   );
 
-  // Saving the PDF also offers its link (ShareLink): private until shared.
+  // Saving the PDF then asks whether to share it, privately (ShareLink).
   // Unsaved edits are saved first — the download is what the form says —
   // and a current signed copy is what downloads.
   const [shareSignal, setShareSignal] = useState(0);
+  const [askSignal, setAskSignal] = useState(0);
   const download = async () => {
     const saved = save(dirty);
     updateDocument(withVersion(savedNow(), 'download'));
     if (signedCurrent && signedBlob && !dirty.size) await saveBlob(signedBlob, doc.signed!.file.name);
     else await saveBlob(renderPdf(saved).blob, pdfFileName(saved));
-    setShareSignal((n) => n + 1);
+    setAskSignal((n) => n + 1);
   };
   // Export → Share document, and Share under PDF preview: what is about to be
   // shared is saved as a version, then the link's panel opens (ShareLink).
@@ -860,7 +861,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
               </>
             )}
           </MoreMenu>
-          <ShareLink bare doc={doc} openSignal={shareSignal} pdf={signedCurrent ? signedBlob : undefined} />
+          <ShareLink bare doc={doc} openSignal={shareSignal} askSignal={askSignal} pdf={signedCurrent ? signedBlob : undefined} />
         </div>
         <MoreMenu label="More for this document">
           {(close) => (

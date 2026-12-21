@@ -33,20 +33,25 @@ async function pdfBase64(doc: InvoiceDoc, pdf?: Blob): Promise<string> {
 
 /**
  * The Share button and its panel. `openSignal` going up opens the panel and
- * makes the link if there is none yet — Download PDF does that, so saving a
- * document hands you its link. `bare`: the panel alone, opened only by the
- * signal (the editor's Export → Share document), under whatever the caller
- * puts it in; a click outside it or Escape closes it.
+ * makes the link if there is none yet (Share, Export → Share document).
+ * `askSignal` going up (Download PDF) only asks whether to share it,
+ * privately, when it has no link yet (James, 2026-12-21: "Don't auto-share
+ * the documents when downloading a pdf. instead ask"). `bare`: the panel
+ * alone, opened only by the signals, under whatever the caller puts it in; a
+ * click outside it or Escape closes it.
  */
 export default function ShareLink({
   doc,
   openSignal,
+  askSignal = 0,
   pdf,
   onOpen,
   bare = false,
 }: {
   doc: InvoiceDoc;
   openSignal: number;
+  /** Download PDF: asks whether to share, makes nothing until Yes. */
+  askSignal?: number;
   /** The signed copy, shared instead while it is current. */
   pdf?: Blob;
   /** Opened from its own button: the editor saves a version (what is about to be shared). */
@@ -61,6 +66,7 @@ export default function ShareLink({
   const twoStep = useTwoStepDue(supabase, signedIn ? user.id : null);
   const backupOff = useAppStore((s) => s.cloud.status === 'off');
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [share, setShare] = useState<Share | null | undefined>(undefined); // undefined = not looked yet
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,14 +136,27 @@ export default function ShareLink({
       .finally(() => setBusy(false));
   };
 
-  // Saving a document (Download PDF) opens this and makes a private link —
-  // unless the online backup is off: then nothing goes online unasked.
+  // Share opens this and makes a private link — unless the online backup is
+  // off: then nothing goes online unasked.
   useEffect(() => {
     if (!openSignal) return;
+    setAsking(false);
     setOpen(true);
     if (signedIn && share === null && !backupOff) run(() => upload());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on the signal only
   }, [openSignal]);
+
+  // Download PDF asks, and only while there is no link: signed out, or with
+  // one already (it follows your edits), there is nothing to ask.
+  useEffect(() => {
+    if (!askSignal || !signedIn || share) return;
+    setAsking(true);
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on the signal only
+  }, [askSignal]);
+  useEffect(() => {
+    if (!open) setAsking(false);
+  }, [open]);
 
   // A shared document stays current: the PDF behind the link follows your edits.
   useEffect(() => {
@@ -157,6 +176,25 @@ export default function ShareLink({
         <p className="text-slate-700 dark:text-slate-300">
           Sign in with your Universal ID (top right) to get a link to this {KIND_NAMES[doc.kind].toLowerCase()}. Signed out, nothing leaves this browser.
         </p>
+      ) : asking && !share ? (
+        <>
+          <p className="text-slate-700 dark:text-slate-300">Would you like to share this {KIND_NAMES[doc.kind].toLowerCase()} (privately)?</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => {
+                setAsking(false);
+                if (share === null) run(() => upload());
+              }}
+            >
+              Yes
+            </button>
+            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+              No
+            </button>
+          </div>
+        </>
       ) : share === undefined ? (
         <p className="text-slate-500">Looking for a link…</p>
       ) : share === null ? (

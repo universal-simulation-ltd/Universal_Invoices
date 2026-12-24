@@ -15,9 +15,10 @@
 //            notes, show units / origin), numbering — never touched by a sync.
 
 import { formatAddress, type AddressPart, type AddressParts } from './address';
-import { bankLines, companyAutoFooter, guessCountry } from './business';
+import { bankLines, cleanRows, companyAutoFooter, guessCountry } from './business';
 import { isCountry } from './countries';
 import { defaultTaxNote, type LegalIdKey, type LegalIds } from './legal';
+import { blockLines } from './lines';
 import { defaultNumbering } from './numbering';
 import type { BankAccount, BankRow, Company } from './types';
 
@@ -66,8 +67,9 @@ function cleanParts(p: AddressParts | null | undefined): AddressParts | undefine
   for (const k of PARTS) if (str(p[k])) out[k] = str(p[k]);
   return Object.keys(out).length ? out : undefined;
 }
-function cleanRows(rows: BankRow[] | null | undefined): BankRow[] {
-  return (Array.isArray(rows) ? rows : []).map((r) => ({ label: str(r?.label), value: str(r?.value) })).filter((r) => r.value);
+/** The hub's rows, whatever shape they arrive in, its blank lines included. */
+function hubRows(rows: BankRow[] | null | undefined): BankRow[] {
+  return cleanRows((Array.isArray(rows) ? rows : []).map((r) => ({ label: str(r?.label), value: str(r?.value) })));
 }
 function cleanIds(ids: Partial<Record<string, unknown>>): LegalIds | undefined {
   const out = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, str(v)]).filter(([, v]) => v)) as LegalIds;
@@ -84,7 +86,7 @@ export function hasBusinessDetails(org: OrgDetails, hub?: HubBusiness | null): b
     org.phone?.trim() ||
     org.public_email?.trim() ||
     tidy(org.bank_details).length ||
-    (hub && (cleanParts(hub.address_parts) || hub.registered_country || cleanIds(hub.legal_ids ?? {}) || cleanRows(hub.bank_rows).length || (hub.more_banks ?? []).length))
+    (hub && (cleanParts(hub.address_parts) || hub.registered_country || cleanIds(hub.legal_ids ?? {}) || hubRows(hub.bank_rows).length || (hub.more_banks ?? []).length))
   );
 }
 
@@ -136,7 +138,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
   const lang = base.defaults.language;
   const parts = cleanParts(hub?.address_parts);
   const addressCountry = hubCountry ?? (parts ? undefined : base.country);
-  const rows = hub?.bank_rows != null ? cleanRows(hub.bank_rows) : undefined;
+  const rows = hub?.bank_rows != null ? hubRows(hub.bank_rows) : undefined;
   const legalIds = cleanIds({
     ...(hub?.legal_ids ?? {}),
     // The 0318 columns are the hub's own record of these two.
@@ -157,7 +159,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
     legalIds,
     contact: { ...linked.contact, phone: org.phone?.trim() ?? '', email: org.public_email?.trim() ?? '' },
     bankRows: rows,
-    bank: rows ? bankLines(rows, lang) : tidy(org.bank_details),
+    bank: rows ? bankLines(rows, lang) : blockLines((org.bank_details ?? []).map(str)),
     // Accounts the hub has never listed (before 0354) stay as they were; once it lists them, its list is the list.
     moreBanks: hub?.more_banks != null ? hub.more_banks.map(hubAccount(lang)).filter((b) => b.label || b.lines.length) : base.moreBanks,
     footerAuto: hub?.footer_auto !== false,
@@ -176,7 +178,7 @@ export function companyFromOrg(org: OrgDetails, existing: Company | undefined, c
 const hubAccount =
   (lang: Company['defaults']['language']) =>
   (b: { id?: string; label?: string; rows?: BankRow[] }, i: number): BankAccount => {
-    const rows = cleanRows(b.rows);
+    const rows = hubRows(b.rows);
     return { id: str(b.id) || `hub-${i}`, label: str(b.label), rows, lines: bankLines(rows, lang) };
   };
 

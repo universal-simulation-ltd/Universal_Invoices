@@ -16,6 +16,7 @@
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { EU, countryFromText, isCountry } from './countries';
 import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, isDefaultTaxNote } from './legal';
+import { blockLines } from './lines';
 import type { BankRow, BusinessDocLanguage, Company } from './types';
 
 // ── Bank rows ────────────────────────────────────────────────────────────────
@@ -41,22 +42,31 @@ export function bankLabels(country: string | undefined): string[] {
 /** Every label offered in the list, whatever the country. */
 export const ALL_BANK_LABELS = [...new Set(['GB', 'US', 'IN', 'CA', 'AU', 'FR'].flatMap(bankLabels))];
 
-/** "Sort code: 12-34-56" — or "IBAN : …" in French. A row with no name is its detail alone. */
-export function bankLines(rows: BankRow[], language: BusinessDocLanguage = 'en'): string[] {
-  const sep = language === 'fr' ? ' : ' : ': ';
-  return rows.filter((r) => r.value.trim()).map((r) => (r.label.trim() ? `${r.label.trim()}${sep}${r.value.trim()}` : r.value.trim()));
+/**
+ * Rows ready to store and print, trimmed. A row with a name but no detail is
+ * dropped (the country's usual names, not filled in); a row with NEITHER is a
+ * blank line, kept between two others and dropped at either end.
+ */
+export function cleanRows(rows: BankRow[]): BankRow[] {
+  const out = rows.map((r) => ({ label: r.label.trim(), value: r.value.trim() })).filter((r) => r.value || !r.label);
+  while (out.length && !out[0].value) out.shift();
+  while (out.length && !out[out.length - 1].value) out.pop();
+  return out;
 }
 
-/** Free lines → rows: "BIC : CMCIFRPP" is BIC | CMCIFRPP; a line with no colon is a detail with no name. */
+/** "Sort code: 12-34-56" — or "IBAN : …" in French. A row with no name is its detail alone; an empty row between two others is a blank line. */
+export function bankLines(rows: BankRow[], language: BusinessDocLanguage = 'en'): string[] {
+  const sep = language === 'fr' ? ' : ' : ': ';
+  return cleanRows(rows).map((r) => (r.label ? `${r.label}${sep}${r.value}` : r.value));
+}
+
+/** Free lines → rows: "BIC : CMCIFRPP" is BIC | CMCIFRPP; a line with no colon is a detail with no name; a blank line is an empty row. */
 export function splitBank(lines: string[]): BankRow[] {
-  return lines
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const m = /^([^:]{1,40}?)\s*:\s*(.+)$/.exec(l);
-      // "https://…" is not a label.
-      return m && !/\/\/$/.test(m[2]) && !/^https?$/i.test(m[1]) ? { label: m[1].trim(), value: m[2].trim() } : { label: '', value: l };
-    });
+  return blockLines(lines).map((l) => {
+    const m = /^([^:]{1,40}?)\s*:\s*(.+)$/.exec(l);
+    // "https://…" is not a label.
+    return m && !/\/\/$/.test(m[2]) && !/^https?$/i.test(m[1]) ? { label: m[1].trim(), value: m[2].trim() } : { label: '', value: l };
+  });
 }
 
 const sameLines = (a: string[], b: string[]) => {
@@ -67,7 +77,8 @@ const sameLines = (a: string[], b: string[]) => {
 
 /** The rows to edit: the stored ones while they still make the lines, else the lines split. */
 export function rowsFor(rows: BankRow[] | undefined, lines: string[], language: BusinessDocLanguage): BankRow[] {
-  return rows && sameLines(bankLines(rows, language), lines) ? rows : splitBank(lines);
+  // Blank lines count: lines that gained one elsewhere (a spreadsheet) are split again, not swapped for the old rows.
+  return rows && bankLines(rows, language).join('\n') === blockLines(lines).join('\n') ? rows : splitBank(lines);
 }
 
 // ── The company ──────────────────────────────────────────────────────────────
@@ -133,13 +144,13 @@ export function withBusinessLines(c: Company, live: ReadonlySet<string> = new Se
   if (out.registeredCountry && !isCountry(out.registeredCountry)) delete out.registeredCountry;
   if (out.addressParts && !live.has('address')) out.address = formatAddress(out.addressParts, out.country, lang);
   if (out.bankRows && !live.has('bank')) {
-    out.bankRows = out.bankRows.filter((r) => r.value.trim()).map((r) => ({ label: r.label.trim(), value: r.value.trim() }));
+    out.bankRows = cleanRows(out.bankRows);
     out.bank = bankLines(out.bankRows, lang);
   }
   if (out.moreBanks) {
     out.moreBanks = out.moreBanks.map((b) => {
       if (!b.rows) return b;
-      const rows = b.rows.filter((r) => r.value.trim()).map((r) => ({ label: r.label.trim(), value: r.value.trim() }));
+      const rows = cleanRows(b.rows);
       return { ...b, rows, lines: bankLines(rows, lang) };
     });
   }

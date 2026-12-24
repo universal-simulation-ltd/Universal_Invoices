@@ -4,6 +4,7 @@
 import type { BusinessDoc, PdfImage } from '@unisim/doc';
 import { legalCountry, nextTaxNote, taxForClient } from './business';
 import { registrationLine } from './legal';
+import { blockLines } from './lines';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
 import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
 import { printedUnit, unitOf } from './units';
@@ -39,18 +40,6 @@ export function printedDescription(line: Pick<DocLine, 'description' | 'origin'>
 
 /** The legal footer prints without its blank lines. */
 const lines = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
-
-/**
- * Address and bank blocks print as typed, blank lines between their lines
- * included (James, 2026-12-24: "should register the line breaks added in the
- * live editor"). Only the blank lines before the first and after the last go.
- */
-export function blockLines(xs: string[]): string[] {
-  const out = xs.map((x) => x.trim());
-  while (out.length && !out[0]) out.shift();
-  while (out.length && !out[out.length - 1]) out.pop();
-  return out;
-}
 
 export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
   const { issuer } = doc;

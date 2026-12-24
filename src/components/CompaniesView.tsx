@@ -310,7 +310,7 @@ export default function CompaniesView() {
               <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Bank and legal</h3>
               {/* The main account, and more to pick per document in its From section — kept together. */}
               <div className="space-y-3">
-                <FieldBox label="Bank details" hint={lf.has('bank') ? 'The account documents use unless you pick another.' : 'The account documents use unless you pick another. A line with no detail is not printed.'}>
+                <FieldBox label="Bank details" hint={lf.has('bank') ? 'The account documents use unless you pick another.' : 'The account documents use unless you pick another. A line with no detail is not printed. Press Return to add a line; one left empty between two others prints as a blank line.'}>
                   {lf.has('bank') ? (
                     c.bankRows ? (
                       <BankRowsInput rows={c.bankRows} onChange={() => undefined} country={c.country ?? legal} readOnly />

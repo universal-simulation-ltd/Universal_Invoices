@@ -91,6 +91,20 @@ describe('spreadsheet export and import', () => {
     const plan = planImport(data, exportXlsx(data), 1, ids);
     expect(plan).toMatchObject({ added: 0, updated: 0 });
   });
+  it('keeps the blank lines inside bank details and addresses, through a real file', () => {
+    const data = realData();
+    const bank = ['Wise', '', '', 'IBAN: GB00', '', 'NatWest'];
+    const block = ['1 High Street', '', 'London'];
+    data.companies[0] = { ...data.companies[0], bank };
+    data.clients[0] = { ...data.clients[0], address: block };
+    data.documents[0] = { ...data.documents[0], deliverTo: block, client: { ...data.documents[0].client, address: block }, issuer: { ...data.documents[0].issuer, bank, address: block } };
+    const plan = planImport({ companies: [], clients: [], products: [], folders: [], documents: [] }, exportXlsx(data), 1, ids);
+    expect(plan.write.companies[0].bank).toEqual(bank);
+    expect(plan.write.clients[0].address).toEqual(block);
+    const doc = plan.write.documents[0];
+    expect([doc.deliverTo, doc.client.address, doc.issuer.address, doc.issuer.bank]).toEqual([block, block, block, bank]);
+    expect(planImport(data, exportXlsx(data), 1, ids)).toMatchObject({ added: 0, updated: 0 });
+  });
   it('imports everything into an empty account — pictures aside', () => {
     const data = realData();
     const empty: Dataset = { companies: [], clients: [], products: [], folders: [], documents: [] };
@@ -173,6 +187,19 @@ describe('the live Universal ID company', () => {
     const c = companyFromOrg(org, undefined, 'James', () => 'c1');
     expect(hubFieldsDiffer(companyFromOrg(org, c, 'James', () => 'x'), c)).toBe(false);
     expect(hubFieldsDiffer(companyFromOrg({ ...org, address_lines: ['Paris'] }, c, 'James', () => 'x'), c)).toBe(true);
+  });
+});
+
+describe('blank lines in the Hub’s bank details', () => {
+  const none = { label: '', value: '' };
+  const rows = [{ label: '', value: 'Wise' }, none, none, { label: 'IBAN', value: 'GB00' }];
+  const org: OrgDetails = { id: 'o1', name: 'HRV', bank_details: ['Wise', '', '', 'IBAN: GB00'] };
+  it('arrive with its rows, its further accounts and its older plain lines', () => {
+    const c = companyFromOrg(org, undefined, '', () => 'x', { bank_rows: rows, more_banks: [{ id: 'b', label: 'USD', rows }] });
+    expect(c.bank).toEqual(org.bank_details);
+    expect(c.bankRows).toEqual(rows);
+    expect(c.moreBanks?.[0].lines).toEqual(org.bank_details);
+    expect(companyFromOrg(org, undefined, '', () => 'x', null).bank).toEqual(org.bank_details);
   });
 });
 

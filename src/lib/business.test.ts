@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { mergeDataset } from './backup';
-import { bankLines, businessDraft, clientCountry, splitBank, taxForClient, withBusinessLines } from './business';
+import { bankLines, businessDraft, clientCountry, cleanRows, splitBank, taxForClient, withBusinessLines } from './business';
 import { mergeCloud, type CloudPayload } from './cloud';
 import { alpha3, countryFromText, countryOptions, searchCountries } from './countries';
 import { newDocument, withTaxMode } from './convert';
@@ -78,6 +78,17 @@ describe('bank rows', () => {
   });
   it('a row with no detail is not printed', () => {
     expect(bankLines([{ label: 'BIC', value: '' }, { label: 'IBAN', value: 'GB00' }])).toEqual(['IBAN: GB00']);
+  });
+  it('an empty row between two others is a blank line, as many as there are; at either end it goes', () => {
+    const none = { label: '', value: '' };
+    const rows = [none, { label: '', value: 'Wise' }, none, none, { label: 'BIC', value: '' }, { label: 'IBAN', value: 'GB00' }, none];
+    expect(bankLines(rows)).toEqual(['Wise', '', '', 'IBAN: GB00']);
+    expect(cleanRows(rows)).toEqual(splitBank(['', 'Wise', '', '', 'IBAN: GB00', '']));
+  });
+  it('blank lines that arrive in the bank lines survive the company form, over older rows without them', () => {
+    const bank = ['Example Bank plc', '', '', 'Sort code: 00-00-00'];
+    const c = company({ bank, bankRows: splitBank(bank.filter(Boolean)) });
+    expect(withBusinessLines(businessDraft(c).company).bank).toEqual(bank);
   });
 });
 

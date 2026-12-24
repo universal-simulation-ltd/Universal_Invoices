@@ -21,6 +21,7 @@
 import { arrange, flatten } from './arrange';
 import { alpha3, countryFromText } from './countries';
 import { uid } from './convert';
+import { blockLines } from './lines';
 import { defaultNumbering } from './numbering';
 import type { Dataset } from './backup';
 import {
@@ -56,11 +57,15 @@ const money = (minor: number | undefined) => (minor === undefined ? null : minor
 const yesNo = (b: boolean | undefined) => (b === undefined ? null : b ? 'Yes' : 'No');
 
 const str = (v: Cell) => (v === null || v === undefined ? '' : String(v)).trim();
+/** The legal footer's lines: it prints without blank ones. */
 const toLines = (v: Cell) =>
   str(v)
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
+
+/** An address or bank cell's lines, the blank ones between them kept. */
+const toBlock = (v: Cell) => blockLines(str(v).split(/\r?\n/));
 
 /** A number as typed in any of the usual ways: 1234.5, "1 234,50", "€1,234.50". */
 export function toNumber(v: Cell): number | undefined {
@@ -422,9 +427,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       id,
       example: undefined,
       name: name || old!.name,
-      address: toLines(r('Address')),
+      address: toBlock(r('Address')),
       contact: { name: str(r('Contact name')), phone: str(r('Phone')), email: str(r('Email')) },
-      bank: toLines(r('Bank details')),
+      bank: toBlock(r('Bank details')),
       footer: toLines(r('Legal footer')),
       defaults: {
         language: lang,
@@ -481,7 +486,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     const name = str(r('Name'));
     if (!name && !old) continue;
     const contact = { name: str(r('Contact name')), role: str(r('Contact role')) };
-    const next: Client = { ...old, id, name: name || old!.name, address: toLines(r('Address')), reference: str(r('Reference')), email: str(r('Email')), updatedAt: now };
+    const next: Client = { ...old, id, name: name || old!.name, address: toBlock(r('Address')), reference: str(r('Reference')), email: str(r('Email')), updatedAt: now };
     if (contact.name || contact.role) next.contact = contact;
     else delete next.contact;
     // A sheet from before the column keeps what the client had.
@@ -571,9 +576,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         const made: Company = {
           id: str(r('Company ID')) || makeId(),
           name: str(r('From: name')) || 'Your company',
-          address: toLines(r('From: address')),
+          address: toBlock(r('From: address')),
           contact: { name: str(r('From: contact name')), phone: str(r('From: phone')), email: str(r('From: email')) },
-          bank: toLines(r('From: bank details')),
+          bank: toBlock(r('From: bank details')),
           footer: toLines(r('From: legal footer')),
           defaults: {
             language: oneOf(r('Language'), LANGUAGE_NAMES, 'en'),
@@ -638,18 +643,18 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         name: str(r('From: name')) || company.name,
         // A document keeps the logo it was made with; a new one takes its company's.
         logo: old ? old.issuer.logo : company.logo,
-        address: r('From: address') !== undefined ? toLines(r('From: address')) : company.address,
+        address: r('From: address') !== undefined ? toBlock(r('From: address')) : company.address,
         contact: {
           name: str(r('From: contact name')),
           phone: str(r('From: phone')),
           email: str(r('From: email')),
         },
-        bank: r('From: bank details') !== undefined ? toLines(r('From: bank details')) : company.bank,
+        bank: r('From: bank details') !== undefined ? toBlock(r('From: bank details')) : company.bank,
         footer: r('From: legal footer') !== undefined ? toLines(r('From: legal footer')) : company.footer,
         ...(old?.issuer.orgId ? { orgId: old.issuer.orgId } : {}),
       },
       clientId: clientId && clients.has(clientId) ? clientId : undefined,
-      client: { name: str(r('Client name')), address: toLines(r('Client address')), reference: str(r('Client reference')) },
+      client: { name: str(r('Client name')), address: toBlock(r('Client address')), reference: str(r('Client reference')) },
       number: number || old!.number,
       date: toIsoDate(r('Date')) ?? old?.date ?? new Date(now).toISOString().slice(0, 10),
       validUntil: toIsoDate(r('Valid until')),
@@ -657,7 +662,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       subject: str(r('Subject')),
       reference: orderColumns.ref ? optional(str(r('Your ref.'))) : old?.reference,
       endUser: orderColumns.endUser ? optional(str(r('For'))) : old?.endUser,
-      deliverTo: orderColumns.deliverTo ? (toLines(r('Deliver to')).length ? toLines(r('Deliver to')) : undefined) : old?.deliverTo,
+      deliverTo: orderColumns.deliverTo ? (toBlock(r('Deliver to')).length ? toBlock(r('Deliver to')) : undefined) : old?.deliverTo,
       deposit: orderColumns.deposit ? (Number(r('Deposit %')) > 0 ? { percent: Number(r('Deposit %')) } : undefined) : old?.deposit,
       language: oneOf(r('Language'), LANGUAGE_NAMES, old?.language ?? company.defaults.language),
       numberStyle: oneOf(r('Numbers look like'), LANGUAGE_NAMES, old?.numberStyle ?? company.defaults.numberStyle),

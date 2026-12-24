@@ -37,8 +37,20 @@ export function printedDescription(line: Pick<DocLine, 'description' | 'origin'>
   return [line.description.replace(/\s+$/, ''), `${ORIGIN_LABEL[doc.language]}${origin}`].filter(Boolean).join('\n');
 }
 
-/** Blank lines drop out of the printed address blocks. */
+/** The legal footer prints without its blank lines. */
 const lines = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Address and bank blocks print as typed, blank lines between their lines
+ * included (James, 2026-12-24: "should register the line breaks added in the
+ * live editor"). Only the blank lines before the first and after the last go.
+ */
+export function blockLines(xs: string[]): string[] {
+  const out = xs.map((x) => x.trim());
+  while (out.length && !out[0]) out.shift();
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out;
+}
 
 export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
   const { issuer } = doc;
@@ -57,7 +69,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     subject: doc.subject.trim() || undefined,
     reference: doc.reference?.trim() || undefined,
     endUser: doc.endUser?.trim() || undefined,
-    deliverTo: doc.deliverTo ? lines(doc.deliverTo) : undefined,
+    deliverTo: doc.deliverTo ? blockLines(doc.deliverTo) : undefined,
     // Not on a delivery note, and not at 0% or 100% (nothing to split).
     deposit: doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
     paid: doc.paid && (doc.kind === 'invoice' || doc.kind === 'proforma') ? { date: doc.paid.date || undefined } : undefined,
@@ -67,14 +79,14 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
       registration: registrationLine(issuer.legalIds, issuer.registeredCountry ?? issuer.country, doc.language),
       vatNumber: issuer.legalIds?.vat?.trim() || undefined,
       logo: imageOf(issuer.logo),
-      address: lines(issuer.address),
+      address: blockLines(issuer.address),
       contact: issuer.contact,
-      bank: lines(issuer.bank),
+      bank: blockLines(issuer.bank),
       footer: lines(issuer.footer),
     },
     client: {
       name: doc.client.name,
-      address: lines(doc.client.address),
+      address: blockLines(doc.client.address),
       reference: doc.client.reference.trim() || undefined,
       contact: doc.client.contact,
       vatNumber: doc.client.vatNumber?.trim() || undefined,

@@ -91,9 +91,15 @@ describe('documents', () => {
     expect(texts).toContain('Total excl. tax');
   });
 
-  it('blank address lines do not print', () => {
-    const bd = toBusinessDoc({ ...doc, client: { ...doc.client, address: ['A', '', '  ', 'B'] } });
-    expect(bd.client.address).toEqual(['A', 'B']);
+  it('blank lines inside the address, delivery and bank blocks print; those around them do not', () => {
+    const typed = ['', 'A', '', '  ', 'B', ''];
+    const bd = toBusinessDoc({ ...doc, deliverTo: typed, client: { ...doc.client, address: typed }, issuer: { ...doc.issuer, address: typed, bank: typed } });
+    for (const block of [bd.client.address, bd.deliverTo, bd.issuer.address, bd.issuer.bank]) expect(block).toEqual(['A', '', '', 'B']);
+    // And all four blocks reach the page.
+    const ops = layoutBusinessDoc(bd)[0].ops.flatMap((o) => (o.op === 'text' && (o.text === 'A' || o.text === 'B') ? [o] : []));
+    expect(ops.filter((o) => o.text === 'A')).toHaveLength(4);
+    expect(ops.filter((o) => o.text === 'B')).toHaveLength(4);
+    expect(toBusinessDoc({ ...doc, issuer: { ...doc.issuer, bank: ['', ' '] } }).issuer.bank).toEqual([]);
   });
 
   it('formatted notes print formatted; plain notes print as typed and keep their fingerprint', () => {

@@ -20,7 +20,7 @@ import { fileSize, openAttachment } from './attachments';
 import CataloguePicker from './CatalogueAdd';
 import CurrencyConvert from './CurrencyConvert';
 import CustomsCopy from './CustomsCopy';
-import DocumentJourney, { UploadStep } from './DocumentJourney';
+import DocumentJourney, { UploadStep, confirmMakeFrom } from './DocumentJourney';
 import DocumentVersions from './DocumentVersions';
 import LineFields from './LineFields';
 import LinesSummary, { TotalsFields } from './LinesSummary';
@@ -47,7 +47,7 @@ type SectionId = 'from' | 'document' | 'client' | 'lines' | 'payment' | 'terms';
 // then Payment details.
 const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   from: ['issuer'],
-  document: ['number', 'date', 'validUntil', 'dueDate', 'subject', 'reference'],
+  document: ['number', 'date', 'validUntil', 'dueDate', 'subject', 'reference', 'creditOf'],
   client: ['clientId', 'client', 'endUser', 'deliverTo'],
   lines: ['lines', 'showUnits', 'showOrigin'],
   // Payment details and Notes and more were one section, "Terms and notes",
@@ -102,7 +102,7 @@ const ON_PAGE_PARTS = Object.keys(ON_PAGE) as BusinessSection[];
  * room the preview needs.
  */
 export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
-  const { companies, clients, products, folders, updateDocument, deleteMany, duplicate, open, saveClient } = useAppStore();
+  const { companies, clients, products, folders, updateDocument, convert, deleteMany, duplicate, open, saveClient } = useAppStore();
   const company = companies.find((c) => c.id === doc.companyId);
   // Live edit, Classic editor or PDF preview (lib/panes.ts).
   const paneView = useDefaultView<Pane>(PANE_VIEW_ID, paneFallback(), { views: PANE_IDS });
@@ -436,7 +436,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     edit('lines', { lines: [...draft.lines, line] });
     setFormLine(draft.lines.length);
   };
-  const dated = d.kind === 'invoice' ? 'dueDate' : d.kind === 'delivery-note' ? null : 'validUntil';
+  const dated = d.kind === 'invoice' ? 'dueDate' : d.kind === 'delivery-note' || d.kind === 'credit-note' ? null : 'validUntil';
   const expired = dated === 'validUntil' && !!d.validUntil && d.validUntil <= d.date;
   // Which of the company's accounts the document's bank lines are, if any.
   const sameLines = (a: string[], b: string[]) => a.map((x) => x.trim()).filter(Boolean).join('\n') === b.map((x) => x.trim()).filter(Boolean).join('\n');
@@ -525,9 +525,24 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       <Field label="Subject" className={dated ? '' : 'sm:col-span-2'}>
         <input className={inputCls} value={d.subject} placeholder="Quote for…" onChange={(e) => edit('document', { subject: e.target.value })} />
       </Field>
+      {d.kind === 'credit-note' ? (
+        <>
+          <Field label="Invoice it credits" hint="Its number. A credit note has to say which invoice it corrects.">
+            <input
+              className={`${inputCls} ${d.creditOf?.number.trim() ? '' : 'ring-2 ring-amber-400'}`}
+              value={d.creditOf?.number ?? ''}
+              onChange={(e) => edit('document', { creditOf: e.target.value || d.creditOf?.date ? { ...d.creditOf, number: e.target.value } : undefined })}
+            />
+          </Field>
+          <Field label="Date of that invoice">
+            <input type="date" className={inputCls} value={d.creditOf?.date ?? ''} onChange={(e) => edit('document', { creditOf: { number: d.creditOf?.number ?? '', date: e.target.value || undefined } })} />
+          </Field>
+        </>
+      ) : (
       <Field label="Their reference" hint="Their PO number. Printed Your ref., and kept on the invoice.">
         <input className={inputCls} value={d.reference ?? ''} placeholder="PO 1234" onChange={(e) => edit('document', { reference: e.target.value || undefined })} />
       </Field>
+      )}
     </div>
   );
   const clientActions = (
@@ -732,14 +747,14 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             />
           </Field>
         )}
-        <Field label="Deposit due now (%)" hint="Prints the deposit and the balance under the total.">
+        {d.kind !== 'credit-note' && <Field label="Deposit due now (%)" hint="Prints the deposit and the balance under the total.">
           <DecimalInput
             value={d.deposit?.percent}
             placeholder="None"
             ariaLabel="Deposit due now, percent"
             onChange={(percent) => edit('terms', { deposit: percent && percent > 0 && percent < 100 ? { percent } : undefined })}
           />
-        </Field>
+        </Field>}
         {d.taxMode !== 'standard' && (
           <Field label="Exemption wording" className="sm:col-span-2" hint="Printed under the totals.">
             <input className={inputCls} value={d.taxNote} onChange={(e) => edit('terms', { taxNote: e.target.value })} />
@@ -784,7 +799,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
   // ask (lib/overseas.ts). Not once it is answered, set by hand to an overseas
   // rate, signed or paid.
   const asked =
-    company && d.kind !== 'delivery-note' && !d.taxSupply && !d.paid && !d.signed && !(d.taxMode === 'standard' && d.lines.length > 0 && d.lines.every((l) => l.taxRate === OVERSEAS_RATE || l.taxRate === 2.1))
+    company && d.kind !== 'delivery-note' && !d.creditOf && !d.taxSupply && !d.paid && !d.signed && !(d.taxMode === 'standard' && d.lines.length > 0 && d.lines.every((l) => l.taxRate === OVERSEAS_RATE || l.taxRate === 2.1))
       ? taxQuestion(company, placed(d))
       : undefined;
   const termsSummary = [
@@ -912,6 +927,22 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
               >
                 Duplicate
               </button>
+              {doc.kind === 'invoice' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={menuItem}
+                  onClick={() => {
+                    close();
+                    if (!confirmMakeFrom(doc)) return;
+                    // As the form reads now; the credit note starts as the whole invoice.
+                    save(dirty);
+                    void convert(doc.id, 'credit-note');
+                  }}
+                >
+                  Make a credit note
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
@@ -919,7 +950,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
                 onClick={() => {
                   close();
                   const warn = doc.kind === 'invoice'
-                    ? `Delete invoice ${doc.number}? This cannot be undone — and if it was sent, invoice numbers are expected to run without gaps.`
+                    ? `Delete invoice ${doc.number}? This cannot be undone. If it was sent, make a credit note instead: invoice numbers are expected to run without gaps.`
                     : `Delete ${KIND_NAMES[doc.kind].toLowerCase()} ${doc.number}? This cannot be undone.`;
                   if (confirmAction(warn)) void deleteMany('documents', [doc.id]);
                 }}
@@ -1131,7 +1162,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             </Section>
 
             {/* Under Notes and more, as the PDF prints the payment details under the notes. */}
-            {d.kind !== 'delivery-note' && (
+            {d.kind !== 'delivery-note' && d.kind !== 'credit-note' && (
               <Section {...section('payment')} title="Payment details" summary={[d.paid && "Paid in full", d.paymentTerms || d.issuer.bank[0]].filter(Boolean).join(" · ")}>
                 {paymentBody}
               </Section>

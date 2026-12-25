@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useScrollHint } from '@unisim/sdk';
 import { copySource, journeyOf, passedBy, sourceFor, startOf, stepsOf, type Step } from '../lib/journey';
-import { KIND_NAMES, KIND_ORDER, kindPlural, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
+import { KIND_NAMES, JOURNEY_KINDS, kindPlural, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
 import { useShownKinds } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
 import { fileSize, openAttachment, readAttachment } from './attachments';
@@ -26,8 +26,8 @@ export function UploadStep({ doc }: { doc: InvoiceDoc }) {
   const journey = useMemo(() => journeyOf(doc, documents), [doc, documents]);
   const { hideInvoices } = useShownKinds();
   const open = stepsOf(journey).filter((s) => s.state !== 'made' && s.state !== 'uploaded' && !(hideInvoices && s.kind === 'invoice'));
-  const at = KIND_ORDER.indexOf(doc.kind);
-  const [kind, setKind] = useState<BusinessDocKind | undefined>(() => (open.find((s) => KIND_ORDER.indexOf(s.kind) > at) ?? open[0])?.kind);
+  const at = JOURNEY_KINDS.indexOf(doc.kind);
+  const [kind, setKind] = useState<BusinessDocKind | undefined>(() => (open.find((s) => JOURNEY_KINDS.indexOf(s.kind) > at) ?? open[0])?.kind);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const picked = open.find((s) => s.kind === kind)?.kind ?? open[0]?.kind;
@@ -89,7 +89,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
   // Hidden in Tune this app, the invoice step goes unless this project already has one, or a mark on it.
   const { hideInvoices } = useShownKinds();
   const steps = useMemo(() => stepsOf(journey).filter((s) => !(hideInvoices && s.kind === 'invoice' && isEmpty(s))), [journey, hideInvoices]);
-  const start = Math.min(startOf(steps), Math.max(0, steps.findIndex((s) => s.kind === doc.kind)));
+  const start = Math.min(startOf(steps), Math.max(0, doc.kind === 'credit-note' ? steps.length : steps.findIndex((s) => s.kind === doc.kind)));
   const [earlier, setEarlier] = useState(false);
   const [picked, setPicked] = useState<BusinessDocKind>(doc.kind);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +106,10 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
   const step = steps.find((s) => s.kind === picked) ?? steps[0];
   const counted = shown.filter((s) => !passed.has(s.kind));
   const done = counted.filter((s) => !isEmpty(s)).length;
-  const uploaded = step.state === 'uploaded' && step.mark?.state === 'uploaded' ? step.mark.file : undefined;
+  const uploaded = step.kind === picked && step.state === 'uploaded' && step.mark?.state === 'uploaded' ? step.mark.file : undefined;
+
+  // A credit note is not a step, so the project's are listed under the row.
+  const credits = journey.members.filter((d) => d.kind === 'credit-note');
 
   // An empty document in a project offers the last one's details.
   const from = doc.lines.length === 0 ? copySource(steps, doc, documents) : undefined;
@@ -216,6 +219,21 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
         })}
       </ol>
 
+      {credits.length > 0 && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-slate-500 dark:text-slate-400">{credits.length === 1 ? 'Credit note in this project:' : 'Credit notes in this project:'}</span>
+          {credits.map((d) =>
+            d.id === doc.id ? (
+              <span key={d.id} className="font-medium text-slate-800 dark:text-slate-200">{d.number} (this one)</span>
+            ) : (
+              <button key={d.id} type="button" className="font-medium text-orange-700 underline dark:text-orange-400" onClick={() => open(d.id)}>
+                {d.number}
+              </button>
+            ),
+          )}
+        </p>
+      )}
+
       {offer && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-orange-200 bg-orange-50/60 p-3 text-sm dark:border-orange-900/60 dark:bg-orange-950/20">
           <button
@@ -233,7 +251,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700 empty:hidden dark:text-slate-300">
         {/* A step opens its newest document; any others of the kind are here. */}
-        {step.state === 'made' && step.docs.length > 1 && (
+        {step.kind === picked && step.state === 'made' && step.docs.length > 1 && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-slate-500 dark:text-slate-400">Other {kindPlural(step.kind).toLowerCase()} in this project:</span>
             {step.docs

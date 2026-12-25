@@ -280,7 +280,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
     adoptSignedOut: async () => {
       if (getScope() === null) return 0;
-      const theirs = await loadAll(null);
+      const theirs = upgrade(await loadAll(null));
       const { companies, clients, products, folders, documents } = get();
       const { write, added: n } = mergeDataset({ companies, clients, products, folders, documents }, {
         companies: theirs.companies.filter((r) => !r.example),

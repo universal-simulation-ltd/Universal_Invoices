@@ -224,6 +224,8 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'Exemption wording', width: 30, get: (d) => d.taxNote },
   { header: 'Payment terms', width: 20, get: (d) => d.paymentTerms },
   { header: 'Notes', width: 24, get: (d) => d.notes },
+  { header: 'Credits invoice', width: 20, get: (d) => d.creditOf?.number ?? null },
+  { header: 'Credits invoice dated', width: 11, get: (d) => d.creditOf?.date ?? null },
   { header: 'Signature box', width: 9, get: (d) => yesNo(d.signature) },
   { header: 'Made from (ID)', width: 14, get: (d) => d.sourceId ?? null },
   // The issuer as printed — a snapshot, so a document does not change when
@@ -684,6 +686,12 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       if (contact.name || contact.role || contact.email) next.client.contact = contact;
       const vat = orderColumns.vat ? optional(str(r('Client VAT no.'))) : old?.client.vatNumber;
       if (vat) next.client.vatNumber = vat;
+    }
+    if (next.kind === 'credit-note' && r('Credits invoice') !== undefined) {
+      const of = str(r('Credits invoice'));
+      const dated = toIsoDate(r('Credits invoice dated'));
+      if (of) next.creditOf = { number: of, ...(dated ? { date: dated } : {}) };
+      else delete next.creditOf;
     }
     delete next.example;
     for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName', 'reference', 'endUser', 'deliverTo', 'deposit'] as const) if (next[k] === undefined) delete next[k];

@@ -17,6 +17,6 @@ export function useShownKinds(): { hideInvoices: boolean; setHideInvoices: (on: 
   return {
     hideInvoices,
     setHideInvoices: (on) => useInvoicesSettings.set({ hideInvoices: on }),
-    kinds: hideInvoices ? KIND_ORDER.filter((k) => k !== 'invoice') : KIND_ORDER,
+    kinds: hideInvoices ? KIND_ORDER.filter((k) => k !== 'invoice' && k !== 'credit-note') : KIND_ORDER,
   };
 }

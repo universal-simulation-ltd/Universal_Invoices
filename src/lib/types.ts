@@ -18,10 +18,11 @@ import type { LegalIds } from './legal';
 export type { BusinessDocLanguage, CurrencyCode, NumberStyle, TaxMode };
 
 /**
- * The five kinds this app makes. @unisim/doc 0.18 added a packing list for
- * Universal Exports; it is not one of Invoices' documents.
+ * The six kinds this app makes. @unisim/doc 0.18 added a packing list for
+ * Universal Exports; it is not one of Invoices' documents. The credit note
+ * is this app's own: it is drawn as an invoice with other words (lib/pdf.ts).
  */
-export type BusinessDocKind = Exclude<AnyBusinessDocKind, 'packing-list'>;
+export type BusinessDocKind = Exclude<AnyBusinessDocKind, 'packing-list'> | 'credit-note';
 
 /**
  * A percentage, or an amount in minor units — per unit on a line, off the
@@ -317,6 +318,8 @@ export interface InvoiceDoc {
    * (James, 2026-12-21, after two proformas made from a dealer's POs).
    */
   reference?: string;
+  /** Credit notes: the invoice it takes back, all or part. Printed "Credits invoice:" under the date. */
+  creditOf?: { number: string; date?: string };
   /** Who it is for when that is not the client (a dealer ordering for a university): printed "For:". */
   endUser?: string;
   /** Where it goes when that is not the client's address: printed under "Deliver to:". */
@@ -417,7 +420,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'taxSupply',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'taxSupply', 'creditOf',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 
@@ -436,11 +439,14 @@ export interface DocVersion {
 }
 
 /**
- * The order of the journey, and so of every list of kinds: a rough estimate,
- * then the firm quote, then proforma, invoice and delivery note (James,
- * 2026-11-03: "put estimate before quote").
+ * The steps of the journey: a rough estimate, then the firm quote, then
+ * proforma, invoice and delivery note (James, 2026-11-03: "put estimate
+ * before quote"). A credit note is not a step: most projects never need one.
  */
-export const KIND_ORDER: BusinessDocKind[] = ['estimate', 'quote', 'proforma', 'invoice', 'delivery-note'];
+export const JOURNEY_KINDS: BusinessDocKind[] = ['estimate', 'quote', 'proforma', 'invoice', 'delivery-note'];
+
+/** Every kind, in the order of every list of them. */
+export const KIND_ORDER: BusinessDocKind[] = ['estimate', 'quote', 'proforma', 'invoice', 'credit-note', 'delivery-note'];
 
 /** UI names — the app's own language is English; the PDF's is per document. */
 export const KIND_NAMES: Record<BusinessDocKind, string> = {
@@ -448,6 +454,7 @@ export const KIND_NAMES: Record<BusinessDocKind, string> = {
   estimate: 'Estimate',
   proforma: 'Proforma',
   invoice: 'Invoice',
+  'credit-note': 'Credit note',
   'delivery-note': 'Delivery note',
 };
 
@@ -463,6 +470,7 @@ export const KIND_HINTS: Record<BusinessDocKind, string> = {
   estimate: 'A rough price that may change once the work is done.',
   proforma: 'An invoice in advance, to be paid before you deliver.',
   invoice: 'A request for payment for work done or goods sent.',
+  'credit-note': 'Takes back all or part of an invoice you have already sent.',
   'delivery-note': 'What was delivered, without prices, for the customer to sign.',
 };
 

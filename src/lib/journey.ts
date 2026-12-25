@@ -3,14 +3,14 @@
 // upload, generate in platform or just manually tick / mark not needed").
 //
 // A journey is the documents linked by "Make… from this" (`sourceId`), walked
-// from the first. Its steps are the kinds in KIND_ORDER; a step is made here
+// from the first. Its steps are JOURNEY_KINDS; a step is made here
 // (a document of that kind is in the journey) or marked on the first
 // document (`journey`): uploaded or ticked done. A step left blank before a
 // later one is passed by — greyed, not marked (James, 2026-11-16: "no need
 // for 'not needed' as you just leave it blank"). Old "not needed" marks read
 // the same way. Pure.
 
-import { KIND_ORDER, type BusinessDocKind, type InvoiceDoc, type JourneyMark } from './types';
+import { JOURNEY_KINDS, KIND_ORDER, type BusinessDocKind, type InvoiceDoc, type JourneyMark } from './types';
 
 export interface Journey {
   /** The first document: the one that holds the marks. */
@@ -45,7 +45,7 @@ export function journeyOf(doc: InvoiceDoc, documents: InvoiceDoc[]): Journey {
 }
 
 export function stepsOf({ root, members }: Journey): Step[] {
-  return KIND_ORDER.map((kind) => {
+  return JOURNEY_KINDS.map((kind) => {
     const docs = members.filter((d) => d.kind === kind);
     const mark = root.journey?.[kind];
     return { kind, docs, mark, state: docs.length ? 'made' : (mark?.state ?? 'todo') };
@@ -64,7 +64,7 @@ export function startOf(steps: Step[]): number {
 
 /** The step to show first: the first one still to do after the open document's, else the open one's. */
 export function nextStep(steps: Step[], open: BusinessDocKind): BusinessDocKind {
-  const at = KIND_ORDER.indexOf(open);
+  const at = JOURNEY_KINDS.indexOf(open);
   return steps.find((s, i) => i > at && s.state === 'todo')?.kind ?? open;
 }
 
@@ -80,7 +80,7 @@ export function passedBy(steps: Step[], i: number): boolean {
 
 /** What "Copy details from…" copies into `doc`: the latest document of a step before it, else the one it was made from. */
 export function copySource(steps: Step[], doc: InvoiceDoc, documents: InvoiceDoc[]): InvoiceDoc | undefined {
-  const at = KIND_ORDER.indexOf(doc.kind);
+  const at = JOURNEY_KINDS.indexOf(doc.kind);
   for (let i = at - 1; i >= 0; i--) {
     const d = steps[i].docs.filter((x) => x.id !== doc.id);
     if (d.length) return d[d.length - 1];
@@ -91,7 +91,7 @@ export function copySource(steps: Step[], doc: InvoiceDoc, documents: InvoiceDoc
 
 /** A step opened from the row: from the latest document BEFORE the step, else the open one. */
 export function sourceFor(steps: Step[], kind: BusinessDocKind, open: InvoiceDoc): InvoiceDoc {
-  const at = KIND_ORDER.indexOf(kind);
+  const at = JOURNEY_KINDS.indexOf(kind);
   for (let i = at - 1; i >= 0; i--) {
     const d = steps[i].docs;
     if (d.length) return d[d.length - 1];

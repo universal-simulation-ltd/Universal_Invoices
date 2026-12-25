@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { BUSINESS_PAGE, businessLineRows, businessSections, layoutBusinessDoc, type BusinessSection, type LayoutPage, type LineRowBox, type SectionBox } from '@unisim/doc';
+import { BUSINESS_PAGE, businessLineRows, businessSections, type BusinessSection, type LayoutPage, type LineRowBox, type SectionBox } from '@unisim/doc';
 import { changedBoxes } from '../lib/changes';
 
 const PAD = 4; // points around a part's box
 const PART_NAMES: Record<BusinessSection, string> = { issuer: 'From', document: 'Document', client: 'Client', lines: 'Lines', totals: 'Totals', notes: 'Notes', payment: 'Payment details', terms: 'Payment details', signature: 'Signature' };
-import { toBusinessDoc } from '../lib/convert';
-import { renderPdf } from '../lib/pdf';
+import { layoutPdf, renderPdf } from '../lib/pdf';
 import type { InvoiceDoc } from '../lib/types';
 import { useMedia } from './ui';
 import { useAppStore } from '../stores/appStore';
@@ -82,7 +81,7 @@ export default function PdfPreview({
   }, []);
 
   const result = useMemo(() => (file ? { blob: file, dropped: [] as string[] } : renderPdf(doc)), [doc, file]);
-  const layout = useMemo(() => layoutBusinessDoc(toBusinessDoc(doc)), [doc]);
+  const layout = useMemo(() => layoutPdf(doc), [doc]);
   const boxes = useMemo(() => businessSections(layout), [layout]);
   const rows = useMemo(() => businessLineRows(layout), [layout]);
   const lineEdit = file ? undefined : lines;

@@ -1,7 +1,7 @@
 // Stored records → the @unisim/doc model, and the document lifecycle helpers
 // (new, convert, refresh). Pure: no IndexedDB, no DOM — the tests run it in Node.
 
-import type { BusinessDoc, PdfImage } from '@unisim/doc';
+import { formatDate, type BusinessDoc, type PdfImage } from '@unisim/doc';
 import { companyPlace, companyRate, nextTaxNote, taxForClient, taxQuestion } from './business';
 import type { OverseasAnswer } from './overseas';
 import { registrationLine } from './legal';
@@ -42,10 +42,17 @@ export function printedDescription(line: Pick<DocLine, 'description' | 'origin'>
 /** The legal footer prints without its blank lines. */
 const lines = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
+/** "INV-20261225-010, 25/12/2026": the invoice a credit note takes back. */
+function creditOfLine(doc: InvoiceDoc): string | undefined {
+  const of = doc.creditOf;
+  return [of?.number.trim(), of?.date && formatDate(of.date)].filter(Boolean).join(', ') || undefined;
+}
+
 export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
   const { issuer } = doc;
+  const credit = doc.kind === 'credit-note';
   return {
-    kind: doc.kind,
+    kind: doc.kind === 'credit-note' ? 'invoice' : doc.kind,
     language: doc.language,
     numberStyle: doc.numberStyle,
     currency: doc.currency,
@@ -55,13 +62,14 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     number: doc.number,
     date: doc.date,
     validUntil: doc.validUntil,
-    dueDate: doc.dueDate,
+    dueDate: credit ? undefined : doc.dueDate,
     subject: doc.subject.trim() || undefined,
-    reference: doc.reference?.trim() || undefined,
+    // On a credit note that line names the invoice it takes back.
+    reference: doc.kind === 'credit-note' ? creditOfLine(doc) : doc.reference?.trim() || undefined,
     endUser: doc.endUser?.trim() || undefined,
     deliverTo: doc.deliverTo ? blockLines(doc.deliverTo) : undefined,
     // Not on a delivery note, and not at 0% or 100% (nothing to split).
-    deposit: doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
+    deposit: !credit && doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
     paid: doc.paid && (doc.kind === 'invoice' || doc.kind === 'proforma') ? { date: doc.paid.date || undefined } : undefined,
     issuer: {
       name: issuer.name,
@@ -71,7 +79,8 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
       logo: imageOf(issuer.logo),
       address: blockLines(issuer.address),
       contact: issuer.contact,
-      bank: blockLines(issuer.bank),
+      // Nothing to pay: a credit note prints no bank details or payment terms.
+      bank: credit ? [] : blockLines(issuer.bank),
       footer: lines(issuer.footer),
     },
     client: {
@@ -95,7 +104,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     discount: doc.discount,
     notes: doc.notes.trim() || undefined,
     ...(doc.notesMarkup ? { notesMarkup: true } : {}),
-    paymentTerms: doc.paymentTerms.trim() || undefined,
+    paymentTerms: credit ? undefined : doc.paymentTerms.trim() || undefined,
     signature: doc.signature,
   };
 }
@@ -145,7 +154,7 @@ export function clientFromSnapshot(snapshot: InvoiceDoc['client'], id = uid()): 
 /** Kind-specific dates: a validity for offers, a due date for invoices. */
 function datesFor(kind: BusinessDocKind, date: string, company: Company): Pick<InvoiceDoc, 'validUntil' | 'dueDate'> {
   if (kind === 'invoice') return { dueDate: addDays(date, company.defaults.dueDays) };
-  if (kind === 'delivery-note') return {};
+  if (kind === 'delivery-note' || kind === 'credit-note') return {};
   return { validUntil: addDays(date, company.defaults.validityDays) };
 }
 
@@ -159,7 +168,7 @@ export function newDocument(
   date: string,
   client?: Client,
 ): { doc: InvoiceDoc; company: Company } {
-  const numbering = company.numbering[kind];
+  const numbering = company.numbering[kind] ?? defaultNumbering(company.defaults.language)[kind];
   const now = Date.now();
   const d = company.defaults;
   const doc: InvoiceDoc = {
@@ -258,7 +267,15 @@ export function convertDocument(
   date: string,
 ): { doc: InvoiceDoc; company: Company } {
   const fresh = newDocument(kind, company, date);
-  return { company: fresh.company, doc: { ...copyDetails(fresh.doc, source), sourceId: source.id } };
+  const doc = { ...copyDetails(fresh.doc, source), sourceId: source.id };
+  // A credit note names the invoice, and starts as all of it. The invoice's
+  // notes (delivery, warranty) are about the sale, so they stay behind.
+  if (kind === 'credit-note' && source.kind === 'invoice') {
+    doc.creditOf = { number: source.number, date: source.date };
+    doc.notes = '';
+    delete doc.notesMarkup;
+  }
+  return { company: fresh.company, doc };
 }
 
 /**
@@ -278,8 +295,9 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
     reference: source.reference,
     endUser: source.endUser,
     deliverTo: source.deliverTo ? [...source.deliverTo] : undefined,
+    creditOf: target.kind === 'credit-note' ? (source.creditOf ? { ...source.creditOf } : target.creditOf) : undefined,
     // The deposit is the offer's: an invoice says what it asks for itself.
-    deposit: target.kind === 'invoice' ? undefined : source.deposit ? { ...source.deposit } : undefined,
+    deposit: target.kind === 'invoice' || target.kind === 'credit-note' ? undefined : source.deposit ? { ...source.deposit } : undefined,
     language: source.language,
     numberStyle: source.numberStyle,
     currency: source.currency,
@@ -296,7 +314,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
   };
   if (source.discount) out.discount = { ...source.discount };
   else delete out.discount;
-  for (const k of ['reference', 'endUser', 'deliverTo', 'deposit', 'taxSupply'] as const) if (out[k] === undefined) delete out[k];
+  for (const k of ['reference', 'endUser', 'deliverTo', 'deposit', 'taxSupply', 'creditOf'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
 
@@ -468,7 +486,7 @@ export function importedDocument(
     ...(read.endUser ? { endUser: read.endUser } : {}),
     ...(read.deliverTo?.length ? { deliverTo: read.deliverTo } : {}),
     number,
-    validUntil: kind === 'invoice' || kind === 'delivery-note' ? undefined : (read.validUntil ?? fresh.doc.validUntil),
+    validUntil: kind === 'invoice' || kind === 'delivery-note' || kind === 'credit-note' ? undefined : (read.validUntil ?? fresh.doc.validUntil),
     dueDate: kind === 'invoice' ? (read.dueDate ?? fresh.doc.dueDate) : undefined,
     subject: read.subject,
     language: read.language,
@@ -488,7 +506,7 @@ export function importedDocument(
   if (!doc.validUntil) delete doc.validUntil;
   if (!doc.dueDate) delete doc.dueDate;
   // Its own number, not the next one: the counter only moves past it.
-  const numbering = read.number ? counterAfter(company.numbering[kind], read.number) : fresh.company.numbering[kind];
+  const numbering = read.number ? counterAfter(company.numbering[kind] ?? defaultNumbering(company.defaults.language)[kind], read.number) : fresh.company.numbering[kind];
   return { doc, company: { ...company, numbering: { ...company.numbering, [kind]: numbering }, updatedAt: now } };
 }
 
@@ -568,6 +586,8 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   // Added 2026-12-21 (your ref., For, Deliver to, deposit; then paid in full), likewise only when set.
   const more = { reference: doc.reference?.trim() || undefined, endUser: doc.endUser?.trim() || undefined, deliverTo: doc.deliverTo?.length ? doc.deliverTo : undefined, deposit: doc.deposit, paid: doc.paid };
   if (Object.values(more).some((v) => v !== undefined)) printed.push(more);
+  // Added 2026-12-25 (credit notes), likewise only when set.
+  if (doc.creditOf) printed.push({ creditOf: doc.creditOf });
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.
   let a = 0x811c9dc5;

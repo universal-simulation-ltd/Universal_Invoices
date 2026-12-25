@@ -6,7 +6,7 @@
 // asked for words. Both work everywhere, so a pattern saved before reads the
 // same; the company form shows (and saves) the words.
 
-import type { BusinessDocKind, BusinessDocLanguage, InvoiceDoc, Numbering } from './types';
+import type { BusinessDocKind, BusinessDocLanguage, Company, InvoiceDoc, Numbering } from './types';
 
 /** Every token, old and new: {YEAR} {YEAR:2} {MONTH} {DAY} {N} {N:3}, and {YYYY} {YY} {MM} {DD}. */
 const TOKEN = /\{(YEAR(?::2)?|MONTH|DAY|YYYY|YY|MM|DD|N(?::(\d+))?)\}/g;
@@ -40,21 +40,35 @@ export const wordyPattern = (pattern: string) =>
 
 /**
  * Starting patterns. French ones use the French document names' initials
- * (DEVis, PROforma, FACture, Bon de Livraison) — what a French accountant
+ * (DEVis, PROforma, FACture, AVoir, Bon de Livraison) — what a French accountant
  * expects to see; English ones the English names'. The counter is padded to
  * three digits and starts at 10 (James, 2026-11-03: "starting at 10 makes it
  * look like other documents have been done"); past 999 it just grows.
  */
 export function defaultNumbering(language: BusinessDocLanguage): Record<BusinessDocKind, Numbering> {
   const p = language === 'fr'
-    ? { quote: 'DEV', estimate: 'DEV', proforma: 'PRO', invoice: 'FAC', 'delivery-note': 'BL' }
-    : { quote: 'QUO', estimate: 'EST', proforma: 'PRO', invoice: 'INV', 'delivery-note': 'DN' };
+    ? { quote: 'DEV', estimate: 'DEV', proforma: 'PRO', invoice: 'FAC', 'credit-note': 'AV', 'delivery-note': 'BL' }
+    : { quote: 'QUO', estimate: 'EST', proforma: 'PRO', invoice: 'INV', 'credit-note': 'CN', 'delivery-note': 'DN' };
   const out = {} as Record<BusinessDocKind, Numbering>;
   for (const kind of Object.keys(p) as BusinessDocKind[]) {
     // Three digits (James, 2026-11-30: "set default N:X as N:3").
     out[kind] = { pattern: `${p[kind]}-{YEAR}{MONTH}{DAY}-{N:3}`, next: 10 };
   }
   return out;
+}
+
+/**
+ * A company saved before credit notes (2026-12-25) gets their numbers: its own
+ * invoice pattern with CN (AV in French) in place of the letters it starts
+ * with, so the shape, and a shared company's initials, stay. The rest of its
+ * numbering is untouched. Returns the same company when there is nothing to add.
+ */
+export function withCreditNumbering<C extends Pick<Company, 'numbering' | 'defaults' | 'sharedFrom'>>(company: C): C {
+  if (company.numbering['credit-note']) return company;
+  const prefix = company.defaults.language === 'fr' ? 'AV' : 'CN';
+  const invoice = company.numbering.invoice?.pattern ?? '';
+  const pattern = /^[A-Za-z]+/.test(invoice) ? invoice.replace(/^[A-Za-z]+/, prefix) : invoice ? `${prefix}-${invoice}` : defaultNumbering(company.defaults.language)['credit-note'].pattern;
+  return { ...company, numbering: { ...company.numbering, 'credit-note': { pattern, next: company.sharedFrom ? 1 : 10 } } };
 }
 
 /** ISO date `days` after `iso`. Noon UTC, so no time zone can move the day. */
@@ -144,8 +158,14 @@ export function maxCounters(winner: Record<BusinessDocKind, Numbering>, other: R
   if (!other) return winner;
   let changed = false;
   const out = { ...winner };
-  for (const kind of Object.keys(out) as BusinessDocKind[]) {
+  for (const kind of new Set([...Object.keys(out), ...Object.keys(other)]) as Set<BusinessDocKind>) {
     const o = other[kind];
+    // A kind only one copy has (credit notes, from a device on an older version): kept.
+    if (!out[kind]) {
+      out[kind] = o;
+      changed = true;
+      continue;
+    }
     if (o && wordyPattern(o.pattern) === wordyPattern(out[kind].pattern) && o.next > out[kind].next) {
       out[kind] = { ...out[kind], next: o.next };
       changed = true;

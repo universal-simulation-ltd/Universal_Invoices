@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
-import { SelectCheckbox, SelectionBar, useDefaultView, useScrollHint, useSelection, type ListSelection } from '@unisim/sdk';
+import { ChipToggle, SelectCheckbox, SelectionBar, useDefaultView, useScrollHint, useSelection, type ListSelection } from '@unisim/sdk';
 import { computeTotals, formatDate, formatMoney, wantsDecimals } from '@unisim/doc';
+import { creditedState, isOverdue } from '../lib/owed';
 import { groupByJourney } from '../lib/journey';
 import { inRange, isSet, rangeLabel, type DateRange } from '../lib/dateRange';
 import { DateFilterButton, DateFilterChip } from './DateFilter';
@@ -19,7 +20,7 @@ import { EmptyState, ExampleChip, btnGhost, exampleBorder, inputCls, plainBorder
 function total(doc: InvoiceDoc): string {
   if (doc.kind === 'delivery-note') return '—';
   const t = computeTotals(doc);
-  return formatMoney(t.gross, doc.currency, doc.numberStyle, wantsDecimals({ ...doc, decimals: undefined }));
+  return formatMoney(doc.kind === 'credit-note' ? -t.gross : t.gross, doc.currency, doc.numberStyle, wantsDecimals({ ...doc, decimals: undefined }));
 }
 
 /**
@@ -27,18 +28,29 @@ function total(doc: InvoiceDoc): string {
  * journey's header does that, so it shows its number — and its columns are
  * pulled in by the extra indent, so date and total still line up.
  */
-/** A small label on a row: "Most recent", "Paid". */
-function RowTag({ children, tone = 'plain' }: { children: string; tone?: 'plain' | 'paid' }) {
+/** A small label on a row: "Most recent", "Paid", "Overdue". */
+function RowTag({ children, tone = 'plain' }: { children: string; tone?: 'plain' | 'paid' | 'late' }) {
   const colours =
     tone === 'paid'
       ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
-      : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400';
+      : tone === 'late'
+        ? 'border-red-300 text-red-700 dark:border-red-900 dark:text-red-400'
+        : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400';
   return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-px text-[10px] font-semibold uppercase tracking-wide ${colours}`}>{children}</span>;
 }
 
 function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListSelection; open: (id: string) => void; inJourney?: boolean; latest?: boolean }) {
+  const documents = useAppStore((s) => s.documents);
+  const credited = d.kind === 'invoice' ? creditedState(d, documents) : 'none';
   // Paid in full (James, 2026-12-21: "add a paid mark"), as the PDF's stamp says.
   const paid = d.paid && (d.kind === 'invoice' || d.kind === 'proforma') ? <RowTag tone="paid">Paid</RowTag> : null;
+  const tags = (
+    <>
+      {paid}
+      {credited !== 'none' && <RowTag>{credited === 'full' ? 'Credited' : 'Part credited'}</RowTag>}
+      {isOverdue(d, documents) && <RowTag tone="late">Overdue</RowTag>}
+    </>
+  );
   return (
     // Each document is a row you tap to open it: the suite's Orbit corner
     // (BRANDING.md → Boxes, A). The tick box sits beside the row, outside its
@@ -63,14 +75,14 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
             <span className="truncate">{d.number}</span>
             {/* Folded, a project shows only its newest document: say so (James, 2026-12-21: "make it clear that the one document showing in a group is 'Most recent'"). */}
             {latest && <RowTag>Most recent</RowTag>}
-            {paid}
+            {tags}
           </span>
         ) : (
           <span className="col-span-2 min-w-0 sm:order-2 sm:col-span-1">
             <span className="flex items-center gap-2">
               <span className="truncate font-medium text-slate-900 dark:text-slate-100">{d.client.name || 'No client yet'}</span>
               {d.example && <ExampleChip />}
-              {paid}
+              {tags}
             </span>
             <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
               {d.number}
@@ -160,6 +172,8 @@ export default function DocumentsView() {
   const [kind, setKind] = useState<DocumentsViewKind>(shows.defaultView);
   const [query, setQuery] = useState('');
   const [dates, setDates] = useState<DateRange>({});
+  // Overdue invoices only. The chip shows while there are any, or while it is on.
+  const [late, setLate] = useState(false);
   // Projects open by hand, by their first document. The rest are folded to their newest.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const toggleProject = (id: string) =>
@@ -193,16 +207,21 @@ export default function DocumentsView() {
     return c;
   }, [scoped]);
 
+  const overdue = useMemo(() => new Set(scoped.filter((d) => isOverdue(d, documents)).map((d) => d.id)), [scoped, documents]);
+  const canBeLate = kind === 'all' || kind === 'invoice';
+  const onlyLate = late && canBeLate;
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped
       .filter((d) => kind === 'all' || d.kind === kind)
       .filter((d) => !q || [d.number, d.client.name, d.subject].some((s) => s.toLowerCase().includes(q)))
       .filter((d) => inRange(d.date, dates))
+      .filter((d) => !onlyLate || overdue.has(d.id))
       .sort((a, b) => (b.date === a.date ? b.createdAt - a.createdAt : b.date.localeCompare(a.date)));
-  }, [scoped, kind, query, dates]);
+  }, [scoped, kind, query, dates, onlyLate, overdue]);
   // A search or a date range shows every match, so its projects are open.
-  const filtering = !!query.trim() || isSet(dates);
+  const filtering = !!query.trim() || isSet(dates) || onlyLate;
   const sel = useSelection(rows.map((d) => d.id));
   // All lists by journey; one kind is a plain list (a journey has one of each, mostly).
   const groups = useMemo(() => (kind === 'all' ? groupByJourney(rows, documents) : rows.map((d) => [d])), [kind, rows, documents]);
@@ -271,7 +290,7 @@ export default function DocumentsView() {
         className={`u-tabs ${hint.className} md:flex-col md:self-start md:overflow-visible`}
       >
         {/* Invoices hidden in Tune this app leave the sidebar while there are none. */}
-        {DOCUMENTS_VIEWS.filter((v) => !(hideInvoices && v.value === 'invoice' && !counts.invoice && kind !== 'invoice')).map((v) => {
+        {DOCUMENTS_VIEWS.filter((v) => !(hideInvoices && (v.value === 'invoice' || v.value === 'credit-note') && !counts[v.value] && kind !== v.value)).map((v) => {
           const on = kind === v.value;
           return (
             <button
@@ -302,6 +321,11 @@ export default function DocumentsView() {
           <span className="order-last sm:order-none">
             <DateFilterChip range={dates} onClear={() => setDates({})} />
           </span>
+          {canBeLate && (overdue.size > 0 || onlyLate) && (
+            <ChipToggle className="order-last sm:order-none" selected={onlyLate} onClick={() => setLate((l) => !l)}>
+              Overdue <span className="tabular">{overdue.size}</span>
+            </ChipToggle>
+          )}
           {from}
           <div className="ml-auto">
             <SelectionBar
@@ -331,7 +355,9 @@ export default function DocumentsView() {
               // Boxes, D · empty), all four corners muted.
               <li className="u-box u-box--frame u-box--empty bg-white text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                 {filtering
-                  ? isSet(dates) && !query.trim()
+                  ? onlyLate
+                    ? 'Nothing overdue here.'
+                    : isSet(dates) && !query.trim()
                     ? `Nothing dated ${rangeLabel(dates)}.`.replace(/dated (This|Last|From|Until) /, (m) => m.toLowerCase())
                     : 'Nothing matches.'
                   : `No ${kind === 'all' ? 'documents' : kindPlural(kind).toLowerCase()}${mine.length > 1 && fromCompany && !showOthers ? ` from ${fromCompany.name}` : ''} yet.`}

@@ -26,5 +26,5 @@ export function inFrance(lines: string[]): boolean {
 
 /** An invoice from a business in France to a client in France: the case the reform covers. */
 export function frenchEInvoicing(doc: Pick<InvoiceDoc, 'kind' | 'issuer' | 'client'>): boolean {
-  return doc.kind === 'invoice' && inFrance([...doc.issuer.address, ...doc.issuer.footer]) && inFrance(doc.client.address);
+  return (doc.kind === 'invoice' || doc.kind === 'credit-note') && inFrance([...doc.issuer.address, ...doc.issuer.footer]) && inFrance(doc.client.address);
 }

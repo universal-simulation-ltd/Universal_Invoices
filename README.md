@@ -105,6 +105,12 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   Guadeloupe, Martinique, Réunion, French Guiana or Mayotte asks what you are
   selling, because goods and services are taxed differently there, and links the
   official rule. It never guesses.
+- **Overdue:** an invoice past its due date and not marked paid says so in the
+  list, and one chip shows only those.
+- **Credit notes:** made from an invoice (⋯ ▸ Make a credit note), for all or
+  part of it. It prints the invoice's number and date, takes a number of its
+  own (`CN-…`, `AV-…` in French), and an invoice credited in full stops being
+  overdue.
 - **English or French documents**, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is

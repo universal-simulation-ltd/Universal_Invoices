@@ -140,6 +140,9 @@ const KIND_WORDS: [string, BusinessDocKind][] = (
     ['Proforma', 'proforma'],
     ['Facture proforma', 'proforma'],
     ['Tax invoice', 'invoice'],
+    ['Credit note', 'credit-note'],
+    ['Facture d’avoir', 'credit-note'],
+    ['Avoir', 'credit-note'],
     ['Packing list', 'delivery-note'],
     ['Delivery slip', 'delivery-note'],
   ] as [string, BusinessDocKind][]

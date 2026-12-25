@@ -7,7 +7,7 @@ import { Key, PlusIcon, btnPrimary } from './ui';
  * The one "New" button on Documents (James, 2026-11-03: "a button for new
  * document and when clicking it reveals the choices new quote, estimate etc").
  * It follows the sidebar: with a kind chosen it is "New quote" and makes one
- * in a click; on All it is "New document ▾" and opens the five kinds, each
+ * in a click; on All it is "New document ▾" and opens the kinds, each
  * with a line on what it is for.
  */
 export default function NewDocumentButton({

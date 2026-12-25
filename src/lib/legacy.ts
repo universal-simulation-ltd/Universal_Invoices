@@ -8,6 +8,7 @@
 // loses the list price.
 
 import type { Dataset } from './backup';
+import { withCreditNumbering } from './numbering';
 import type { DocLine, InvoiceDoc, Product } from './types';
 
 type Old<T> = T & { listPrice?: number };
@@ -35,6 +36,8 @@ function doc(d: InvoiceDoc): InvoiceDoc {
 export function upgrade<T extends Partial<Dataset>>(data: T): T {
   return {
     ...data,
+    // Credit notes' numbers, for a company from before them. In memory; stored with the company's next save.
+    ...(data.companies ? { companies: data.companies.map(withCreditNumbering) } : {}),
     ...(data.products ? { products: data.products.map(product) } : {}),
     ...(data.documents ? { documents: data.documents.map(doc) } : {}),
   };

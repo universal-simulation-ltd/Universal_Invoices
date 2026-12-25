@@ -4,13 +4,15 @@ import { saveBlob } from '@unisim/media/save';
 import { computeTotals, formatMoney, notesPlainText, type BusinessSection } from '@unisim/doc';
 import { useDefaultView, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
-import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, pdfFingerprint, withTaxMode } from '../lib/convert';
+import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, newLineRate, pdfFingerprint, withClientTax, withOverseasAnswer, withTaxMode } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
-import { taxForClient } from '../lib/business';
+import { taxQuestion } from '../lib/business';
+import { OVERSEAS_RATE } from '../lib/overseas';
+import TaxQuestion from './TaxQuestion';
 import { PANES, PANE_IDS, PANE_VIEW_ID, paneFallback, type Pane } from '../lib/panes';
 import { FRENCH_NOTE_SEEN } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
@@ -55,7 +57,7 @@ const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   // The totals and the overall discount moved here from Lines on 2026-11-30
   // (James: "Include totals with notes and more as that is where VAT etc is
   // defined").
-  terms: ['discount', 'deposit', 'taxMode', 'currency', 'taxNote', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
+  terms: ['discount', 'deposit', 'taxMode', 'currency', 'taxNote', 'taxSupply', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
   payment: ['paymentTerms', 'paid', 'status'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
@@ -126,11 +128,14 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty((s) => new Set(s).add(section));
   };
-  const setTaxMode = (taxMode: InvoiceDoc['taxMode']) => {
-    const next = withTaxMode(draft, taxMode, company);
-    edit('terms', { taxMode: next.taxMode, taxNote: next.taxNote });
+  // The client's country, when a saved client has one its address does not say.
+  const placed = (d: InvoiceDoc) => ({ country: clients.find((c) => c.id === d.clientId)?.country, address: d.client.address });
+  const setTax = (next: Pick<InvoiceDoc, 'taxMode' | 'taxNote' | 'lines'> & Partial<Pick<InvoiceDoc, 'taxSupply'>>) => {
+    edit('terms', { taxMode: next.taxMode, taxNote: next.taxNote, taxSupply: next.taxSupply });
     if (next.lines.some((l, i) => l !== draft.lines[i])) edit('lines', { lines: next.lines });
   };
+  // Picked by hand: the overseas question has its answer.
+  const setTaxMode = (taxMode: InvoiceDoc['taxMode']) => setTax({ ...withTaxMode(draft, taxMode, company), taxSupply: company && taxQuestion(company, placed(draft)) ? 'checked' : undefined });
   const save = (sections: Iterable<SectionId>) => {
     const list = [...sections];
     if (!list.length) return doc;
@@ -426,7 +431,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     </span>
   );
   const addBlank = () => {
-    const line = blankLine(d.taxMode === 'standard' ? (company?.defaults.taxRate ?? 20) : undefined);
+    const line = blankLine(newLineRate(d, company, undefined, placed(d)));
     if (onPage) return addLine(line);
     edit('lines', { lines: [...draft.lines, line] });
     setFormLine(draft.lines.length);
@@ -537,8 +542,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             if (!c) return;
             edit('client', { clientId: c.id, client: clientSnapshot(c) });
             // Where they are picks the tax (James, 2026-12-21).
-            const mode = company && taxForClient(company, c);
-            if (mode && mode !== d.taxMode) setTaxMode(mode);
+            setTax(withClientTax(d, company, c, placed(d)));
           }}
         >
           <option value="">Choose a saved client…</option>
@@ -776,6 +780,13 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       </div>
     </div>
   );
+  // France to an overseas department, or back: what is sold decides the VAT, so
+  // ask (lib/overseas.ts). Not once it is answered, set by hand to an overseas
+  // rate, signed or paid.
+  const asked =
+    company && d.kind !== 'delivery-note' && !d.taxSupply && !d.paid && !d.signed && !(d.taxMode === 'standard' && d.lines.length > 0 && d.lines.every((l) => l.taxRate === OVERSEAS_RATE || l.taxRate === 2.1))
+      ? taxQuestion(company, placed(d))
+      : undefined;
   const termsSummary = [
     d.kind === 'delivery-note' ? '' : formatMoney(computeTotals(d).gross, d.currency, d.numberStyle, true),
     notesPlainText(d.notes, !!d.notesMarkup).split('\n')[0],
@@ -824,7 +835,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
         editor: lineEditor(lineOpen, setLineOpen, () => openLine(null)),
         add: (
           <>
-            <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => addLine(blankLine(d.taxMode === 'standard' ? (company?.defaults.taxRate ?? 20) : undefined))}>
+            <button type="button" className={`${btnGhost} bg-white/90 py-1 text-xs dark:bg-slate-900/90`} onClick={() => addLine(blankLine(newLineRate(d, company, undefined, placed(d))))}>
               + Add line
             </button>
             {catalogue.length > 0 && (
@@ -964,6 +975,14 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       )}
 
       {doc.imported && <ImportedCheck doc={doc} onChecked={() => updateDocument({ ...doc, imported: { ...doc.imported!, checked: true } })} />}
+      {asked && company && (
+        <TaxQuestion
+          question={asked}
+          company={company}
+          onAnswer={(answer) => setTax(withOverseasAnswer(d, answer, company))}
+          onChecked={() => edit('terms', { taxSupply: 'checked' })}
+        />
+      )}
       {frenchEInvoicing(d) && !frenchNoteSeen && (
         // lib/france.ts: the reform covers an invoice from a business in France to one in France.
         <div role="note" className="flex flex-wrap items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
@@ -1190,7 +1209,13 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           catalogue={catalogue}
           folders={folders}
           doc={d}
-          onAdd={(p) => edit('lines', { lines: [...draft.lines, lineFromProduct(p)] })}
+          onAdd={(p) => {
+            const line = lineFromProduct(p);
+            // An item with no rate of its own takes the company's on a document that charges VAT, not a silent 0%.
+            const taxRate = newLineRate(d, company, p.taxRate, placed(d));
+            if (taxRate !== undefined) line.taxRate = taxRate;
+            edit('lines', { lines: [...draft.lines, line] });
+          }}
           onClose={() => {
             setPicking(false);
             if (dirty.has('lines')) save(['lines']);

@@ -17,6 +17,7 @@ import { formatAddress, partsMatch, splitAddress } from './address';
 import { EU, countryFromText, isCountry } from './countries';
 import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, isDefaultTaxNote } from './legal';
 import { blockLines } from './lines';
+import { frenchPlace, isOverseasDepartment, isUntaxedPlace, overseasQuestion, ownRate, sameVatMarket, vatPlace, type OverseasAnswer } from './overseas';
 import type { BankRow, BusinessDocLanguage, Company } from './types';
 
 // ── Bank rows ────────────────────────────────────────────────────────────────
@@ -188,18 +189,50 @@ export function clientCountry(c: { country?: string; address: string[] }): strin
   return lines.slice(-2).some((l) => UK_POSTCODE_LINE.test(l)) ? 'GB' : undefined;
 }
 
+/** Where a company sells from, for VAT: a French company with an overseas postcode is in that department, not on the mainland. */
+export function companyPlace(c: Pick<Company, 'registeredCountry' | 'country' | 'address'>): string | undefined {
+  if (isOverseasDepartment(c.country)) return c.country;
+  const legal = legalCountry(c);
+  return legal && vatPlace(legal === 'FR' ? frenchPlace(c.address) : legal);
+}
+
+/** Where a client is, for VAT: a French address with an overseas postcode is that place. */
+export function clientPlace(c: { country?: string; address: string[] }, ours?: string): string | undefined {
+  const country = clientCountry(c);
+  if (country) return vatPlace(country === 'FR' ? frenchPlace(c.address) : country);
+  // French addresses at home leave the country out. Only to ask: a postcode alone never sets a tax.
+  if (ours === 'FR' || isOverseasDepartment(ours)) {
+    const place = frenchPlace(c.address);
+    if (isOverseasDepartment(place)) return place;
+  }
+  return undefined;
+}
+
+/** The question to ask about this client's VAT, when France's overseas rules need one. */
+export function taxQuestion(company: Pick<Company, 'registeredCountry' | 'country' | 'address'>, client: { country?: string; address: string[] }): { place: string; ours: string; answers: OverseasAnswer[] } | undefined {
+  const ours = companyPlace(company);
+  const theirs = clientPlace(client, ours);
+  if (!ours || !theirs) return undefined;
+  const q = overseasQuestion(ours, theirs);
+  return q && { place: theirs, ours, answers: q.answers };
+}
+
+/** The rate a company's own lines start with. */
+export const companyRate = (c: Company | undefined): number => ownRate(c && companyPlace(c), c?.defaults.taxRate);
+
 /**
  * The tax a document for this client should have, from where you and they are
  * (James, 2026-12-21: a UK company and a UK client started on "No VAT,
  * export"). Same country: tax on each line. Both in the EU with a VAT number:
  * reverse charge. Otherwise: export. Undefined when either country is unknown,
- * so the document keeps what it had.
+ * or when France's overseas rules depend on what is sold (`taxQuestion`), so
+ * the document keeps what it had.
  */
 export function taxForClient(company: Company, client: { country?: string; address: string[]; vatNumber?: string }): Company['defaults']['taxMode'] | undefined {
-  const ours = legalCountry(company);
-  const theirs = clientCountry(client);
-  if (!ours || !theirs) return undefined;
-  if (ours === theirs) return 'standard';
+  const ours = companyPlace(company);
+  const theirs = clientPlace(client, ours);
+  if (!ours || !theirs || overseasQuestion(ours, theirs)) return undefined;
+  if (sameVatMarket(ours, theirs)) return isUntaxedPlace(ours) ? 'export-exempt' : 'standard';
   if (EU.has(ours) && EU.has(theirs)) return client.vatNumber?.trim() ? 'reverse-charge' : 'standard';
   return 'export-exempt';
 }

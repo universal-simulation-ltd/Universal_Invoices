@@ -2,7 +2,8 @@
 // (new, convert, refresh). Pure: no IndexedDB, no DOM — the tests run it in Node.
 
 import type { BusinessDoc, PdfImage } from '@unisim/doc';
-import { legalCountry, nextTaxNote, taxForClient } from './business';
+import { companyPlace, companyRate, nextTaxNote, taxForClient, taxQuestion } from './business';
+import type { OverseasAnswer } from './overseas';
 import { registrationLine } from './legal';
 import { blockLines } from './lines';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
@@ -203,10 +204,46 @@ export function newDocument(
  */
 export function withTaxMode(doc: InvoiceDoc, taxMode: InvoiceDoc['taxMode'], company: Company | undefined): Pick<InvoiceDoc, 'taxMode' | 'taxNote' | 'lines'> {
   if (taxMode === 'standard') {
-    const rate = company?.defaults.taxRate ?? 20;
+    const rate = companyRate(company);
     return { taxMode, taxNote: doc.taxNote, lines: doc.lines.map((l) => (l.taxRate === undefined ? { ...l, taxRate: rate } : l)) };
   }
-  return { taxMode, taxNote: nextTaxNote(doc.taxNote, taxMode, company && legalCountry(company), doc.taxName), lines: doc.lines };
+  return { taxMode, taxNote: nextTaxNote(doc.taxNote, taxMode, company && companyPlace(company), doc.taxName), lines: doc.lines };
+}
+
+type TaxPatch = Pick<InvoiceDoc, 'taxMode' | 'taxNote' | 'lines' | 'taxSupply'>;
+
+/** The document with an answer to the overseas VAT question: its mode, its wording, and its rate on every line. */
+export function withOverseasAnswer(doc: InvoiceDoc, answer: OverseasAnswer, company: Company | undefined): TaxPatch {
+  if (answer.mode !== 'standard') return { taxMode: answer.mode, taxNote: answer.note ?? doc.taxNote, taxSupply: answer.supply, lines: doc.lines };
+  const taxRate = answer.rate === 'own' || answer.rate === undefined ? companyRate(company) : answer.rate;
+  return { taxMode: 'standard', taxNote: doc.taxNote, taxSupply: answer.supply, lines: doc.lines.map((l) => (l.taxRate === taxRate ? l : { ...l, taxRate })) };
+}
+
+/** The rate the overseas answer put on this document's lines, if it was one with a rate. */
+function answeredRate(doc: InvoiceDoc, company: Company | undefined, client: { country?: string; address: string[] } = doc.client): number | undefined {
+  if (!company || !doc.taxSupply || doc.taxMode !== 'standard') return undefined;
+  const answer = taxQuestion(company, client)?.answers.find((a) => a.supply === doc.taxSupply);
+  return answer?.mode !== 'standard' ? undefined : typeof answer.rate === 'number' ? answer.rate : companyRate(company);
+}
+
+/** The rate a line added to this document starts with; undefined when it charges no tax. `own` is the catalogue item's. */
+export function newLineRate(doc: InvoiceDoc, company: Company | undefined, own?: number, client?: { country?: string; address: string[] }): number | undefined {
+  if (doc.taxMode !== 'standard') return own;
+  return answeredRate(doc, company, client) ?? own ?? companyRate(company);
+}
+
+/**
+ * The tax once another client is picked: where they are decides it (James,
+ * 2026-12-21), and the last client's overseas answer goes, with the rate it
+ * put on the lines.
+ */
+export function withClientTax(doc: InvoiceDoc, company: Company | undefined, client: { country?: string; address: string[]; vatNumber?: string }, was?: { country?: string; address: string[] }): TaxPatch {
+  const old = answeredRate(doc, company, was);
+  const lines = old === undefined ? doc.lines : doc.lines.map((l) => (l.taxRate === old ? { ...l, taxRate: companyRate(company) } : l));
+  const next = { ...doc, lines, taxSupply: undefined };
+  const mode = company && taxForClient(company, client);
+  if (!mode || (mode === doc.taxMode && !doc.taxSupply)) return { taxMode: doc.taxMode, taxNote: doc.taxNote, taxSupply: undefined, lines };
+  return { ...withTaxMode(next, mode, company), taxSupply: undefined };
 }
 
 /**
@@ -248,6 +285,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
     currency: source.currency,
     taxMode: source.taxMode,
     taxNote: source.taxNote,
+    taxSupply: source.taxSupply,
     ...(source.taxName ? { taxName: source.taxName } : {}),
     lines: source.lines.map((l) => ({ ...l, id: uid() })),
     notes: source.notes,
@@ -258,7 +296,7 @@ export function copyDetails(target: InvoiceDoc, source: InvoiceDoc): InvoiceDoc 
   };
   if (source.discount) out.discount = { ...source.discount };
   else delete out.discount;
-  for (const k of ['reference', 'endUser', 'deliverTo', 'deposit'] as const) if (out[k] === undefined) delete out[k];
+  for (const k of ['reference', 'endUser', 'deliverTo', 'deposit', 'taxSupply'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
 
@@ -492,7 +530,7 @@ export function documentFromPurchaseOrder(
     lines: po.lines.map((l) => ({
       id: uid(),
       ...l,
-      ...(taxMode === 'standard' ? { taxRate: po.taxRate ?? company.defaults.taxRate } : {}),
+      ...(taxMode === 'standard' ? { taxRate: po.taxRate ?? companyRate(company) } : {}),
     })),
     ...(file ? { imported: { file, statedTotal: po.statedTotal, checked: false } } : {}),
   };

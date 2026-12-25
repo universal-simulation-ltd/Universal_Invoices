@@ -280,6 +280,13 @@ export type JourneyMark =
 export type DocStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'paid' | 'cancelled';
 
 /**
+ * What a document between mainland France and an overseas department sells,
+ * which decides its VAT (lib/overseas.ts). `checked` = the question was put
+ * away and the tax was set by hand.
+ */
+export type TaxSupply = 'goods' | 'service-business' | 'service-consumer' | 'checked';
+
+/**
  * A document. The issuer and the client are SNAPSHOTS, taken when the
  * document is created: a quote you sent in July must not change because you
  * moved office in October. "Refresh from company/client" re-takes them on
@@ -327,6 +334,8 @@ export interface InvoiceDoc {
   currency: CurrencyCode;
   taxMode: TaxMode;
   taxNote: string;
+  /** The answer to the overseas VAT question, when there was one. Not printed. */
+  taxSupply?: TaxSupply;
   /** What the tax is called on the totals: "GST 18%" (@unisim/doc 0.20.0). Unset = VAT. */
   taxName?: string;
   lines: DocLine[];
@@ -408,7 +417,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'taxSupply',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

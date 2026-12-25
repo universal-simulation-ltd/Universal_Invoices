@@ -244,6 +244,12 @@ export function autoFooter(src: FooterSource, language: BusinessDocLanguage = 'e
 
 /** The French mention for an export — printed only for a company registered in France. */
 export const EXPORT_NOTE_FR = 'Exonération de TVA, art. 262 I du CGI';
+/** Goods between mainland France and its overseas departments: an export (lib/overseas.ts). */
+export const OVERSEAS_GOODS_NOTE_FR = 'Exonération de TVA, art. 262, I et 294, 2 du CGI';
+/** A service to a business in French Guiana or Mayotte. */
+export const OVERSEAS_SERVICE_NOTE_FR = 'TVA non applicable, art. 259, 1° et 294, 1 du CGI';
+/** A company in French Guiana or Mayotte, selling there. */
+export const NOT_APPLICABLE_NOTE_FR = 'TVA non applicable, art. 294, 1 du CGI';
 const REVERSE_NOTE_FR = 'Autoliquidation — TVA due par le preneur, art. 283-2 du CGI';
 
 /**
@@ -253,7 +259,9 @@ const REVERSE_NOTE_FR = 'Autoliquidation — TVA due par le preneur, art. 283-2 
  */
 export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxName = 'VAT'): string {
   if (mode === 'standard') return '';
-  if (country === 'FR') return mode === 'export-exempt' ? EXPORT_NOTE_FR : REVERSE_NOTE_FR;
+  // The overseas departments print the French wording; VAT does not apply in the last two.
+  if ((country === 'GF' || country === 'YT') && mode === 'export-exempt') return NOT_APPLICABLE_NOTE_FR;
+  if (country && ['FR', 'GP', 'MQ', 'RE', 'GF', 'YT'].includes(country)) return mode === 'export-exempt' ? EXPORT_NOTE_FR : REVERSE_NOTE_FR;
   if (country === 'GB') return mode === 'export-exempt' ? 'Zero-rated for VAT: export of goods outside the UK' : 'Reverse charge: customer to account for VAT to HMRC';
   if (country && EU.has(country)) {
     return mode === 'export-exempt'
@@ -263,7 +271,7 @@ export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxNa
   return mode === 'export-exempt' ? `No ${taxName}: export` : `Reverse charge: ${taxName} to be accounted for by the customer`;
 }
 
-const KNOWN_NOTES = new Set<string>([EXPORT_NOTE_FR, REVERSE_NOTE_FR]);
+const KNOWN_NOTES = new Set<string>([EXPORT_NOTE_FR, REVERSE_NOTE_FR, OVERSEAS_GOODS_NOTE_FR, OVERSEAS_SERVICE_NOTE_FR, NOT_APPLICABLE_NOTE_FR]);
 for (const c of [undefined, 'GB', 'DE', 'US']) for (const m of ['export-exempt', 'reverse-charge'] as const) for (const t of ['VAT', 'GST', 'Sales tax']) KNOWN_NOTES.add(defaultTaxNote(m, c, t));
 
 /** Whether the wording is one this app wrote (or none), so changing the mode or country may replace it. */

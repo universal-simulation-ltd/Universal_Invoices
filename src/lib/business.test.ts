@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { mergeDataset } from './backup';
-import { bankLines, businessDraft, clientCountry, cleanRows, splitBank, taxForClient, withBusinessLines } from './business';
+import { bankLines, businessDraft, clientCountry, clientPlace, cleanRows, companyRate, splitBank, taxForClient, taxQuestion, withBusinessLines } from './business';
 import { mergeCloud, type CloudPayload } from './cloud';
 import { alpha3, countryFromText, countryOptions, searchCountries } from './countries';
-import { newDocument, withTaxMode } from './convert';
+import { blankLine, convertDocument, newDocument, newLineRate, withClientTax, withOverseasAnswer, withTaxMode } from './convert';
 import { exampleData } from './example';
 import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, registrationLine, SENDER_NUMBER_LINE, ukJurisdiction } from './legal';
 import { catchUpCounters, counterIn, defaultNumbering, formatNumber, maxCounters, wordyPattern } from './numbering';
@@ -305,5 +305,78 @@ describe('tax from where the client is', () => {
     expect(withTaxMode(doc, 'standard', gb()).lines[0].taxRate).toBe(20);
     expect(withTaxMode({ ...doc, taxNote: 'Our own words' }, 'reverse-charge', gb()).taxNote).toBe('Our own words');
     expect(withTaxMode({ ...doc, taxNote: '' }, 'reverse-charge', gb()).taxNote).toBe('Reverse charge: customer to account for VAT to HMRC');
+  });
+});
+
+describe('VAT between mainland France and its overseas departments (BOI-TVA-GEO-20-40)', () => {
+  const fr = (patch: Partial<Company> = {}) => company({ registeredCountry: 'FR', country: 'FR', address: ['1 rue de Lyon', '69001 Lyon', 'France'], defaults: { ...company().defaults, taxMode: 'export-exempt', taxNote: 'Exonération de TVA, art. 262 I du CGI', taxRate: 20 }, ...patch });
+  const at = (...address: string[]) => ({ address });
+  const says = (c: Company, client: { country?: string; address: string[] }) =>
+    taxQuestion(c, client)?.answers.map((a) => `${a.supply}:${a.mode === 'standard' ? a.rate : 'none'}`);
+  const guadeloupe = at('Zone de Jarry', '97122 Baie-Mahault', 'France');
+
+  it('reads the department from the postcode, the country line, or the country chosen', () => {
+    expect(clientPlace(guadeloupe)).toBe('GP');
+    expect(clientPlace(at('97200 Fort-de-France', 'Martinique'))).toBe('MQ');
+    expect(clientPlace({ country: 'RE', address: [] })).toBe('RE');
+    expect(clientPlace(at('97300 Cayenne', 'France'))).toBe('GF');
+    expect(clientPlace(at('97600 Mamoudzou', 'France'))).toBe('YT');
+    expect(clientPlace(at('97150 Marigot', 'France'))).toBe('MF');
+    expect(clientPlace(at('75001 Paris', 'France'))).toBe('FR');
+    // Oregon and Bavaria have the same digits.
+    expect(clientPlace(at('Portland, OR 97110', 'United States'))).toBe('US');
+    expect(clientPlace(at('97199 Ochsenfurt', 'Germany'))).toBe('DE');
+  });
+  it('asks, and sets nothing by itself, from the mainland', () => {
+    for (const place of ['GP', 'MQ', 'RE']) {
+      expect(says(fr(), { country: place, address: [] })).toEqual(['goods:none', 'service-business:8.5', 'service-consumer:own']);
+      expect(taxForClient(fr(), { country: place, address: [] })).toBeUndefined();
+    }
+    expect(says(fr(), guadeloupe)).toEqual(['goods:none', 'service-business:8.5', 'service-consumer:own']);
+    // No answer for a private person in French Guiana or Mayotte: the text leaves it open.
+    for (const place of ['GF', 'YT']) expect(says(fr(), { country: place, address: [] })).toEqual(['goods:none', 'service-business:none']);
+  });
+  it('asks the other way round, and between Réunion and the Antilles', () => {
+    const gp = fr({ address: ['97110 Pointe-à-Pitre', 'France'] });
+    expect(says(gp, at('69001 Lyon', 'France'))).toEqual(['goods:none', 'service-business:20', 'service-consumer:own']);
+    expect(says(gp, { country: 'RE', address: [] })).toEqual(['goods:none', 'service-business:8.5', 'service-consumer:own']);
+    expect(companyRate(gp)).toBe(8.5);
+    expect(taxForClient(gp, { country: 'MQ', address: [] })).toBe('standard');
+    expect(taxForClient(gp, guadeloupe)).toBe('standard');
+  });
+  it('has no VAT inside French Guiana and Mayotte, and only warns from there', () => {
+    const gf = fr({ country: 'GF', address: ['97300 Cayenne', 'Guyane française'] });
+    expect(taxForClient(gf, { country: 'GF', address: [] })).toBe('export-exempt');
+    expect(says(gf, at('75001 Paris', 'France'))).toEqual([]);
+  });
+  it('leaves everyone else alone', () => {
+    expect(taxQuestion(fr(), at('75001 Paris', 'France'))).toBeUndefined();
+    expect(taxForClient(fr(), at('75001 Paris', 'France'))).toBe('standard');
+    expect(taxQuestion(fr(), { country: 'DE', address: [] })).toBeUndefined();
+    expect(taxForClient(fr(), { country: 'PF', address: [] })).toBe('export-exempt');
+    expect(taxForClient(fr(), { country: 'MC', address: [] })).toBe('standard');
+    expect(taxQuestion(company({ registeredCountry: 'GB' }), guadeloupe)).toBeUndefined();
+    expect(taxForClient(company({ registeredCountry: 'GB' }), guadeloupe)).toBe('export-exempt');
+    // An EU company outside France: the departments are outside the EU's VAT area.
+    expect(taxForClient(company({ registeredCountry: 'DE', country: 'DE' }), guadeloupe)).toBe('export-exempt');
+  });
+  it('puts the answer on every line, on new lines, and takes it off with the client', () => {
+    const co = fr();
+    const base = { ...newDocument('quote', co, '2026-12-25').doc, client: { name: 'CIST', reference: '', ...guadeloupe }, lines: [blankLine(20), blankLine()] };
+    const [goods, business, consumer] = taxQuestion(co, base.client)!.answers;
+    const services = { ...base, ...withOverseasAnswer(base, business, co) };
+    expect(services.lines.map((l) => l.taxRate)).toEqual([8.5, 8.5]);
+    expect(newLineRate(services, co)).toBe(8.5);
+    expect(newLineRate(services, co, 20)).toBe(8.5);
+    const export_ = withOverseasAnswer(base, goods, co);
+    expect(export_).toMatchObject({ taxMode: 'export-exempt', taxNote: 'Exonération de TVA, art. 262, I et 294, 2 du CGI', taxSupply: 'goods' });
+    expect(withOverseasAnswer(base, consumer, co).lines.map((l) => l.taxRate)).toEqual([20, 20]);
+    const moved = withClientTax(services, co, at('75001 Paris', 'France'));
+    expect(moved.lines.map((l) => l.taxRate)).toEqual([20, 20]);
+    expect(moved.taxSupply).toBeUndefined();
+    // Carried on to the invoice.
+    expect(convertDocument(services, 'invoice', co, '2026-12-26').doc).toMatchObject({ taxMode: 'standard', taxSupply: 'service-business' });
+    // Changing the tax by hand afterwards replaces wording this app wrote.
+    expect(withTaxMode({ ...base, ...export_ }, 'reverse-charge', co).taxNote).toContain('Autoliquidation');
   });
 });

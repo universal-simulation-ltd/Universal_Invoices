@@ -101,6 +101,10 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   the address.
 - **Tax:** no VAT for an export, with the exemption wording printed; reverse
   charge; or VAT per line, totalled per rate.
+- **French overseas departments:** a document between mainland France and
+  Guadeloupe, Martinique, Réunion, French Guiana or Mayotte asks what you are
+  selling, because goods and services are taxed differently there, and links the
+  official rule. It never guesses.
 - **English or French documents**, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is

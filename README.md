@@ -114,6 +114,11 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
 - **A draft in a link:** an AI agent, or a script, can write a document as a link
   that shows a card with **Add it** ([the format](docs/draft-link.md)). It never
   carries bank details, and nothing is saved until you add it.
+- **Look up a UK company:** its registered name and address, from its company
+  number. Only the number is sent, and only when you press Look up. Empty boxes
+  are filled; anything different is offered, never replaced.
+- **Bank details in your order:** drag a line by its handle, or use the arrow
+  keys. They print in that order.
 - **English or French documents**, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is

@@ -9,7 +9,7 @@ import { catchUpCounters, defaultNumbering, formatNumber, todayIso, wordyPattern
 import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
-import { AddressFields, BankRowsInput, FieldBox, LegalIdFields } from './BusinessFields';
+import { AddressFields, BankRowsInput, CompanyLookup, FieldBox, LegalIdFields } from './BusinessFields';
 import CountrySelect from './CountrySelect';
 import ImagePicker from './ImagePicker';
 import FromBefore from './FromBefore';
@@ -269,7 +269,22 @@ export default function CompaniesView() {
               </div>
               <div className="sm:col-span-2">
                 {/* Keyed by country: the More list starts closed again for a new one. */}
-                <LegalIdFields key={legal ?? 'none'} country={legal} ids={c.legalIds ?? {}} onChange={(legalIds) => set({ legalIds })} readOnly={lf} />
+                <LegalIdFields key={legal ?? 'none'} country={legal} ids={c.legalIds ?? {}} onChange={(legalIds) => set({ legalIds })} readOnly={lf}>
+                  {legal === 'GB' && !lf.has('name') && !lf.has('registration') && !lf.has('address') && (
+                    <CompanyLookup
+                      number={c.legalIds?.registration ?? ''}
+                      name={c.name}
+                      parts={c.addressParts ?? {}}
+                      onApply={({ number, name, parts }) =>
+                        set({
+                          ...(number ? { legalIds: { ...c.legalIds, registration: number } } : {}),
+                          ...(name ? { name } : {}),
+                          ...(parts ? { addressParts: parts, country: 'GB', _addressWas: undefined } : {}),
+                        })
+                      }
+                    />
+                  )}
+                </LegalIdFields>
               </div>
 
               <h3 className={`${sectionTitle} pt-3 sm:col-span-2`}>Address and contact</h3>

@@ -4,9 +4,11 @@ import { saveBlob } from '@unisim/media/save';
 // Generated — `npm run credits` after any dependency change. Never edit it by
 // hand: it is read off the installed tree.
 import credits from '../../generated/credits.json';
+import { agentBrief, agentList } from '../../lib/draft';
 import { todayIso } from '../../lib/numbering';
 import { useAppStore } from '../../stores/appStore';
 import { useThemeStore } from '../../stores/themeStore';
+import { useActiveCompany } from '../activeCompany';
 import { saveSpreadsheet } from '../exportSheet';
 import { cloudControls } from '../CloudBackup';
 import { cloudMenu } from '../cloudText';
@@ -42,6 +44,11 @@ export default function AppMenu() {
   // The SDK rows are inline-styled, so they need the RESOLVED theme to match
   // a dark dropdown.
   const theme = useThemeStore((s) => s.effective);
+  const notify = useAppStore((s) => s.notify);
+  const { active } = useActiveCompany();
+  const list = () => agentList(useAppStore.getState(), active);
+  const appUrl = () => new URL(import.meta.env.BASE_URL, location.origin).href;
+  const saveList = () => void saveBlob(new Blob([JSON.stringify(list(), null, 2)], { type: 'application/json' }), 'Universal Invoices list for an AI agent.json');
   const file = useRef<HTMLInputElement>(null);
 
   return (
@@ -82,6 +89,24 @@ export default function AppMenu() {
           info="A backup or a spreadsheet. Adds what is new and updates what changed; never deletes anything here"
           onSelect={() => file.current?.click()}
         />
+        <AdvancedMenuItem
+          theme={theme}
+          icon={<span aria-hidden>✎</span>}
+          label="Copy for AI agent"
+          info="Names, codes and prices, and how to write a draft for you. Paste it to your AI agent. No bank details or addresses."
+          onSelect={async () => {
+            try {
+              await navigator.clipboard.writeText(agentBrief(list(), appUrl()));
+              notify('Copied. Paste it to your AI agent, and it can write a draft for you as a link.');
+            } catch {
+              saveList();
+            }
+          }}
+        />
+        {/* A phone has the clipboard; a file is for a computer. */}
+        {window.matchMedia('(min-width: 768px)').matches && (
+          <AdvancedMenuItem theme={theme} icon={<span aria-hidden>⤓</span>} label="Save the AI agent list" info="The same names, codes and prices, as a .json file" onSelect={() => saveList()} />
+        )}
       <input
         ref={file}
         type="file"

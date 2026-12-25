@@ -5,6 +5,7 @@ import AppMenu, { ABOUT } from './components/Header/AppMenu';
 import CatalogueView from './components/CatalogueView';
 import ClientsView from './components/ClientsView';
 import CompaniesView from './components/CompaniesView';
+import DraftCard from './components/DraftCard';
 import DocumentEditor from './components/DocumentEditor';
 import DocumentsView from './components/DocumentsView';
 import TabBar from './components/TabBar';
@@ -22,6 +23,7 @@ import Toast from './components/Toast';
 import { ShareCleanup } from './components/ShareLink';
 import { CompanyShareSync, SharedCompanyLanding } from './components/CompanyShare';
 import { cloudFooter } from './components/cloudText';
+import { hasDraft } from './lib/draft';
 import { useAppStore, type Tab } from './stores/appStore';
 import { useThemeStore } from './stores/themeStore';
 
@@ -82,6 +84,18 @@ export default function App() {
     history.replaceState(null, '', import.meta.env.BASE_URL);
     setCompanyLink(null);
     setTab('documents');
+  };
+  // A draft in the address (lib/draft.ts), read again when a second link opens
+  // in this same tab. It leaves the address bar once dealt with.
+  const [draftHash, setDraftHash] = useState(() => (hasDraft(location.hash) ? location.hash : null));
+  useEffect(() => {
+    const read = () => hasDraft(location.hash) && setDraftHash(location.hash);
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const leaveDraft = () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    setDraftHash(null);
   };
   useEffect(() => {
     if (loading) return;
@@ -166,6 +180,7 @@ export default function App() {
           <SharedCompanyLanding id={companyLink} onDone={leaveCompanyLink} />
         ) : (
           <>
+        {loaded && draftHash && <DraftCard hash={draftHash} onDone={leaveDraft} />}
         {!openDoc && (
           // A double tap on a tab makes it the one the app opens on (the suite
           // rule); "Opens on" in Tune this app is the same choice for anybody

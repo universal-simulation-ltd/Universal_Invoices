@@ -111,6 +111,9 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   part of it. It prints the invoice's number and date, takes a number of its
   own (`CN-…`, `AV-…` in French), and an invoice credited in full stops being
   overdue.
+- **A draft in a link:** an AI agent, or a script, can write a document as a link
+  that shows a card with **Add it** ([the format](docs/draft-link.md)). It never
+  carries bank details, and nothing is saved until you add it.
 - **English or French documents**, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is

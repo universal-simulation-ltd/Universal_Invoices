@@ -11,6 +11,7 @@ import { applyHub } from '../lib/fromOrg';
 import { exportXlsx, planImport, selectionFor } from '../lib/spreadsheet';
 import type { CloudMerge } from '../lib/cloud';
 import { recordDeleted } from '../lib/deletions';
+import { documentFromDraft, type Draft } from '../lib/draft';
 import { catchUpCounters, maxCounters, todayIso } from '../lib/numbering';
 import { getOne, getScope, loadAll, put, putMany, remove, removeMany, setScope, type Rows, type Table } from '../lib/store';
 import type { Attachment, BusinessDocKind, Client, Company, Folder, InvoiceDoc, JourneyMark, Product } from '../lib/types';
@@ -118,6 +119,10 @@ interface AppState {
    * A copy with its own number, opened. `sameProject` keeps it in the
    * source's project (the copy in another currency, the customs copy).
    */
+  /** The document a draft link describes (lib/draft.ts), numbered and filled like any new one, and its client if new. */
+  addDraft: (draft: Draft, companyId: string, client: Client | undefined, items: (Product | undefined)[]) => Promise<void>;
+  /** A few seconds' message at the foot of the screen. */
+  notify: (message: string) => void;
   duplicate: (id: string, patch?: Partial<Pick<InvoiceDoc, 'currency' | 'lines' | 'discount' | 'subject'>>, sameProject?: boolean) => Promise<void>;
   /**
    * Duplicate a selection. Documents ticked from the same project are copied
@@ -469,6 +474,16 @@ export const useAppStore = create<AppState>((set, get) => {
       const { doc, company: next } = newDocument(kind, await counted(company), todayIso());
       await added(doc, next);
     },
+    addDraft: async (draft, companyId, client, items) => {
+      const have = get().documents.find((d) => d.draftId === draft.id);
+      if (have) return get().open(have.id);
+      const company = get().companies.find((c) => c.id === companyId);
+      if (!company) return;
+      const { doc, company: next } = documentFromDraft(draft, await counted(company), client, items, todayIso());
+      if (client && !get().clients.some((c) => c.id === client.id)) await saveRow('clients', client);
+      await added(doc, next);
+    },
+    notify: (notice) => set({ notice }),
     updateDocument: (doc) => {
       const row = { ...doc, updatedAt: Date.now() };
       set({ documents: upsert(get().documents, row) });

@@ -363,6 +363,8 @@ export interface InvoiceDoc {
   showUnits?: boolean;
   /** Print each line's country of origin under its description. Off unless ticked. */
   showOrigin?: boolean;
+  /** The draft link it came from (lib/draft.ts), so the same link is not added twice. */
+  draftId?: string;
   /** The document this one was made from ("Convert to invoice"). */
   sourceId?: string;
   /**

@@ -119,6 +119,9 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   are filled; anything different is offered, never replaced.
 - **Bank details in your order:** drag a line by its handle, or use the arrow
   keys. They print in that order.
+- **Send to Universal Exports:** from a document's Export menu, to start a
+  project there from its client, lines and terms. It passes through this
+  browser only, and never carries the bank details.
 - **English or French documents**, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is

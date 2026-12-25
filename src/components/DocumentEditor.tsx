@@ -7,6 +7,8 @@ import { cataloguePictures } from '../lib/arrange';
 import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, newLineRate, pdfFingerprint, withClientTax, withOverseasAnswer, withTaxMode } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
+import { getScope } from '../lib/store';
+import { canSendToExports, EXPORTS_PATH, hasNegativeLine, leaveForExports } from '../lib/toExports';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
@@ -102,7 +104,7 @@ const ON_PAGE_PARTS = Object.keys(ON_PAGE) as BusinessSection[];
  * room the preview needs.
  */
 export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
-  const { companies, clients, products, folders, updateDocument, convert, deleteMany, duplicate, open, saveClient } = useAppStore();
+  const { companies, clients, products, folders, updateDocument, storeNow, notify, convert, deleteMany, duplicate, open, saveClient } = useAppStore();
   const company = companies.find((c) => c.id === doc.companyId);
   // Live edit, Classic editor or PDF preview (lib/panes.ts).
   const paneView = useDefaultView<Pane>(PANE_VIEW_ID, paneFallback(), { views: PANE_IDS });
@@ -289,6 +291,14 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
   const share = () => {
     snapshot('share');
     setShareSignal((n) => n + 1);
+  };
+  // Universal Exports takes it from this browser's storage (lib/toExports.ts).
+  const sendToExports = async () => {
+    const saved = save(dirty);
+    if (hasNegativeLine(saved)) return notify('Universal Exports can’t take a line below zero. Remove it, or give it as a discount.');
+    await storeNow(saved.id);
+    if (!leaveForExports(saved, clients.find((c) => c.id === saved.clientId), getScope())) return notify('This browser would not pass the document on. Its storage may be full or blocked.');
+    location.assign(EXPORTS_PATH);
   };
   const sign = () => setSigning(renderPdf(save(dirty)).blob);
   const print = () => {
@@ -908,6 +918,11 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); sign(); }}>
                   Sign document
                 </button>
+                {canSendToExports(doc, location.hostname) && (
+                  <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void sendToExports(); }}>
+                    Send to Universal Exports
+                  </button>
+                )}
               </>
             )}
           </MoreMenu>

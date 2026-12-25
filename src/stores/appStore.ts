@@ -119,6 +119,8 @@ interface AppState {
    * A copy with its own number, opened. `sameProject` keeps it in the
    * source's project (the copy in another currency, the customs copy).
    */
+  /** Writes a document's last edit at once, before leaving the page. */
+  storeNow: (id: string) => Promise<void>;
   /** The document a draft link describes (lib/draft.ts), numbered and filled like any new one, and its client if new. */
   addDraft: (draft: Draft, companyId: string, client: Client | undefined, items: (Product | undefined)[]) => Promise<void>;
   /** A few seconds' message at the foot of the screen. */
@@ -496,6 +498,12 @@ export const useAppStore = create<AppState>((set, get) => {
           if (latest) void put('documents', latest);
         }, 400),
       );
+    },
+    storeNow: async (id) => {
+      clearTimeout(pending.get(id));
+      pending.delete(id);
+      const latest = get().documents.find((d) => d.id === id);
+      if (latest) await put('documents', latest);
     },
     convert: async (id, kind, fresh = false) => {
       const source = get().documents.find((d) => d.id === id);

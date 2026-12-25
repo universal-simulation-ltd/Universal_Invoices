@@ -122,7 +122,11 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
 - **Send to Universal Exports:** from a document's Export menu, to start a
   project there from its client, lines and terms. It passes through this
   browser only, and never carries the bank details.
-- **English or French documents**, independent of how numbers are written
+- **The app in English, French, Spanish, Italian, German, Portuguese (Brazil and
+  Portugal) and Turkish.** Choose it in Tune this app. The words are in
+  `src/i18n`: the English sentence is the key, and a test fails when a language
+  lacks one.
+- **English or French documents**, whatever the app's own language, independent of how numbers are written
   (`163 000 €` or `€163,000`). Euro, pound and dollar.
 - **More than one company** if you trade under more than one name. One is
   **active** — new documents come from it, so there is no company to pick on

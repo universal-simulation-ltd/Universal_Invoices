@@ -4,11 +4,23 @@ import { BUSINESS_PAGE, businessLineRows, businessSections, type BusinessSection
 import { changedBoxes } from '../lib/changes';
 
 const PAD = 4; // points around a part's box
-const PART_NAMES: Record<BusinessSection, string> = { issuer: 'From', document: 'Document', client: 'Client', lines: 'Lines', totals: 'Totals', notes: 'Notes', payment: 'Payment details', terms: 'Payment details', signature: 'Signature' };
 import { layoutPdf, renderPdf } from '../lib/pdf';
 import type { InvoiceDoc } from '../lib/types';
 import { useMedia } from './ui';
 import { useAppStore } from '../stores/appStore';
+import { msg, tr, trn } from '../i18n/tr';
+
+const PART_NAMES: Record<BusinessSection, string> = {
+  issuer: msg('From'),
+  document: msg('Document'),
+  client: msg('Client'),
+  lines: msg('Lines'),
+  totals: msg('Totals'),
+  notes: msg('Notes'),
+  payment: msg('Payment details'),
+  terms: msg('Payment details'),
+  signature: msg('Signature'),
+};
 
 /**
  * The document's real PDF, drawn page by page with pdf.js rather than in the
@@ -344,8 +356,7 @@ export default function PdfPreview({
         ref={scroller}
         className="h-[75vh] space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-200/60 p-0 lg:h-[calc(100vh-7rem)] dark:border-slate-800 dark:bg-slate-800/60"
       >
-        {pages ? (
-          srcs.map((src, i) => (
+        {pages ? (srcs.map((src, i) => (
             <div
               key={i}
               ref={(el) => {
@@ -385,9 +396,8 @@ export default function PdfPreview({
                 if (part && onPick) onPick(part);
               }}
             >
-              <img src={src} alt={`Page ${i + 1}`} className="block w-full" draggable={false} />
-              {lineEdit &&
-                rows
+              <img src={src} alt={tr('Page {a}', { a: i + 1 })} className="block w-full" draggable={false} />
+              {lineEdit && rows
                   .filter((r) => r.page === i && (drag ? r.line === drag.from : r.line === overRow || r.line === lineEdit.open))
                   .map((r) => (
                     <div
@@ -399,30 +409,25 @@ export default function PdfPreview({
                       }`}
                       style={{ left: r.x * k, top: r.top * k, width: r.width * k, height: r.height * k }}
                     >
-                      {!drag && r.line !== lineEdit.open && (
-                        <span className="absolute -top-2 right-1 -translate-y-full rounded-full bg-orange-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">
-                          {lineEdit.onMoveTo && rows.length > 1 ? 'Click to edit · drag to move' : 'Click to edit'}
-                        </span>
-                      )}
+                      {!drag && r.line !== lineEdit.open && (<span className="absolute -top-2 right-1 -translate-y-full rounded-full bg-orange-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">
+                          {lineEdit.onMoveTo && rows.length > 1 ? tr('Click to edit · drag to move') : tr('Click to edit')}
+                        </span>)}
                     </div>
                   ))}
-              {dropBar?.page === i && (
-                <div
+              {dropBar?.page === i && (<div
                   aria-hidden
                   className="pointer-events-none absolute z-10 h-[3px] -translate-y-1/2 rounded-full bg-orange-600 shadow"
                   style={{ left: dropBar.x * k - 4, top: dropBar.top * k, width: dropBar.width * k + 8 }}
-                />
-              )}
+                />)}
               {lineEdit &&
-                !drag &&
-                rows
+                !drag && rows
                   .filter((r) => r.page === i && r.line === lineEdit.open)
                   .map((r) => (
                     <EditCard
                       key={`edit-${r.line}`}
                       cardRef={card}
                       sheet={sheet}
-                      label={`Line ${r.line + 1}`}
+                      label={tr('Line {a}', { a: r.line + 1 })}
                       style={{ left: Math.max(4, r.x * k - 8), top: (r.top + r.height) * k + 6, width: Math.min(width - 8, r.width * k + 16) }}
                       onClose={() => lineEdit.onOpen(null)}
                       onLeave={lineEdit.onLeave}
@@ -431,8 +436,7 @@ export default function PdfPreview({
                       {lineEdit.editor}
                     </EditCard>
                   ))}
-              {openPart?.page === i && partEdit && (
-                <>
+              {openPart?.page === i && partEdit && (<>
                   <div
                     ref={mark}
                     aria-hidden
@@ -442,7 +446,7 @@ export default function PdfPreview({
                   <EditCard
                     cardRef={card}
                     sheet={sheet}
-                    label={PART_NAMES[openPart.section]}
+                    label={tr(PART_NAMES[openPart.section])}
                     style={(() => {
                       const w = Math.min(width - 8, Math.max(openPart.width * k + 16, 420));
                       return { left: Math.min(Math.max(4, openPart.x * k - 8), width - w - 4), top: (openPart.top + openPart.height + PAD) * k + 6, width: w };
@@ -456,10 +460,8 @@ export default function PdfPreview({
                   >
                     {partEdit.editor}
                   </EditCard>
-                </>
-              )}
-              {lineEdit && lineEdit.open === null && !partEdit?.open && !drag && addAt?.page === i && (
-                <div
+                </>)}
+              {lineEdit && lineEdit.open === null && !partEdit?.open && !drag && addAt?.page === i && (<div
                   className="absolute z-10 flex flex-wrap items-center gap-2"
                   style={{ left: addAt.x * k, top: addAt.top * k + 6 }}
                   onClick={(e) => e.stopPropagation()}
@@ -469,8 +471,7 @@ export default function PdfPreview({
                   }}
                 >
                   {lineEdit.add}
-                </div>
-              )}
+                </div>)}
               {marks
                 .filter((b) => b.page === i)
                 .map((b, n) => (
@@ -490,9 +491,7 @@ export default function PdfPreview({
                     className="pointer-events-none absolute rounded-md bg-orange-400/10 ring-2 ring-orange-400/60"
                     style={{ left: (b.x - PAD) * k, top: (b.top - PAD) * k, width: (b.width + 2 * PAD) * k, height: (b.height + 2 * PAD) * k }}
                   >
-                    {n === 0 && overRow === null && partEdit?.editable.includes(b.section) && b.section !== partEdit.open && (
-                      <span className="absolute -top-1 right-1 -translate-y-full rounded-full bg-orange-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">Click to edit</span>
-                    )}
+                    {n === 0 && overRow === null && partEdit?.editable.includes(b.section) && b.section !== partEdit.open && (<span className="absolute -top-1 right-1 -translate-y-full rounded-full bg-orange-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">{tr('Click to edit')}</span>)}
                   </div>
                 ))}
               {flash?.boxes
@@ -504,32 +503,22 @@ export default function PdfPreview({
                     className={`pointer-events-none absolute rounded bg-emerald-400/25 ring-2 ring-emerald-500 transition-opacity duration-700 ${flash.fading ? 'opacity-0' : 'opacity-100'}`}
                     style={{ left: (b.x - PAD) * k, top: (b.top - PAD / 2) * k, width: (b.width + 2 * PAD) * k, height: (b.height + PAD) * k }}
                   >
-                    {n === 0 && b === flash.boxes[0] && <span className="absolute bottom-full right-0 mb-1 rounded-full bg-emerald-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">Updated</span>}
+                    {n === 0 && b === flash.boxes[0] && <span className="absolute bottom-full right-0 mb-1 rounded-full bg-emerald-600 px-1.5 py-px text-[10px] font-semibold text-white shadow-sm">{tr('Updated')}</span>}
                   </div>
                 ))}
             </div>
-          ))
-        ) : (
-          <div className="flex h-full items-center justify-center text-sm text-slate-400">Preparing the preview…</div>
-        )}
+          ))) : (<div className="flex h-full items-center justify-center text-sm text-slate-400">{tr('Preparing the preview…')}</div>)}
       </div>
       <span className="sr-only" role="status">
-        {flash ? 'The preview has updated.' : ''}
+        {flash ? tr('The preview has updated.') : ''}
       </span>
-      {pages && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+      {pages && (<p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
           {/* The PDF is drawn here, but signed in with the online backup on, the
               document itself is copied to the account: "nothing uploaded" was
               not true then (James, 2026-12-21: "surely they are uploaded?"). */}
-          {pages.count} page{pages.count === 1 ? '' : 's'} · drawn in this browser, {backedUp ? 'backed up to your account' : 'kept on this device'} ·{' '}
-          <a href={pages.url} target="_blank" rel="noreferrer" className="font-medium text-orange-700 hover:underline dark:text-orange-400">
-            Open full size
-          </a>
-          {pages.dropped.length > 0 && (
-            <span className="ml-2 font-medium text-red-700 dark:text-red-400">These characters cannot be printed and show as “?”: {pages.dropped.join(' ')}</span>
-          )}
-        </p>
-      )}
+          {trn(pages.count, '{n} page', '{n} pages')} · {backedUp ? tr('drawn in this browser, backed up to your account') : tr('drawn in this browser, kept on this device')} · <a href={pages.url} target="_blank" rel="noreferrer" className="font-medium text-orange-700 hover:underline dark:text-orange-400">{tr('Open full size')}</a>
+          {pages.dropped.length > 0 && (<span className="ml-2 font-medium text-red-700 dark:text-red-400">{tr('These characters cannot be printed and show as “?”: {a}', { a: pages.dropped.join(' ') })}</span>)}
+        </p>)}
     </>
   );
 }
@@ -595,9 +584,7 @@ function EditCard({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave?.();
       }}
     >
-      {sheet && (
-        // The handle: drag it down to close.
-        <div
+      {sheet && (<div
           className="sticky top-0 z-10 -mx-3 mb-2 flex touch-none justify-center bg-white pb-1 pt-2 dark:bg-slate-900"
           onTouchStart={(e) => (swipe.current = e.touches[0].clientY)}
           onTouchMove={(e) => swipe.current !== null && setPulled(Math.max(0, e.touches[0].clientY - swipe.current))}
@@ -609,8 +596,7 @@ function EditCard({
           }}
         >
           <span aria-hidden className="h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-        </div>
-      )}
+        </div>)}
       {children}
     </div>
   );

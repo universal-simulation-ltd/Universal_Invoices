@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Company } from '../lib/types';
+import { tr } from '../i18n/tr';
 
 /** A company's logo, or its first letter on a tile when it has none. */
 function Logo({ company, size }: { company: Company; size: 'sm' | 'md' }) {
@@ -95,7 +96,7 @@ export default function CompanySwitcher({
     setOpen(false);
   };
   const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800';
-  const name = (c: Company) => c.name || 'Unnamed company';
+  const name = (c: Company) => c.name || tr('Unnamed company');
 
   return (
     <div ref={wrap} className="relative min-w-0">
@@ -103,7 +104,7 @@ export default function CompanySwitcher({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={others ? 'From deleted companies' : name(active)}
+        title={others ? tr('From deleted companies') : name(active)}
         onClick={() => setOpen((o) => !o)}
         className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
       >
@@ -111,16 +112,15 @@ export default function CompanySwitcher({
         <span className="min-w-0 leading-tight">
           {/* A long name ends in "…" rather than pushing the toolbar about. */}
           <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-200" style={{ maxWidth: '14rem' }}>
-            {others ? 'From deleted companies' : name(active)}
+            {others ? tr('From deleted companies') : name(active)}
           </span>
-          <span className="block text-xs text-slate-500 underline dark:text-slate-400">Change company?</span>
+          <span className="block text-xs text-slate-500 underline dark:text-slate-400">{tr('Change company?')}</span>
         </span>
       </button>
-      {open && (
-        <div
+      {open && (<div
           ref={menu}
           role="menu"
-          aria-label="Companies"
+          aria-label={tr('Companies')}
           onKeyDown={onMenuKey}
           className="absolute left-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
@@ -130,21 +130,16 @@ export default function CompanySwitcher({
               <button key={c.id} type="button" role="menuitemradio" aria-checked={on} className={`${item} ${on ? 'bg-orange-50 dark:bg-orange-950/40' : ''}`} onClick={pick(() => onPick(c.id))}>
                 <Logo company={c} size="md" />
                 <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-200">{name(c)}</span>
-                {on && <span className="text-xs font-medium text-orange-700 dark:text-orange-400">Active</span>}
+                {on && <span className="text-xs font-medium text-orange-700 dark:text-orange-400">{tr('Active')}</span>}
               </button>
             );
           })}
-          {orphans > 0 && (
-            <button type="button" role="menuitemradio" aria-checked={others} className={`${item} ${others ? 'bg-orange-50 dark:bg-orange-950/40' : ''}`} onClick={pick(onOthers)}>
-              <span className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">From deleted companies ({orphans})</span>
-            </button>
-          )}
+          {orphans > 0 && (<button type="button" role="menuitemradio" aria-checked={others} className={`${item} ${others ? 'bg-orange-50 dark:bg-orange-950/40' : ''}`} onClick={pick(onOthers)}>
+              <span className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">{tr('From deleted companies ({n})', { n: orphans })}</span>
+            </button>)}
           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-          <button type="button" role="menuitem" className={`${item} text-slate-600 dark:text-slate-300`} onClick={pick(onManage)}>
-            Add or edit companies in Your companies
-          </button>
-        </div>
-      )}
+          <button type="button" role="menuitem" className={`${item} text-slate-600 dark:text-slate-300`} onClick={pick(onManage)}>{tr('Add or edit companies in Your companies')}</button>
+        </div>)}
     </div>
   );
 }

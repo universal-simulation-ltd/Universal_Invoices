@@ -3,6 +3,7 @@ import type { BusinessDocKind } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { readAttachment } from './attachments';
 import { Key, UploadIcon, btnGhost } from './ui';
+import { tr } from '../i18n/tr';
 
 /**
  * "Import document" (James, 2026-11-03, as "Import PDF"): a quote, estimate or
@@ -47,14 +48,14 @@ export default function ImportPdfButton({
             continue;
           }
           if (!found.lines.length && !found.number) {
-            useAppStore.setState({ notice: `${f.name} has no text to read — a scan or a photo. Make the document with New document instead.` });
+            useAppStore.setState({ notice: tr('{name} has no text to read: it is a scan or a photo. Make the document with New document instead.', { name: f.name }) });
             continue;
           }
           // Too big to keep is still worth reading.
           const file = await readAttachment(f).catch(() => undefined);
           await importRead(found, file, kind === 'all' ? 'quote' : kind, companyId);
         } catch {
-          useAppStore.setState({ notice: `${f.name} could not be read as a PDF.` });
+          useAppStore.setState({ notice: tr('{name} could not be read as a PDF.', { name: f.name }) });
         }
       }
     } finally {
@@ -70,7 +71,7 @@ export default function ImportPdfButton({
         <Key>
           <UploadIcon />
         </Key>
-        {busy ? 'Reading…' : 'Import document'}
+        {busy ? tr('Reading…') : tr('Import document')}
       </button>
       <input
         ref={input}

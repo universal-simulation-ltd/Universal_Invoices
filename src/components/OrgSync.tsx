@@ -7,6 +7,7 @@ import { companyFromOrg, HUB_BUSINESS_COLUMNS, hubFieldsDiffer, liveFields, type
 import type { Company, StoredImage } from '../lib/types';
 import { dismissedOrgs, setOrgDismissed, useAppStore } from '../stores/appStore';
 import { btnGhost } from './ui';
+import { rich, tr } from '../i18n/tr';
 
 export const HUB_DETAILS = 'https://app.unisim.co.uk/business-details';
 
@@ -146,8 +147,7 @@ export function OrgRestore() {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-slate-800 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-slate-200">
       <span className="min-w-0 flex-1">
-        <span className="font-semibold">{org.name}</span> — your Universal ID company — is not in your list.
-      </span>
+        {rich('{span}, your Universal ID company, is not in your list.', { span: <span className="font-semibold">{org.name}</span> })}</span>
       <button
         type="button"
         className={btnGhost}
@@ -157,9 +157,7 @@ export function OrgRestore() {
           await syncCompany({ ...companyFromOrg(org, undefined, profile?.display_name ?? '', uid, hub), logo, orgLogoUrl: org.logo_url ?? undefined });
           rerender((n) => n + 1);
         }}
-      >
-        Add it back, kept in sync
-      </button>
+      >{tr('Add it back, kept in sync')}</button>
     </div>
   );
 }

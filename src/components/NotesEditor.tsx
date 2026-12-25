@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { notesMarkupOf, parseNotesMarkup, type NotesRun } from '@unisim/doc';
 import { inputCls, labelCls } from './ui';
+import { tr } from '../i18n/tr';
 
 /**
  * The notes, with basic formatting (James, 2026-11-30: "Have basic formatting
@@ -73,10 +74,10 @@ export default function NotesEditor({ label, value, markup, onChange }: { label:
         <span id={labelId} className={`${labelCls} mb-0`}>
           {label}
         </span>
-        <div role="toolbar" aria-label="Formatting" className="flex gap-0.5">
-          {tool('bold', 'Bold', <b>B</b>, `${mod}B`)}
-          {tool('italic', 'Italic', <i className="font-serif">I</i>, `${mod}I`)}
-          {tool('underline', 'Underline', <u>U</u>, `${mod}U`)}
+        <div role="toolbar" aria-label={tr('Formatting')} className="flex gap-0.5">
+          {tool('bold', tr('Bold'), <b>B</b>, `${mod}B`)}
+          {tool('italic', tr('Italic'), <i className="font-serif">I</i>, `${mod}I`)}
+          {tool('underline', tr('Underline'), <u>U</u>, `${mod}U`)}
         </div>
       </div>
       <div

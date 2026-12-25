@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useScrollHint } from '@unisim/sdk';
 import { copySource, journeyOf, passedBy, sourceFor, startOf, stepsOf, type Step } from '../lib/journey';
-import { KIND_NAMES, JOURNEY_KINDS, kindPlural, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
+import { JOURNEY_KINDS, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
 import { useShownKinds } from './shownKinds';
 import { useAppStore } from '../stores/appStore';
 import { fileSize, openAttachment, readAttachment } from './attachments';
 import { btnGhost, btnPrimary, confirmAction, sectionTitle, selectBase } from './ui';
+import { tr } from '../i18n/tr';
+import { kindName } from '../i18n/names';
 
 /** Copying details from an imported document nobody has checked yet asks first. */
 export function confirmMakeFrom(doc: InvoiceDoc): boolean {
   if (!doc.imported || doc.imported.checked) return true;
-  return confirmAction(
-    `${doc.number} was read from a PDF and its amounts have not been checked yet. Copying from it copies them. Copy anyway?`,
-  );
+  return confirmAction(tr('{number} was read from a PDF and its amounts have not been checked yet. Copying from it copies them. Copy anyway?', { number: doc.number }));
 }
 
 /**
@@ -34,20 +34,18 @@ export function UploadStep({ doc }: { doc: InvoiceDoc }) {
   if (!picked) return null;
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Upload a document made elsewhere</p>
+      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{tr('Upload a document made elsewhere')}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <select className={`${selectBase} w-auto`} value={picked} onChange={(e) => setKind(e.target.value as BusinessDocKind)} aria-label="Which step it is">
+        <select className={`${selectBase} w-auto`} value={picked} onChange={(e) => setKind(e.target.value as BusinessDocKind)} aria-label={tr('Which step it is')}>
           {open.map((s) => (
             <option key={s.kind} value={s.kind}>
-              {KIND_NAMES[s.kind]}
+              {kindName(s.kind)}
             </option>
           ))}
         </select>
-        <button type="button" className={btnGhost} onClick={() => input.current?.click()}>
-          Upload…
-        </button>
+        <button type="button" className={btnGhost} onClick={() => input.current?.click()}>{tr('Upload…')}</button>
       </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">A PDF or a picture. It goes on the project as that step, and opens from there.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{tr('A PDF or a picture. It goes on the project as that step, and opens from there.')}</p>
       <input
         ref={input}
         type="file"
@@ -124,17 +122,14 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         {/* "Project", not "Journey" (James, 2026-11-03); the code keeps journey. */}
-        <h2 className={sectionTitle}>Project</h2>
+        <h2 className={sectionTitle}>{tr('Project')}</h2>
         <span className="text-xs text-slate-500 dark:text-slate-400">
-          {done} of {counted.length} steps done
-          {start > 0 && (
-            <>
+          {tr('{done} of {total} steps done', { done, total: counted.length })}{start > 0 && (<>
               {' · '}
               <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-400" onClick={() => setEarlier((e) => !e)}>
-                {earlier ? 'Hide earlier steps' : 'Show earlier steps'}
+                {earlier ? tr('Hide earlier steps') : tr('Show earlier steps')}
               </button>
-            </>
-          )}
+            </>)}
         </span>
       </div>
 
@@ -143,9 +138,9 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
           row.current = el;
           hint.ref(el);
         }}
-        style={hint.style} className={`${hint.className} -mx-1 mt-3 flex items-stretch gap-1 overflow-x-auto px-1 pb-1`} aria-label="Steps">
+        style={hint.style} className={`${hint.className} -mx-1 mt-3 flex items-stretch gap-1 overflow-x-auto px-1 pb-1`} aria-label={tr('Steps')}>
         {shown.map((s, i) => {
-          const name = KIND_NAMES[s.kind];
+          const name = kindName(s.kind);
           const grey = passed.has(s.kind);
           return (
             <li key={s.kind} className="flex shrink-0 items-center gap-1">
@@ -158,32 +153,22 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
                 }`}
               >
                 {/* Ticked by hand: done elsewhere. A step made or uploaded is ticked by that. */}
-                {isEmpty(s) || s.state === 'done' ? (
-                  <button
+                {isEmpty(s) || s.state === 'done' ? (<button
                     type="button"
                     className="group -m-0.5 rounded-full p-0.5"
                     onClick={() => tick(s)}
-                    aria-label={isEmpty(s) ? `Tick ${name} as done` : `Untick ${name}`}
-                    title={isEmpty(s) ? `Tick: the ${name.toLowerCase()} was done elsewhere` : 'Untick'}
+                    aria-label={isEmpty(s) ? tr('Tick as done: {name}', { name }) : tr('Untick: {name}', { name })}
+                    title={isEmpty(s) ? tr('Tick if this was done elsewhere') : tr('Untick')}
                   >
                     <StepDot step={s} current={s.kind === doc.kind} />
-                  </button>
-                ) : (
-                  <StepDot step={s} current={s.kind === doc.kind} />
-                )}
+                  </button>) : (<StepDot step={s} current={s.kind === doc.kind} />)}
                 <button
                   type="button"
                   aria-pressed={picked === s.kind}
                   // A step made here opens its document (James, 2026-11-03);
                   // one still to do — or only ticked — opens a new, empty one
                   // of its kind (2026-11-16); an uploaded one shows its file.
-                  title={
-                    s.state === 'made' && s.kind !== doc.kind
-                      ? `Open ${s.docs[s.docs.length - 1].number}`
-                      : s.state !== 'made' && s.state !== 'uploaded'
-                        ? `Start the ${name.toLowerCase()}`
-                        : undefined
-                  }
+                  title={s.state === 'made' && s.kind !== doc.kind ? tr('Open {number}', { number: s.docs[s.docs.length - 1].number }) : s.state !== 'made' && s.state !== 'uploaded' ? tr('Start: {name}', { name }) : undefined}
                   onClick={() => {
                     setError(null);
                     if (s.state === 'made' && s.kind !== doc.kind) {
@@ -200,17 +185,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
                 >
                   <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{name}</span>
                   <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
-                    {s.state === 'made'
-                      ? s.kind === doc.kind
-                        ? 'This one'
-                        : s.docs[s.docs.length - 1].number
-                      : s.state === 'uploaded'
-                        ? 'Uploaded'
-                        : s.state === 'done'
-                          ? 'Ticked'
-                          : grey
-                            ? 'Skipped'
-                            : 'To do'}
+                    {s.state === 'made' ? s.kind === doc.kind ? tr('This one') : s.docs[s.docs.length - 1].number : s.state === 'uploaded' ? tr('Uploaded') : s.state === 'done' ? tr('Ticked') : grey ? tr('Skipped') : tr('To do')}
                   </span>
                 </button>
               </div>
@@ -219,41 +194,35 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
         })}
       </ol>
 
-      {credits.length > 0 && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="text-slate-500 dark:text-slate-400">{credits.length === 1 ? 'Credit note in this project:' : 'Credit notes in this project:'}</span>
+      {credits.length > 0 && (<p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-slate-500 dark:text-slate-400">{credits.length === 1 ? tr('Credit note in this project:') : tr('Credit notes in this project:')}</span>
           {credits.map((d) =>
             d.id === doc.id ? (
-              <span key={d.id} className="font-medium text-slate-800 dark:text-slate-200">{d.number} (this one)</span>
+              <span key={d.id} className="font-medium text-slate-800 dark:text-slate-200">{tr('{number} (this one)', { number: d.number })}</span>
             ) : (
               <button key={d.id} type="button" className="font-medium text-orange-700 underline dark:text-orange-400" onClick={() => open(d.id)}>
                 {d.number}
               </button>
             ),
           )}
-        </p>
-      )}
+        </p>)}
 
-      {offer && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-orange-200 bg-orange-50/60 p-3 text-sm dark:border-orange-900/60 dark:bg-orange-950/20">
+      {offer && (<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-orange-200 bg-orange-50/60 p-3 text-sm dark:border-orange-900/60 dark:bg-orange-950/20">
           <button
             type="button"
             className={btnPrimary}
             onClick={() => {
               if (confirmMakeFrom(offer)) copyDetailsFrom(doc.id, offer.id);
             }}
-          >
-            Copy details from {KIND_NAMES[offer.kind].toLowerCase()} {offer.number}
+          >{tr('Copy details from {number}', { number: offer.number })}
           </button>
-          <span className="text-xs text-slate-500 dark:text-slate-400">The lines, prices, discounts, notes and terms. This {KIND_NAMES[doc.kind].toLowerCase()} keeps its own number and dates.</span>
-        </div>
-      )}
+          <span className="text-xs text-slate-500 dark:text-slate-400">{tr('The lines, prices, discounts, notes and terms. This document keeps its own number and dates.')}</span>
+        </div>)}
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700 empty:hidden dark:text-slate-300">
         {/* A step opens its newest document; any others of the kind are here. */}
-        {step.kind === picked && step.state === 'made' && step.docs.length > 1 && (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-slate-500 dark:text-slate-400">Other {kindPlural(step.kind).toLowerCase()} in this project:</span>
+        {step.kind === picked && step.state === 'made' && step.docs.length > 1 && (<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-slate-500 dark:text-slate-400">{tr('Others in this project:')}</span>
             {step.docs
               .filter((d) => d.id !== doc.id)
               .map((d) => (
@@ -261,22 +230,15 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
                   {d.number}
                 </button>
               ))}
-          </span>
-        )}
+          </span>)}
 
-        {uploaded && (
-          <>
+        {uploaded && (<>
             <span className="min-w-0 truncate">
               {uploaded.name} <span className="text-slate-500">({fileSize(uploaded.size)})</span>
             </span>
-            <button type="button" className={btnGhost} onClick={() => openAttachment(uploaded)}>
-              Open
-            </button>
-            <button type="button" className={btnGhost} onClick={() => markStep(journey.root.id, step.kind, null)}>
-              Remove
-            </button>
-          </>
-        )}
+            <button type="button" className={btnGhost} onClick={() => openAttachment(uploaded)}>{tr('Open')}</button>
+            <button type="button" className={btnGhost} onClick={() => markStep(journey.root.id, step.kind, null)}>{tr('Remove')}</button>
+          </>)}
       </div>
       {error && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}
       {versions}

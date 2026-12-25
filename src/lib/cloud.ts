@@ -16,6 +16,7 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import type { Dataset } from './backup';
 import { maxCounters } from './numbering';
 import type { Company } from './types';
+import { tr } from '../i18n/tr';
 
 export const CLOUD_PRODUCT = 'invoices';
 export const CLOUD_TABLE = 'app_backups';
@@ -58,9 +59,9 @@ export function pack(data: Dataset, deleted: Tombstone[], now = Date.now()): str
 
 export function unpack(text: string): CloudPayload {
   const payload = JSON.parse(strFromU8(gunzipSync(fromBase64(text)))) as Partial<CloudPayload>;
-  if (payload.app !== 'universal-invoices') throw new Error('The online backup is not a Universal Invoices one.');
+  if (payload.app !== 'universal-invoices') throw new Error(tr('The online backup is not a Universal Invoices one.'));
   if (typeof payload.version !== 'number' || payload.version > PAYLOAD_VERSION) {
-    throw new Error('The online backup was made by a newer version of Universal Invoices. Reload the page to update.');
+    throw new Error(tr('The online backup was made by a newer version of Universal Invoices. Reload the page to update.'));
   }
   return {
     app: 'universal-invoices',

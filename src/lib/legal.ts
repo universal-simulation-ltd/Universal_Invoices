@@ -9,6 +9,7 @@
 
 import { EU } from './countries';
 import type { BusinessDocLanguage, TaxMode } from './types';
+import { msg } from '../i18n/tr';
 
 /** The keys a company's `legalIds` can hold. */
 export type LegalIdKey =
@@ -38,76 +39,76 @@ export interface LegalIdField {
   more?: boolean;
 }
 
-const eori: LegalIdField = { key: 'eori', label: 'EORI number', hint: 'For customs, if you send goods abroad.', more: true };
+const eori: LegalIdField = { key: 'eori', label: msg('EORI number'), hint: msg('For customs, if you send goods abroad.'), more: true };
 
 /** The fields for a registered country. */
 export function legalIdFields(country: string | undefined): LegalIdField[] {
   switch (country) {
     case 'GB':
       return [
-        { key: 'registration', label: 'Company number (CRN)', placeholder: '12345678' },
-        { key: 'vat', label: 'VAT registration number', placeholder: 'GB123456789' },
+        { key: 'registration', label: msg('Company number (CRN)'), placeholder: '12345678' },
+        { key: 'vat', label: msg('VAT registration number'), placeholder: 'GB123456789' },
         { ...eori, placeholder: 'GB123456789000' },
-        { key: 'jurisdiction', label: 'Registered in', placeholder: 'England and Wales', hint: 'Worked out from the company number when empty (SC Scotland, NI Northern Ireland).', more: true },
+        { key: 'jurisdiction', label: msg('Registered in'), placeholder: 'England and Wales', hint: msg('Worked out from the company number when empty (SC Scotland, NI Northern Ireland).'), more: true },
       ];
     case 'FR':
       return [
         { key: 'registration', label: 'SIRET', placeholder: '123 456 789 00012' },
         { key: 'vat', label: 'Numéro de TVA intracommunautaire', placeholder: 'FR12 123456789' },
         { key: 'rcs', label: 'RCS (city)', placeholder: 'RCS Paris', more: true },
-        { key: 'legalForm', label: 'Legal form', placeholder: 'SAS, SARL…', more: true },
-        { key: 'capital', label: 'Share capital (capital social)', placeholder: '10 000 €', more: true },
-        { key: 'ape', label: 'APE / NAF code', placeholder: '6201Z', more: true },
+        { key: 'legalForm', label: msg('Legal form'), placeholder: 'SAS, SARL…', more: true },
+        { key: 'capital', label: msg('Share capital (capital social)'), placeholder: '10 000 €', more: true },
+        { key: 'ape', label: msg('APE / NAF code'), placeholder: '6201Z', more: true },
         { ...eori, placeholder: 'FR12345678900012' },
       ];
     case 'IE':
       return [
-        { key: 'registration', label: 'CRO number', placeholder: '123456' },
-        { key: 'vat', label: 'VAT number', placeholder: 'IE1234567T' },
+        { key: 'registration', label: msg('CRO number'), placeholder: '123456' },
+        { key: 'vat', label: msg('VAT number'), placeholder: 'IE1234567T' },
         eori,
       ];
     case 'DE':
       return [
-        { key: 'registration', label: 'Handelsregister number', placeholder: 'HRB 12345' },
-        { key: 'vat', label: 'USt-IdNr. (VAT ID)', placeholder: 'DE123456789' },
-        { key: 'court', label: 'Registergericht (court)', placeholder: 'Amtsgericht München', more: true },
-        { key: 'taxNumber', label: 'Steuernummer (tax number)', more: true },
-        { key: 'directors', label: 'Geschäftsführer (managing directors)', more: true },
+        { key: 'registration', label: msg('Handelsregister number'), placeholder: 'HRB 12345' },
+        { key: 'vat', label: msg('USt-IdNr. (VAT ID)'), placeholder: 'DE123456789' },
+        { key: 'court', label: msg('Registergericht (court)'), placeholder: 'Amtsgericht München', more: true },
+        { key: 'taxNumber', label: msg('Steuernummer (tax number)'), more: true },
+        { key: 'directors', label: msg('Geschäftsführer (managing directors)'), more: true },
         eori,
       ];
     case 'US':
       return [
         { key: 'registration', label: 'EIN', placeholder: '12-3456789' },
-        { key: 'vat', label: 'Sales tax permit number', hint: 'If your state gives you one.' },
-        { key: 'state', label: 'State of incorporation', placeholder: 'Delaware', more: true },
+        { key: 'vat', label: msg('Sales tax permit number'), hint: msg('If your state gives you one.') },
+        { key: 'state', label: msg('State of incorporation'), placeholder: 'Delaware', more: true },
         eori,
       ];
     case 'IN':
       return [
-        { key: 'registration', label: 'CIN (Corporate Identity Number)', placeholder: 'U72900MH2020PTC123456' },
+        { key: 'registration', label: msg('CIN (Corporate Identity Number)'), placeholder: 'U72900MH2020PTC123456' },
         { key: 'vat', label: 'GSTIN', placeholder: '27AAAAA0000A1Z5' },
         { key: 'pan', label: 'PAN', placeholder: 'AAAAA0000A', more: true },
-        { key: 'iec', label: 'IEC (Import Export Code)', more: true },
+        { key: 'iec', label: msg('IEC (Import Export Code)'), more: true },
       ];
     case 'ES':
-      return [{ key: 'registration', label: 'CIF / NIF' }, { key: 'vat', label: 'NIF-IVA (VAT number)', placeholder: 'ESB12345678' }, eori];
+      return [{ key: 'registration', label: 'CIF / NIF' }, { key: 'vat', label: msg('NIF-IVA (VAT number)'), placeholder: 'ESB12345678' }, eori];
     case 'IT':
-      return [{ key: 'registration', label: 'REA number' }, { key: 'vat', label: 'Partita IVA', placeholder: 'IT12345678901' }, eori];
+      return [{ key: 'registration', label: msg('REA number') }, { key: 'vat', label: 'Partita IVA', placeholder: 'IT12345678901' }, eori];
     case 'NL':
-      return [{ key: 'registration', label: 'KvK number' }, { key: 'vat', label: 'BTW-id (VAT number)', placeholder: 'NL123456789B01' }, eori];
+      return [{ key: 'registration', label: msg('KvK number') }, { key: 'vat', label: msg('BTW-id (VAT number)'), placeholder: 'NL123456789B01' }, eori];
     case 'BE':
-      return [{ key: 'registration', label: 'Enterprise number (KBO / BCE)' }, { key: 'vat', label: 'VAT number', placeholder: 'BE0123456789' }, eori];
+      return [{ key: 'registration', label: msg('Enterprise number (KBO / BCE)') }, { key: 'vat', label: msg('VAT number'), placeholder: 'BE0123456789' }, eori];
     case 'CH':
-      return [{ key: 'registration', label: 'UID', placeholder: 'CHE-123.456.789' }, { key: 'vat', label: 'VAT number (MWST / TVA)', placeholder: 'CHE-123.456.789 MWST' }, eori];
+      return [{ key: 'registration', label: 'UID', placeholder: 'CHE-123.456.789' }, { key: 'vat', label: msg('VAT number (MWST / TVA)'), placeholder: 'CHE-123.456.789 MWST' }, eori];
     case 'CA':
-      return [{ key: 'registration', label: 'Business Number (BN)' }, { key: 'vat', label: 'GST/HST number' }];
+      return [{ key: 'registration', label: msg('Business Number (BN)') }, { key: 'vat', label: msg('GST/HST number') }];
     case 'AU':
-      return [{ key: 'registration', label: 'ABN' }, { key: 'vat', label: 'GST registration', hint: 'Usually your ABN.' }, { key: 'acn', label: 'ACN', more: true }];
+      return [{ key: 'registration', label: 'ABN' }, { key: 'vat', label: msg('GST registration'), hint: msg('Usually your ABN.') }, { key: 'acn', label: 'ACN', more: true }];
     default:
       return [
-        { key: 'registration', label: 'Company registration number' },
+        { key: 'registration', label: msg('Company registration number') },
         { key: 'vat', label: country && EU.has(country) ? 'VAT number' : 'VAT / tax number' },
-        ...(country && EU.has(country) ? [eori] : [{ ...eori, hint: 'If you trade with the EU or the UK.' }]),
+        ...(country && EU.has(country) ? [eori] : [{ ...eori, hint: msg('If you trade with the EU or the UK.') }]),
       ];
   }
 }

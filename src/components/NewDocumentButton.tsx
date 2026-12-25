@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { KIND_HINTS, KIND_NAMES, type BusinessDocKind } from '../lib/types';
+import { KIND_HINTS, type BusinessDocKind } from '../lib/types';
 import { useShownKinds } from './shownKinds';
 import { Key, PlusIcon, btnPrimary } from './ui';
+import { tr } from '../i18n/tr';
+import { NEW_KIND, kindName } from '../i18n/names';
 
 /**
  * The one "New" button on Documents (James, 2026-11-03: "a button for new
@@ -51,8 +53,7 @@ export default function NewDocumentButton({
       <button type="button" className={btnPrimary} onClick={() => onNew(kind)}>
         <Key>
           <PlusIcon />
-        </Key>
-        New {KIND_NAMES[kind].toLowerCase()}
+        </Key>{tr(NEW_KIND[kind])}
       </button>
     );
   }
@@ -77,17 +78,14 @@ export default function NewDocumentButton({
       >
         <Key>
           <PlusIcon />
-        </Key>
-        New document
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
+        </Key>{tr('New document')}<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open && (
-        <div
+      {open && (<div
           ref={menu}
           role="menu"
-          aria-label="New document"
+          aria-label={tr('New document')}
           onKeyDown={onMenuKey}
           className="absolute left-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
@@ -102,12 +100,11 @@ export default function NewDocumentButton({
               }}
               className="block w-full rounded-lg px-3 py-2 text-left hover:bg-orange-50 focus:bg-orange-50 focus:outline-none dark:hover:bg-slate-800 dark:focus:bg-slate-800"
             >
-              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{KIND_NAMES[k]}</span>
-              <span className="block text-xs text-slate-500 dark:text-slate-400">{KIND_HINTS[k]}</span>
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{kindName(k)}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{tr(KIND_HINTS[k])}</span>
             </button>
           ))}
-          {onImport && (
-            <button
+          {onImport && (<button
               type="button"
               role="menuitem"
               onClick={() => {
@@ -116,12 +113,10 @@ export default function NewDocumentButton({
               }}
               className="mt-1 block w-full rounded-lg border-t border-slate-100 px-3 py-2 text-left hover:bg-orange-50 focus:bg-orange-50 focus:outline-none dark:border-slate-800 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
             >
-              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Import document</span>
-              <span className="block text-xs text-slate-500 dark:text-slate-400">A PDF made somewhere else, read into a new document. Nothing is uploaded.</span>
-            </button>
-          )}
-        </div>
-      )}
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{tr('Import document')}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{tr('A PDF made somewhere else, read into a new document. Nothing is uploaded.')}</span>
+            </button>)}
+        </div>)}
     </div>
   );
 }

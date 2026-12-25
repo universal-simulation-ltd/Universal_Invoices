@@ -1,21 +1,22 @@
 import { useId, useState } from 'react';
 import { formatMoney } from '@unisim/doc';
 import { renderPdf } from '../lib/pdf';
-import { KIND_NAMES, type DocVersion, type InvoiceDoc, type VersionReason } from '../lib/types';
+import type { DocVersion, InvoiceDoc, VersionReason } from '../lib/types';
 import { asVersion } from '../lib/versions';
 import { btnGhost, btnIcon, confirmAction, inputCls } from './ui';
+import { locale, msg, rich, tr } from '../i18n/tr';
 
 const REASON: Record<VersionReason, string> = {
-  download: 'Downloaded',
-  share: 'Shared',
-  sign: 'Signed',
-  manual: 'Saved',
-  convert: 'Before converting the currency',
-  restore: 'Before going back',
+  download: msg('Downloaded'),
+  share: msg('Shared'),
+  sign: msg('Signed'),
+  manual: msg('Saved'),
+  convert: msg('Before converting the currency'),
+  restore: msg('Before going back'),
 };
 
 const when = (at: number) =>
-  new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * "Versions" at the foot of the project timeline (James, 2026-11-10: "each
@@ -41,7 +42,6 @@ export default function DocumentVersions({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const money = (v: DocVersion) => formatMoney(v.total, v.currency, doc.numberStyle, true);
-  const kind = KIND_NAMES[doc.kind].toLowerCase();
 
   const view = (v: DocVersion) => {
     const url = URL.createObjectURL(renderPdf(asVersion(doc, v)).blob);
@@ -60,14 +60,11 @@ export default function DocumentVersions({
       >
         <span aria-hidden className={`inline-block text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`}>
           ›
-        </span>
-        Versions of this {kind}
-        <span className="font-normal text-slate-500 dark:text-slate-400">
-          {versions.length ? `${versions.length} · newest ${when(versions[0].at)}` : 'none yet'}
-        </span>
+        </span>{rich('Versions of this document {span}', { span: <span className="font-normal text-slate-500 dark:text-slate-400">
+          {versions.length ? tr('{n}, newest {when}', { n: versions.length, when: when(versions[0].at) }) : tr('none yet')}
+        </span> })}
       </button>
-      {open && (
-        <div id={panel} className="mt-2 space-y-2">
+      {open && (<div id={panel} className="mt-2 space-y-2">
           <form
             className="flex flex-wrap gap-2"
             onSubmit={(e) => {
@@ -78,21 +75,14 @@ export default function DocumentVersions({
           >
             <input
               className={`${inputCls} min-w-0 flex-1 sm:max-w-xs`}
-              placeholder="Name (optional)"
-              aria-label="Version name"
+              placeholder={tr('Name (optional)')}
+              aria-label={tr('Version name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <button type="submit" className={btnGhost}>
-              Save a version
-            </button>
+            <button type="submit" className={btnGhost}>{tr('Save a version')}</button>
           </form>
-          {versions.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              A version is saved each time you download, share or sign this {kind}, and before a currency conversion. Save one yourself before a change you might want to undo.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+          {versions.length === 0 ? (<p className="text-sm text-slate-500 dark:text-slate-400">{tr('A version is saved each time you download, share or sign this document, and before a currency conversion. Save one yourself before a change you might want to undo.')}</p>) : (<ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
               {versions.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">
@@ -102,27 +92,21 @@ export default function DocumentVersions({
                       {when(v.at)} · {money(v)}
                     </span>
                   </span>
-                  <button type="button" className={btnGhost} onClick={() => view(v)}>
-                    View
-                  </button>
+                  <button type="button" className={btnGhost} onClick={() => view(v)}>{tr('View')}</button>
                   <button
                     type="button"
                     className={btnGhost}
                     onClick={() => {
-                      if (confirmAction(`Go back to this version from ${when(v.at)}? How the ${kind} reads now is saved as a version first, so you can come back to it.`)) onRestore(v.id);
+                      if (confirmAction(tr('Go back to this version from {when}? How the document reads now is saved as a version first, so you can come back to it.', { when: when(v.at) }))) onRestore(v.id);
                     }}
-                  >
-                    Restore
-                  </button>
-                  <button type="button" className={btnIcon} aria-label={`Remove the version from ${when(v.at)}`} title="Remove" onClick={() => onRemove(v.id)}>
+                  >{tr('Restore')}</button>
+                  <button type="button" className={btnIcon} aria-label={tr('Remove the version from {when}', { when: when(v.at) })} title={tr('Remove')} onClick={() => onRemove(v.id)}>
                     ✕
                   </button>
                 </li>
               ))}
-            </ul>
-          )}
-        </div>
-      )}
+            </ul>)}
+        </div>)}
     </div>
   );
 }

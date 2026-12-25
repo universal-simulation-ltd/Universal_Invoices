@@ -1,8 +1,10 @@
 import { useId, useState } from 'react';
+import { Radio } from '@unisim/sdk';
 import { computeTotals, formatMoney } from '@unisim/doc';
 import { convertPrices, type Converted } from '../lib/currencyConvert';
 import { CURRENCY_CHOICES, type InvoiceDoc } from '../lib/types';
 import { DecimalInput, MoneyInput, btnGhost, btnPrimary, labelCls, selectCls } from './ui';
+import { rich, tr } from '../i18n/tr';
 
 const CURRENCIES = CURRENCY_CHOICES;
 
@@ -86,124 +88,96 @@ export default function CurrencyConvert({
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen((o) => !o)}
-      >
-        Convert the prices to another currency…
-      </button>
-      {open && (
-        <div id={panel} className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Every price and every discount given as an amount is multiplied by the same rate. Percentages and VAT rates stay as they are.
-          </p>
+      >{tr('Convert the prices to another currency…')}</button>
+      {open && (<div id={panel} className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+          <p className="text-sm text-slate-600 dark:text-slate-300">{tr('Every price and every discount given as an amount is multiplied by the same rate. Percentages and VAT rates stay as they are.')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block min-w-0">
-              <span className={labelCls}>To</span>
+              <span className={labelCls}>{tr('New currency')}</span>
               <select className={selectCls} value={target} onChange={(e) => setTo(e.target.value as InvoiceDoc['currency'])}>
                 {others.map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.name}
+                    {tr(c.name)}
                   </option>
                 ))}
               </select>
             </label>
             <fieldset className="min-w-0">
-              <legend className={labelCls}>Convert by</legend>
+              <legend className={labelCls}>{tr('Convert by')}</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-sm text-slate-700 dark:text-slate-300">
                 <label className="flex items-center gap-2">
-                  <input type="radio" className="accent-orange-600" name={`${panel}-by`} checked={by === 'total'} onChange={() => setBy('total')} />
-                  The new total
-                </label>
+                  <Radio name={`${panel}-by`} checked={by === 'total'} onChange={() => setBy('total')} />{tr('The new total')}</label>
                 <label className="flex items-center gap-2">
-                  <input type="radio" className="accent-orange-600" name={`${panel}-by`} checked={by === 'rate'} onChange={() => setBy('rate')} />
-                  An exchange rate
-                </label>
+                  <Radio name={`${panel}-by`} checked={by === 'rate'} onChange={() => setBy('rate')} />{tr('An exchange rate')}</label>
               </div>
             </fieldset>
           </div>
-          {by === 'total' ? (
-            <label className="block min-w-0">
-              <span className={labelCls}>New total in {target}</span>
-              <MoneyInput value={total} onChange={setTotal} style={doc.numberStyle} placeholder={`Now ${money(before, doc.currency)}`} ariaLabel={`New total in ${target}`} />
-            </label>
-          ) : (
-            <label className="block min-w-0">
+          {by === 'total' ? (<label className="block min-w-0">
+              <span className={labelCls}>{tr('New total in {target}', { target })}</span>
+              <MoneyInput value={total} onChange={setTotal} style={doc.numberStyle} placeholder={tr('Now {money}', { money: money(before, doc.currency) })} ariaLabel={tr('New total in {target}', { target })} />
+            </label>) : (<label className="block min-w-0">
               <span className={labelCls}>
                 1 {doc.currency} = ? {target}
               </span>
-              <DecimalInput value={rate} onChange={setRate} placeholder="e.g. 1.1875" ariaLabel={`How many ${target} for 1 ${doc.currency}`} />
-            </label>
-          )}
+              <DecimalInput value={rate} onChange={setRate} placeholder={tr('e.g. {example}', { example: '1.1875' })} ariaLabel={tr('How many {target} for 1 {currency}', { target, currency: doc.currency })} />
+            </label>)}
           <label className="block min-w-0">
-            <span className={labelCls}>Round each price</span>
+            <span className={labelCls}>{tr('Round each price')}</span>
             <select className={selectCls} value={round} onChange={(e) => setRound(Number(e.target.value) as (typeof ROUNDING)[number])}>
               {ROUNDING.map((n) => (
                 <option key={n} value={n}>
-                  {n === 0 ? 'No — to the cent' : `To ${stepLabel(n)} ${target}`}
+                  {n === 0 ? tr('No, to the cent') : tr('To {step} {target}', { step: stepLabel(n), target })}
                 </option>
               ))}
             </select>
           </label>
-          {round > 0 && (
-            <fieldset className="min-w-0">
-              <legend className="sr-only">Which way to round</legend>
+          {round > 0 && (<fieldset className="min-w-0">
+              <legend className="sr-only">{tr('Which way to round')}</legend>
               <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
                 <label className="flex items-start gap-2">
-                  <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-up`} checked={up} onChange={() => setUp(true)} />
-                  <span>
-                    Up <span className="text-slate-500 dark:text-slate-400">— a margin for exchange and bank charges (discounts round down)</span>
+                  <Radio className="mt-0.5" name={`${panel}-up`} checked={up} onChange={() => setUp(true)} />
+                  <span>{rich('Up {span}', { span: <span className="text-slate-500 dark:text-slate-400">{tr('(a margin for exchange and bank charges; discounts round down)')}</span> })}
                   </span>
                 </label>
                 <label className="flex items-start gap-2">
-                  <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-up`} checked={!up} onChange={() => setUp(false)} />
-                  <span>To the nearest</span>
+                  <Radio className="mt-0.5" name={`${panel}-up`} checked={!up} onChange={() => setUp(false)} />
+                  <span>{tr('To the nearest')}</span>
                 </label>
               </div>
-            </fieldset>
-          )}
+            </fieldset>)}
           <p className="tabular text-sm text-slate-700 dark:text-slate-200" aria-live="polite">
-            {result ? (
-              <>
+            {result ? (<>
                 {money(before, doc.currency)} → <strong>{money(result.total, target)}</strong>
-                <span className="text-slate-500 dark:text-slate-400"> · rate {Number(result.rate.toFixed(6))}</span>
-                {by === 'total' && total !== undefined && result.total !== total && (
-                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    {round
-                      ? `Each price is rounded ${up ? 'up' : 'to the nearest'} ${stepLabel(round)}, so the total lands near ${money(total, target)}, not on it.`
-                      : 'The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.'}
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="text-slate-500 dark:text-slate-400">Now {money(before, doc.currency)}.</span>
-            )}
+                <span className="text-slate-500 dark:text-slate-400">{' '}{tr('(rate {rate})', { rate: Number(result.rate.toFixed(6)) })}</span>
+                {by === 'total' && total !== undefined && result.total !== total && (<span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    {round ? up ? tr('Each price is rounded up to {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : tr('Each price is rounded to the nearest {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : tr('The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.')}
+                  </span>)}
+              </>) : (<span className="text-slate-500 dark:text-slate-400">{tr('Now {money}.', { money: money(before, doc.currency) })}</span>)}
           </p>
           <fieldset className="min-w-0">
-            <legend className={labelCls}>Put the converted prices on</legend>
+            <legend className={labelCls}>{tr('Put the converted prices on')}</legend>
             <div className="space-y-1 pt-1 text-sm text-slate-700 dark:text-slate-300">
               <label className="flex items-start gap-2">
-                <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-where`} checked={where === 'copy'} onChange={() => setWhere('copy')} />
-                <span>
-                  A copy in {target}, with its own number <span className="text-slate-500 dark:text-slate-400">— this one stays in {doc.currency}</span>
+                <Radio className="mt-0.5" name={`${panel}-where`} checked={where === 'copy'} onChange={() => setWhere('copy')} />
+                <span>{rich('A copy in {target}, with its own number {span}', { target, span: <span className="text-slate-500 dark:text-slate-400">{tr('(this one stays in {currency})', { currency: doc.currency })}</span> })}
                 </span>
               </label>
               <label className="flex items-start gap-2">
-                <input type="radio" className="mt-1 accent-orange-600" name={`${panel}-where`} checked={where === 'here'} onChange={() => setWhere('here')} />
-                <span>This document</span>
+                <Radio className="mt-0.5" name={`${panel}-where`} checked={where === 'here'} onChange={() => setWhere('here')} />
+                <span>{tr('This document')}</span>
               </label>
             </div>
           </fieldset>
-          {otherBanks.length > 0 && (
-            <label className="block min-w-0">
-              <span className={labelCls}>Change the bank details too?</span>
+          {otherBanks.length > 0 && (<label className="block min-w-0">
+              <span className={labelCls}>{tr('Change the bank details too?')}</span>
               <select className={selectCls} value={bank ? bank.id : 'keep'} onChange={(e) => setBankPick(e.target.value)}>
-                <option value="keep">No — keep {doc.issuer.bank[0] ? `“${doc.issuer.bank[0]}”` : 'them as they are'}</option>
+                <option value="keep">{doc.issuer.bank[0] ? tr('No, keep “{account}”', { account: doc.issuer.bank[0] }) : tr('No, keep them as they are')}</option>
                 {otherBanks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    Yes — {b.label}
+                  <option key={b.id} value={b.id}>{tr('Yes: {label}', { label: b.label })}
                   </option>
                 ))}
               </select>
-            </label>
-          )}
+            </label>)}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -219,14 +193,11 @@ export default function CurrencyConvert({
                 setRound(0);
               }}
             >
-              {where === 'copy' ? `Make the ${target} copy` : `Convert to ${target}`}
+              {where === 'copy' ? tr('Make the {target} copy', { target }) : tr('Convert to {target}', { target })}
             </button>
-            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
-              Cancel
-            </button>
+            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>{tr('Cancel')}</button>
           </div>
-        </div>
-      )}
+        </div>)}
     </div>
   );
 }

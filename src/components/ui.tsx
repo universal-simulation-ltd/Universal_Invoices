@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { buttonClass, GrowingTextarea } from '@unisim/sdk';
 import { discountInputValue, moneyInputValue, parseDecimal, parseDiscount, parseMoney } from '../lib/money';
 import type { Discount, NumberStyle } from '../lib/types';
+import { tr } from '../i18n/tr';
 
 // Shared class strings — one visual language across the app (PalsPayIn's).
 // Buttons are the suite's key buttons (SDK 0.216, BRANDING.md → Buttons,
@@ -156,7 +157,7 @@ export function DiscountInput({
       aria-label={ariaLabel}
       aria-invalid={invalid || undefined}
       placeholder="—"
-      title="A percentage (10%) or an amount (50)"
+      title={tr('A percentage (10%) or an amount (50)')}
       value={text}
       onFocus={() => setEditing(true)}
       onBlur={() => setEditing(false)}
@@ -231,9 +232,7 @@ export function confirmAction(message: string): boolean {
 /** The built-in example's marker, beside its name in every list. */
 export function ExampleChip() {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-dashed border-orange-400 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
-      Example
-    </span>
+    <span className="inline-flex shrink-0 items-center rounded-full border border-dashed border-orange-400 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">{tr('Example')}</span>
   );
 }
 
@@ -249,9 +248,7 @@ export const exampleBorder = 'border-dashed border-orange-300 dark:border-orange
 export function SyncedChip() {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">
-      <span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden />
-      Synced
-    </span>
+      <span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden />{tr('Synced')}</span>
   );
 }
 
@@ -260,9 +257,6 @@ export const liveBorder = 'border-sky-300 ring-1 ring-sky-200 dark:border-sky-80
 /** A form field the hub fills in: read-only here, tinted to say so. */
 export const liveInputCls =
   'w-full min-w-0 cursor-default rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-2 text-sm text-slate-800 focus:outline-none dark:border-sky-900/70 dark:bg-sky-950/30 dark:text-slate-200';
-
-/** "company" → "companies", "client" → "clients": the plural every list says. */
-export const plural = (noun: string) => (/[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`);
 
 /** A media query, kept up to date. */
 export function useMedia(query: string): boolean {

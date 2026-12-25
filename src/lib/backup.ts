@@ -5,6 +5,7 @@
 
 import { maxCounters } from './numbering';
 import type { Client, Company, Folder, InvoiceDoc, Product } from './types';
+import { tr } from '../i18n/tr';
 
 export const BACKUP_APP = 'universal-invoices';
 export const BACKUP_VERSION = 1;
@@ -32,15 +33,15 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('That file is not a Universal Invoices backup (it is not JSON).');
+    throw new Error(tr('That file is not a Universal Invoices backup (it is not JSON).'));
   }
   const b = raw as Partial<Backup>;
-  if (!b || b.app !== BACKUP_APP) throw new Error('That file is not a Universal Invoices backup.');
+  if (!b || b.app !== BACKUP_APP) throw new Error(tr('That file is not a Universal Invoices backup.'));
   if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) {
-    throw new Error('That backup was made by a newer version of Universal Invoices. Reload the page to update, then try again.');
+    throw new Error(tr('That backup was made by a newer version of Universal Invoices. Reload the page to update, then try again.'));
   }
   for (const key of ['companies', 'clients', 'products', 'documents'] as const) {
-    if (!Array.isArray(b[key])) throw new Error(`That backup is damaged: "${key}" is missing.`);
+    if (!Array.isArray(b[key])) throw new Error(tr('That backup is damaged: “{part}” is missing.', { part: key }));
   }
   return { ...b, folders: Array.isArray(b.folders) ? b.folders : [] } as Backup;
 }

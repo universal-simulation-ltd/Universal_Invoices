@@ -15,6 +15,7 @@ import { documentFromDraft, type Draft } from '../lib/draft';
 import { catchUpCounters, maxCounters, todayIso } from '../lib/numbering';
 import { getOne, getScope, loadAll, put, putMany, remove, removeMany, setScope, type Rows, type Table } from '../lib/store';
 import type { Attachment, BusinessDocKind, Client, Company, Folder, InvoiceDoc, JourneyMark, Product } from '../lib/types';
+import { tr, trn } from '../i18n/tr';
 
 export type Tab = 'documents' | 'clients' | 'catalogue' | 'companies';
 
@@ -304,7 +305,7 @@ export const useAppStore = create<AppState>((set, get) => {
         products: write.products.reduce(upsert, products),
         folders: write.folders.reduce(upsert, folders),
         documents: write.documents.reduce(upsert, documents),
-        notice: `What you made in this browser while signed out (${n} item${n === 1 ? '' : 's'}) is now kept on this account too.`,
+        notice: trn(n, 'What you made in this browser while signed out ({n} item) is now kept on this account too.', 'What you made in this browser while signed out ({n} items) is now kept on this account too.'),
       });
       return n;
     },
@@ -420,8 +421,8 @@ export const useAppStore = create<AppState>((set, get) => {
       // A copy is yours: not shared by link, and not following someone else's.
       delete (copy as { shareLink?: unknown }).shareLink;
       delete (copy as { sharedFrom?: unknown }).sharedFrom;
-      if (table === 'products') copy.description = `${copy.description} (copy)`;
-      else copy.name = `${copy.name} (copy)`;
+      if (table === 'products') copy.description = tr('{name} (copy)', { name: copy.description });
+      else copy.name = tr('{name} (copy)', { name: copy.name });
       await saveRow(table, copy);
       return copy;
     },
@@ -469,7 +470,7 @@ export const useAppStore = create<AppState>((set, get) => {
           companyPrompt: kind,
           tab: 'companies',
           openId: null,
-          notice: 'First, add the company your documents come from — its name, address and bank details go on every one. Your document opens as soon as you save it.',
+          notice: tr('First, add the company your documents come from: its name, address and bank details go on every one. Your document opens as soon as you save it.'),
         });
         return;
       }
@@ -532,7 +533,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (made) await dropExample('companies');
       set({
         notice: made
-          ? `${next.name} was added to Your companies from this PDF — check its details there.`
+          ? tr('{name} was added to Your companies from this PDF. Check its details there.', { name: next.name })
           : null,
       });
     },
@@ -540,7 +541,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const mine = ownCompanies(get().companies);
       const company = mine.find((c) => c.id === activeId) ?? mine[0];
       if (!company) {
-        set({ tab: 'companies', notice: 'First, add the company the proforma comes from. Then import the purchase order again.' });
+        set({ tab: 'companies', notice: tr('First, add the company the proforma comes from. Then import the purchase order again.') });
         return;
       }
       const result = documentFromPurchaseOrder(po, await counted(company), file, kind, todayIso(), get().clients);
@@ -552,7 +553,12 @@ export const useAppStore = create<AppState>((set, get) => {
       const own = new Set([company.name, ...company.name.split(/\s+/), domain].filter(Boolean).map((s) => s.toLowerCase()));
       const rest = [...new Map(po.unplaced.filter((t) => !own.has(t.toLowerCase()) && !t.toLowerCase().startsWith(company.name.toLowerCase())).map((t) => [t.toLowerCase(), t])).values()];
       set({
-        notice: `Made from their purchase order${po.number ? ` ${po.number}` : ''}. Check the amounts against it.${rest.length ? ` Also on it: ${rest.join(', ')}. Put any that belong in For or Deliver to.` : ''}`,
+        notice: [
+          po.number ? tr('Made from their purchase order {number}. Check the amounts against it.', { number: po.number }) : tr('Made from their purchase order. Check the amounts against it.'),
+          rest.length ? tr('Also on it: {rest}. Put any that belong in For or Deliver to.', { rest: rest.join(', ') }) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
     },
     bringIn: async (companyIds, catalogue) => {
@@ -580,7 +586,7 @@ export const useAppStore = create<AppState>((set, get) => {
         products: write.products.reduce(upsert, mineP),
         folders: write.folders.reduce(upsert, folders),
         documents: write.documents.reduce(upsert, mineD),
-        notice: `Brought in from this browser: ${n} added, ${updated} updated. Nothing here was deleted.`,
+        notice: tr('Brought in from this browser: {added} added, {updated} updated. Nothing here was deleted.', { added: n, updated }),
       });
     },
     markStep: (rootId, kind, mark) => {
@@ -687,8 +693,8 @@ export const useAppStore = create<AppState>((set, get) => {
         documents: write.documents.reduce(upsert, documents),
         notice:
           n + updated === 0
-            ? 'Nothing to restore — everything in that backup is already here.'
-            : `Restored: ${n} added, ${updated} updated. Nothing already here was deleted.`,
+            ? tr('Nothing to restore: everything in that backup is already here.')
+            : tr('Restored: {added} added, {updated} updated. Nothing already here was deleted.', { added: n, updated }),
       });
       // A restored real row counts as making one: the examples of those kinds go.
       for (const table of ['companies', 'clients', 'products', 'documents'] as const) {
@@ -727,20 +733,23 @@ export const useAppStore = create<AppState>((set, get) => {
       const { companies, clients, products, folders, documents } = get();
       const plan = planImport({ companies, clients, products, folders, documents }, bytes);
       if (plan.added + plan.updated === 0) {
-        set({ notice: 'Nothing to import — everything in that spreadsheet is already here.' });
+        set({ notice: tr('Nothing to import: everything in that spreadsheet is already here.') });
         return;
       }
-      const count = (t: keyof typeof plan.write, one: string, many: string) => {
-        const k = plan.write[t].length;
-        return k ? `${k} ${k === 1 ? one : many}` : '';
-      };
-      const what = [count('companies', 'company', 'companies'), count('clients', 'client', 'clients'), count('products', 'catalogue item', 'catalogue items'), count('folders', 'folder', 'folders'), count('documents', 'document', 'documents')]
+      const n = (t: keyof typeof plan.write) => plan.write[t].length;
+      const what = [
+        n('companies') && trn(n('companies'), '{n} company', '{n} companies'),
+        n('clients') && trn(n('clients'), '{n} client', '{n} clients'),
+        n('products') && trn(n('products'), '{n} catalogue item', '{n} catalogue items'),
+        n('folders') && trn(n('folders'), '{n} folder', '{n} folders'),
+        n('documents') && trn(n('documents'), '{n} document', '{n} documents'),
+      ]
         .filter(Boolean)
         .join(', ');
       const message = [
-        `This spreadsheet adds ${plan.added} and updates ${plan.updated}: ${what}.`,
+        tr('This spreadsheet adds {added} and updates {updated}: {what}.', { added: plan.added, updated: plan.updated, what }),
         ...plan.notes,
-        'Nothing here is deleted. Import it?',
+        tr('Nothing here is deleted. Import it?'),
       ].join('\n\n');
       if (!confirm(message)) return;
       await putMany(plan.write);
@@ -750,7 +759,7 @@ export const useAppStore = create<AppState>((set, get) => {
         products: plan.write.products.reduce(upsert, products),
         folders: plan.write.folders.reduce(upsert, folders),
         documents: plan.write.documents.reduce(upsert, documents),
-        notice: `Imported: ${plan.added} added, ${plan.updated} updated. Nothing already here was deleted.`,
+        notice: tr('Imported: {added} added, {updated} updated. Nothing already here was deleted.', { added: plan.added, updated: plan.updated }),
       });
       for (const table of ['companies', 'clients', 'products', 'documents'] as const) {
         if (plan.write[table].length) await dropExample(table);

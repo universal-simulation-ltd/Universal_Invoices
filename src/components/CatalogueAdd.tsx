@@ -13,8 +13,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMoney } from '@unisim/doc';
 import { arrange, type Entry } from '../lib/arrange';
+import { shownUnit } from '../lib/units';
 import type { Folder, InvoiceDoc, Product } from '../lib/types';
 import { btnGhost, btnPrimary, inputCls } from './ui';
+import { tr } from '../i18n/tr';
 
 interface Props {
   catalogue: Product[];
@@ -95,23 +97,19 @@ function Picker({ catalogue, folders, doc, onAdd, onClose }: Props & { onClose: 
         type="button"
         onClick={() => add(p)}
         className="group relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition hover:border-orange-400 hover:shadow-md focus-visible:border-orange-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 dark:border-slate-700 dark:bg-slate-900"
-        aria-label={`Add ${[p.code, firstLine(p)].filter(Boolean).join(' — ')}`}
+        aria-label={tr('Add {a}', { a: [p.code, firstLine(p)].filter(Boolean).join(', ') })}
       >
         <span className="flex aspect-[4/3] w-full items-center justify-center bg-slate-50 dark:bg-slate-800">
-          {p.image ? (
-            <img src={p.image.dataUrl} alt="" className="h-full w-full object-contain p-2" />
-          ) : (
-            <span aria-hidden className="text-lg font-semibold tracking-wide text-slate-300 dark:text-slate-600">
+          {p.image ? (<img src={p.image.dataUrl} alt="" className="h-full w-full object-contain p-2" />) : (<span aria-hidden className="text-lg font-semibold tracking-wide text-slate-300 dark:text-slate-600">
               {(p.code || firstLine(p)).slice(0, 4).toUpperCase() || '—'}
-            </span>
-          )}
+            </span>)}
         </span>
         <span className="flex flex-1 flex-col gap-0.5 p-2">
           {p.code && <span className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{p.code}</span>}
-          <span className="line-clamp-2 text-xs text-slate-800 dark:text-slate-100">{firstLine(p) || 'No description'}</span>
+          <span className="line-clamp-2 text-xs text-slate-800 dark:text-slate-100">{firstLine(p) || tr('No description')}</span>
           <span className="mt-auto pt-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
             {formatMoney(p.unitPrice, doc.currency, doc.numberStyle, true)}
-            {p.unit && <span className="font-normal text-slate-500 dark:text-slate-400"> / {p.unit}</span>}
+            {p.unit && <span className="font-normal text-slate-500 dark:text-slate-400"> / {shownUnit(p.unit)}</span>}
           </span>
         </span>
         <span
@@ -140,18 +138,12 @@ function Picker({ catalogue, folders, doc, onAdd, onClose }: Props & { onClose: 
     >
       <div role="dialog" aria-modal aria-labelledby={titleId} className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <h2 id={titleId} className="mr-auto text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Add from your catalogue
-          </h2>
-          {total > 0 && (
-            <span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+          <h2 id={titleId} className="mr-auto text-sm font-semibold text-slate-900 dark:text-slate-100">{tr('Add from your catalogue')}</h2>
+          {total > 0 && (<span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
               {total} line{total === 1 ? '' : 's'} added
-            </span>
-          )}
-          <button type="button" className={total ? btnPrimary : btnGhost} onClick={onClose}>
-            Done
-          </button>
-          <input ref={search} className={`${inputCls} basis-full`} placeholder="Search by code or description" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the catalogue" />
+            </span>)}
+          <button type="button" className={total ? btnPrimary : btnGhost} onClick={onClose}>{tr('Done')}</button>
+          <input ref={search} className={`${inputCls} basis-full`} placeholder={tr('Search by code or description')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr('Search the catalogue')} />
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {shown.map((g) => {
@@ -178,27 +170,23 @@ function Picker({ catalogue, folders, doc, onAdd, onClose }: Props & { onClose: 
                     <path d="M7.5 4.5 13 10l-5.5 5.5-1.4-1.4L10.2 10 6.1 5.9z" />
                   </svg>
                   <span className="mr-auto truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{g.name}</span>
-                  {closed && (
-                    <span aria-hidden className="flex -space-x-2">
+                  {closed && (<span aria-hidden className="flex -space-x-2">
                       {g.items
                         .filter((p) => p.image)
                         .slice(0, 4)
                         .map((p) => (
                           <img key={p.id} src={p.image!.dataUrl} alt="" className="h-6 w-6 rounded-full border-2 border-white bg-white object-cover dark:border-slate-900" />
                         ))}
-                    </span>
-                  )}
+                    </span>)}
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{g.items.length}</span>
                 </button>
-                {!closed && (
-                  <div id={`${titleId}-${g.id}`} className="px-3 pb-3">
+                {!closed && (<div id={`${titleId}-${g.id}`} className="px-3 pb-3">
                     {grid}
-                  </div>
-                )}
+                  </div>)}
               </section>
             );
           })}
-          {shown.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nothing in the catalogue matches “{query}”.</p>}
+          {shown.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{tr('Nothing in the catalogue matches “{query}”.', { query })}</p>}
         </div>
       </div>
     </div>

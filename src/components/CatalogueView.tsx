@@ -16,6 +16,7 @@ import { shownUnit } from '../lib/units';
 import { saveSpreadsheet } from './exportSheet';
 import RecordList, { type TreeNode } from './RecordList';
 import { DecimalInput, Field, FolderIcon, Key, MoneyInput, btnGhost, btnPrimary, card, checkboxCls, confirmAction, inputCls, selectBase } from './ui';
+import { tr, trn } from '../i18n/tr';
 
 const PRODUCT_EDGE = 240;
 
@@ -61,11 +62,11 @@ function SoldBy({ value, onChange }: { value: string[]; onChange: (ids: string[]
             checked={value.includes(c.id)}
             onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((id) => id !== c.id))}
           />
-          {c.name || 'Unnamed company'}
+          {c.name || tr('Unnamed company')}
         </label>
       ))}
       <span className="text-xs text-slate-500 dark:text-slate-400">
-        {value.length ? 'Offered on these companies’ documents, and sent with their links.' : 'None ticked: offered for all your companies, and sent by no company’s link.'}
+        {value.length ? tr('Offered on these companies’ documents, and sent with their links.') : tr('None ticked: offered for all your companies, and sent by no company’s link.')}
       </span>
     </div>
   );
@@ -122,16 +123,14 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
         setRows((rs) => [...rs.filter(filled), ...made, blankProduct()]);
       }}
     >
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        A new row appears as you type. Drop pictures here to make a row of each — the file name becomes the code.
-      </p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{tr('A new row appears as you type. Drop pictures here to make a row of each: the file name becomes the code.')}</p>
       <div className="hidden grid-cols-[2.5rem_8rem_minmax(0,1fr)_6rem_8rem_4.5rem_2rem] gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid dark:text-slate-400">
         <span />
-        <span>Code</span>
-        <span>Description</span>
-        <span>Unit</span>
-        <span>Price</span>
-        <span>Tax %</span>
+        <span>{tr('Code')}</span>
+        <span>{tr('Description')}</span>
+        <span>{tr('Unit')}</span>
+        <span>{tr('Price')}</span>
+        <span>{tr('Tax %')}</span>
         <span />
       </div>
       {rows.map((p, i) => (
@@ -141,12 +140,12 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
           data-testid="new-product-row"
         >
           <ImagePicker compact value={p.image} onChange={(image) => update(p.id, { image })} maxEdge={PRODUCT_EDGE} label="picture" />
-          <input className={inputCls} value={p.code} placeholder="Code" aria-label="Code" onChange={(e) => update(p.id, { code: e.target.value })} autoFocus={i === 0} />
+          <input className={inputCls} value={p.code} placeholder={tr('Code')} aria-label={tr('Code')} onChange={(e) => update(p.id, { code: e.target.value })} autoFocus={i === 0} />
           <button
             type="button"
             className="h-8 w-8 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:order-last dark:hover:bg-slate-800"
-            aria-label="Remove this row"
-            title="Remove this row"
+            aria-label={tr('Remove this row')}
+            title={tr('Remove this row')}
             onClick={() => remove(p.id)}
           >
             ✕
@@ -154,20 +153,20 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
           <input
             className={`${inputCls} col-span-3 sm:col-span-1`}
             value={p.description}
-            placeholder="Description"
-            aria-label="Description"
+            placeholder={tr('Description')}
+            aria-label={tr('Description')}
             onChange={(e) => update(p.id, { description: e.target.value })}
           />
           {/* Their own row on a phone; the table's columns from sm up (`contents`). */}
           <div className="col-span-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:contents">
             <UnitSelect value={p.unit} onChange={(unit) => update(p.id, { unit })} />
-            <MoneyInput value={p.unitPrice || undefined} onChange={(v) => update(p.id, { unitPrice: v ?? 0 })} style={style} placeholder="Price" ariaLabel="Price" />
-            <DecimalInput value={p.taxRate} onChange={(taxRate) => update(p.id, { taxRate })} placeholder="Tax %" ariaLabel="Tax %" />
+            <MoneyInput value={p.unitPrice || undefined} onChange={(v) => update(p.id, { unitPrice: v ?? 0 })} style={style} placeholder={tr('Price')} ariaLabel={tr('Price')} />
+            <DecimalInput value={p.taxRate} onChange={(taxRate) => update(p.id, { taxRate })} placeholder={tr('Tax %')} ariaLabel={tr('Tax %')} />
           </div>
         </div>
       ))}
       <div>
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sold by</span>
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{tr('Sold by')}</span>
         <SoldBy value={soldBy} onChange={setSoldBy} />
       </div>
       <div className="flex flex-wrap gap-2 pt-1">
@@ -180,11 +179,9 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
             onDone();
           }}
         >
-          {ready.length > 1 ? `Save ${ready.length} products` : 'Save'}
+          {ready.length > 1 ? trn(ready.length, 'Save {n} product', 'Save {n} products') : tr('Save')}
         </button>
-        <button type="button" className={btnGhost} onClick={onDone}>
-          Cancel
-        </button>
+        <button type="button" className={btnGhost} onClick={onDone}>{tr('Cancel')}</button>
       </div>
     </div>
   );
@@ -241,23 +238,19 @@ function FolderThumbs({ items, onOpen, currency, style }: { items: Product[]; on
           );
         })}
       </div>
-      {glimpse && (
-        <div
+      {glimpse && (<div
           role="tooltip"
           className="pointer-events-none fixed z-50 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
           style={{ left: glimpse.left, top: glimpse.top }}
         >
           {glimpse.p.image && <img src={glimpse.p.image.dataUrl} alt="" className="mb-2 h-28 w-full rounded-md bg-white object-contain" />}
-          <div className="truncate font-medium text-slate-900 dark:text-slate-100">{glimpse.p.code || 'No code'}</div>
-          {glimpse.p.description.trim() && (
-            <div className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{glimpse.p.description.trim()}</div>
-          )}
+          <div className="truncate font-medium text-slate-900 dark:text-slate-100">{glimpse.p.code || tr('No code')}</div>
+          {glimpse.p.description.trim() && (<div className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{glimpse.p.description.trim()}</div>)}
           <div className="tabular mt-1 text-sm">
             <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(glimpse.p.unitPrice, currency, style, true)}</span>
             {glimpse.p.unit && <span className="text-xs italic text-slate-500"> · {shownUnit(glimpse.p.unit)}</span>}
           </div>
-        </div>
-      )}
+        </div>)}
     </>
   );
 }
@@ -274,11 +267,10 @@ function FolderTitle({ folder, count, items, onOpen, currency, style, fresh, onR
   };
   return (
     <div className="flex items-center gap-2">
-      {name !== null ? (
-        <input
+      {name !== null ? (<input
           className={`${inputCls} max-w-xs py-1`}
           value={name}
-          aria-label="Folder name"
+          aria-label={tr('Folder name')}
           autoFocus
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setName(e.target.value)}
@@ -290,29 +282,24 @@ function FolderTitle({ folder, count, items, onOpen, currency, style, fresh, onR
               onRenamed();
             }
           }}
-        />
-      ) : (
-        <button
+        />) : (<button
           type="button"
           className="min-w-0 truncate rounded-md px-1 text-left font-semibold text-slate-900 hover:bg-slate-200 dark:text-slate-100 dark:hover:bg-slate-800"
-          title="Rename this folder"
+          title={tr('Rename this folder')}
           onClick={() => setName(folder.name)}
         >
           {folder.name}
-        </button>
-      )}
+        </button>)}
       <span className="shrink-0 text-sm text-slate-500 dark:text-slate-400">{count}</span>
       {items && <FolderThumbs items={items} onOpen={onOpen} currency={currency} style={style} />}
       <button
         type="button"
         className="ml-auto shrink-0 rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-400"
         onClick={async () => {
-          const what = count ? ` Its ${count} product${count === 1 ? '' : 's'} move out of it — none is deleted.` : '';
-          if (confirmAction(`Delete the folder “${folder.name}”?${what}`)) await deleteFolder(folder.id);
+          const what = count ? ` ${trn(count, 'Its {n} product moves out of it and is not deleted.', 'Its {n} products move out of it and are not deleted.')}` : '';
+          if (confirmAction(tr('Delete the folder “{name}”?', { name: folder.name }) + what)) await deleteFolder(folder.id);
         }}
-      >
-        Delete folder
-      </button>
+      >{tr('Delete folder')}</button>
     </div>
   );
 }
@@ -321,7 +308,7 @@ export default function CatalogueView() {
   const { products, folders, companies, saveProduct, deleteMany, loadExample, duplicateRow, addProducts, saveFolder, moveInCatalogue } = useAppStore();
   const newSoldBy = useNewSoldBy();
   const mine = ownCompanies(companies);
-  const nameOf = new Map(mine.map((c) => [c.id, c.name || 'Unnamed company']));
+  const nameOf = new Map(mine.map((c) => [c.id, c.name || tr('Unnamed company')]));
   const [adding, setAdding] = useState(false);
   /** The folder just made: its name opens for typing. */
   const [fresh, setFresh] = useState<string | null>(null);
@@ -343,7 +330,7 @@ export default function CatalogueView() {
     // At the top, above everything, so it is in view.
     const first = entries[0];
     const top = first ? ((first.kind === 'folder' ? first.folder.order : first.product.order) ?? 0) : 0;
-    const folder: Folder = { id: uid(), name: 'New folder', order: Math.min(0, top) - 1, updatedAt: Date.now() };
+    const folder: Folder = { id: uid(), name: tr('New folder'), order: Math.min(0, top) - 1, updatedAt: Date.now() };
     // Before it is saved: its heading reads `fresh` once, when it first appears.
     setFresh(folder.id);
     await saveFolder(folder);
@@ -353,14 +340,12 @@ export default function CatalogueView() {
   const dropPictures = async (files: File[]) => {
     const { made, skipped } = await productsFromPictures(files);
     if (made.length) await addProducts(made.map((p) => withCompanies(p, newSoldBy)));
-    setNotice(
-      [
-        made.length ? `Added ${made.length} product${made.length === 1 ? '' : 's'} from pictures, each coded by its file name — open one to add its price.` : '',
-        skipped ? `${skipped} file${skipped === 1 ? ' was' : 's were'} not a picture this can use (PNG, JPEG, WebP or GIF).` : '',
+    setNotice([
+        made.length ? trn(made.length, 'Added {n} product from a picture, coded by its file name. Open it to add its price.', 'Added {n} products from pictures, each coded by its file name. Open one to add its price.') : '',
+        skipped ? trn(skipped, '{n} file was not a picture this can use (PNG, JPEG, WebP or GIF).', '{n} files were not pictures this can use (PNG, JPEG, WebP or GIF).') : '',
       ]
         .filter(Boolean)
-        .join(' '),
-    );
+        .join(' '));
   };
 
   return (
@@ -381,11 +366,7 @@ export default function CatalogueView() {
         void dropPictures([...e.dataTransfer.files]);
       }}
     >
-      {over && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center rounded-2xl border-2 border-dashed border-orange-400 bg-orange-50/80 pt-24 text-sm font-semibold text-orange-900 dark:bg-orange-950/60 dark:text-orange-200">
-          Drop pictures to make a product of each — the file name becomes its code. Drop on a product to change its picture.
-        </div>
-      )}
+      {over && (<div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center rounded-2xl border-2 border-dashed border-orange-400 bg-orange-50/80 pt-24 text-sm font-semibold text-orange-900 dark:bg-orange-950/60 dark:text-orange-200">{tr('Drop pictures to make a product of each: the file name becomes its code. Drop on a product to change its picture.')}</div>)}
       <CatalogueFromBefore />
       <Toast message={notice} onDone={clearNotice} />
       <RecordList<Product>
@@ -405,9 +386,7 @@ export default function CatalogueView() {
           <button type="button" className={btnGhost} disabled={adding} onClick={() => void newFolder()}>
             <Key>
               <FolderIcon />
-            </Key>
-            New folder
-          </button>
+            </Key>{tr('New folder')}</button>
         }
         noun="product"
         make={() => withCompanies(blankProduct(), newSoldBy)}
@@ -418,7 +397,7 @@ export default function CatalogueView() {
                 <select
                   className={`${selectBase} py-1.5 text-sm`}
                   value=""
-                  aria-label="Sold by"
+                  aria-label={tr('Sold by')}
                   onChange={async (e) => {
                     const pick = e.target.value;
                     if (!pick) return;
@@ -429,23 +408,23 @@ export default function CatalogueView() {
                     clear();
                   }}
                 >
-                  <option value="">Sold by…</option>
+                  <option value="">{tr('Sold by…')}</option>
                   {mine.map((c) => (
                     <option key={c.id} value={c.id}>
-                      + {c.name || 'Unnamed company'}
+                      + {c.name || tr('Unnamed company')}
                     </option>
                   ))}
                   {mine.map((c) => (
                     <option key={`-${c.id}`} value={`-${c.id}`}>
-                      − {c.name || 'Unnamed company'}
+                      − {c.name || tr('Unnamed company')}
                     </option>
                   ))}
-                  <option value="*">All companies (none ticked)</option>
+                  <option value="*">{tr('All companies (none ticked)')}</option>
                 </select>
               )
             : undefined
         }
-        emptyText="What you sell, with its price and picture. A line on a document starts from here, then you can change it there. Drop pictures here to make a product of each."
+        emptyText={tr('What you sell, with its price and picture. A line on a document starts from here, then you can change it there. Drop pictures here to make a product of each.')}
         onSave={saveProduct}
         onDelete={(ids) => deleteMany('products', ids)}
         onExample={() => void loadExample('products')}
@@ -459,33 +438,26 @@ export default function CatalogueView() {
           try {
             await saveProduct({ ...p, image: await toStored(file, PRODUCT_EDGE) });
           } catch {
-            setNotice('That picture could not be read. Try a PNG or JPEG.');
+            setNotice(tr('That picture could not be read. Try a PNG or JPEG.'));
           }
         }}
         summary={(p) => (
           <div className="flex items-center gap-3">
-            {p.image ? (
-              <img src={p.image.dataUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-contain" />
-            ) : (
-              // No picture yet: a quiet box glyph, so the row reads as finished rather than broken.
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" aria-hidden>
+            {p.image ? (<img src={p.image.dataUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-contain" />) : (<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" aria-hidden>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 8 12 3 3 8v8l9 5 9-5V8Z" />
                   <path d="m3 8 9 5 9-5M12 13v8" />
                 </svg>
-              </span>
-            )}
+              </span>)}
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium text-slate-900 dark:text-slate-100" title={p.code || undefined}>
-                {p.code || 'No code'}
+                {p.code || tr('No code')}
               </div>
               <div className="truncate text-sm text-slate-500 dark:text-slate-400">{p.description.split('\n')[0]}</div>
               {/* Which companies it is for — worth saying once there is more than one, or once it is ticked. */}
-              {(mine.length > 1 || companiesOf(p, companies).length > 0) && !p.example && (
-                <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {companiesOf(p, companies).length ? companiesOf(p, companies).map((id) => nameOf.get(id) ?? '').filter(Boolean).join(' · ') : 'All companies'}
-                </div>
-              )}
+              {(mine.length > 1 || companiesOf(p, companies).length > 0) && !p.example && (<div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {companiesOf(p, companies).length ? companiesOf(p, companies).map((id) => nameOf.get(id) ?? '').filter(Boolean).join(' · ') : tr('All companies')}
+                </div>)}
               {/* On a phone the price sits under the description, so the code
                   and description keep the row's width instead of squeezing
                   beside a wide price. */}
@@ -507,32 +479,30 @@ export default function CatalogueView() {
             <div className="sm:row-span-3">
               <ImagePicker value={p.image} onChange={(image) => set({ image })} maxEdge={PRODUCT_EDGE} label="picture" stacked />
             </div>
-            <Field label="Code">
+            <Field label={tr('Code')}>
               <input className={inputCls} value={p.code} onChange={(e) => set({ code: e.target.value })} autoFocus />
             </Field>
-            <Field label="Description" className="sm:col-start-2">
+            <Field label={tr('Description')} className="sm:col-start-2">
               <GrowingTextarea className={`${inputCls} resize-y`} rows={3} value={p.description} onChange={(e) => set({ description: e.target.value })} />
             </Field>
             <div className="grid gap-3 sm:col-start-2 sm:grid-cols-3">
-              <Field label="Unit">
+              <Field label={tr('Unit')}>
                 <UnitSelect value={p.unit} onChange={(unit) => set({ unit })} />
               </Field>
-              <Field label="Catalogue price" hint="Give a discount on the document.">
+              <Field label={tr('Catalogue price')} hint={tr('Give a discount on the document.')}>
                 <MoneyInput value={p.unitPrice} onChange={(v) => set({ unitPrice: v ?? 0 })} style={style} />
               </Field>
-              <Field label="Tax %">
+              <Field label={tr('Tax %')}>
                 <DecimalInput value={p.taxRate} onChange={(taxRate) => set({ taxRate })} placeholder="—" />
               </Field>
             </div>
-            <Field label="Country of origin" className="sm:col-start-2" hint="Where it was made, for customs. Printed on a document only when you tick Show the country of origin there.">
-              <input className={inputCls} value={p.origin ?? ''} placeholder="e.g. France" onChange={(e) => set({ origin: e.target.value || undefined })} />
+            <Field label={tr('Country of origin')} className="sm:col-start-2" hint={tr('Where it was made, for customs. Printed on a document only when you tick Show the country of origin there.')}>
+              <input className={inputCls} value={p.origin ?? ''} placeholder={tr('e.g. France')} onChange={(e) => set({ origin: e.target.value || undefined })} />
             </Field>
-            {mine.length > 0 && (
-              <div className="sm:col-start-2">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sold by</span>
+            {mine.length > 0 && (<div className="sm:col-start-2">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{tr('Sold by')}</span>
                 <SoldBy value={companiesOf(p, companies)} onChange={(ids) => set({ companyIds: ids.length ? ids : undefined })} />
-              </div>
-            )}
+              </div>)}
           </div>
         )}
       />

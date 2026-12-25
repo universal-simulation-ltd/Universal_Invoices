@@ -5,7 +5,6 @@
 // browser (Intl.DisplayNames), so they are in the language asked for and the
 // list carries no name of its own.
 
-import type { BusinessDocLanguage } from './types';
 
 // alpha-2 + alpha-3, one pair per country (ISO 3166-1).
 const PAIRS =
@@ -38,10 +37,10 @@ export const flagOf = (code: string) =>
   /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
 
 const displayNames = new Map<string, Intl.DisplayNames | null>();
-function namer(language: BusinessDocLanguage): Intl.DisplayNames | null {
+function namer(language: string): Intl.DisplayNames | null {
   if (!displayNames.has(language)) {
     try {
-      displayNames.set(language, new Intl.DisplayNames([language === 'fr' ? 'fr' : 'en-GB'], { type: 'region' }));
+      displayNames.set(language, new Intl.DisplayNames([language === 'en' ? 'en-GB' : language], { type: 'region' }));
     } catch {
       displayNames.set(language, null);
     }
@@ -50,7 +49,7 @@ function namer(language: BusinessDocLanguage): Intl.DisplayNames | null {
 }
 
 /** "United Kingdom", "Royaume-Uni". The code itself when the browser has no names. */
-export function countryName(code: string, language: BusinessDocLanguage = 'en'): string {
+export function countryName(code: string, language: string = 'en'): string {
   try {
     return namer(language)?.of(code) ?? code;
   } catch {
@@ -107,7 +106,7 @@ export interface CountryOption {
   flag: string;
 }
 
-export function countryOptions(language: BusinessDocLanguage = 'en'): CountryOption[] {
+export function countryOptions(language: string = 'en'): CountryOption[] {
   return COUNTRY_CODES.map((code) => ({ code, alpha3: alpha3(code), name: countryName(code, language), flag: flagOf(code) })).sort((a, b) =>
     a.name.localeCompare(b.name, language),
   );

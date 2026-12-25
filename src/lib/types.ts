@@ -14,6 +14,7 @@ import type {
 import type { AddressParts } from './address';
 import type { CompanyShareLink, SharedFrom } from './companyShare';
 import type { LegalIds } from './legal';
+import { msg } from '../i18n/tr';
 
 export type { BusinessDocLanguage, CurrencyCode, NumberStyle, TaxMode };
 
@@ -401,14 +402,14 @@ export interface InvoiceDoc {
 }
 
 /** The tax's name as the screens say it: "GST", or VAT when the document does not name one. */
-export const taxNameOf = (doc: { taxName?: string }) => doc.taxName?.trim() || 'VAT';
+export const taxNameOf = (doc: { taxName?: string }) => doc.taxName?.trim() || msg('VAT');
 
 /** The currencies a document can be in, for every picker. INR prints as the code: the PDF has no rupee sign. */
 export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
-  { code: 'EUR', name: 'Euro (€)' },
-  { code: 'GBP', name: 'Pound sterling (£)' },
-  { code: 'USD', name: 'US dollar ($)' },
-  { code: 'INR', name: 'Indian rupee (INR)' },
+  { code: 'EUR', name: msg('Euro (€)') },
+  { code: 'GBP', name: msg('Pound sterling (£)') },
+  { code: 'USD', name: msg('US dollar ($)') },
+  { code: 'INR', name: msg('Indian rupee (INR)') },
 ];
 
 export type VersionReason = 'download' | 'share' | 'sign' | 'manual' | 'convert' | 'restore';
@@ -452,28 +453,36 @@ export const KIND_ORDER: BusinessDocKind[] = ['estimate', 'quote', 'proforma', '
 
 /** UI names — the app's own language is English; the PDF's is per document. */
 export const KIND_NAMES: Record<BusinessDocKind, string> = {
-  quote: 'Quote',
-  estimate: 'Estimate',
-  proforma: 'Proforma',
-  invoice: 'Invoice',
-  'credit-note': 'Credit note',
-  'delivery-note': 'Delivery note',
+  quote: msg('Quote'),
+  estimate: msg('Estimate'),
+  proforma: msg('Proforma'),
+  invoice: msg('Invoice'),
+  'credit-note': msg('Credit note'),
+  'delivery-note': msg('Delivery note'),
 };
 
 /** The plural, for the Documents sidebar ("Proformas", "Delivery notes"). */
-export const kindPlural = (kind: BusinessDocKind) => `${KIND_NAMES[kind]}s`;
+export const kindPlural = (kind: BusinessDocKind) => KIND_PLURALS[kind];
+const KIND_PLURALS: Record<BusinessDocKind, string> = {
+  quote: msg('Quotes'),
+  estimate: msg('Estimates'),
+  proforma: msg('Proformas'),
+  invoice: msg('Invoices'),
+  'credit-note': msg('Credit notes'),
+  'delivery-note': msg('Delivery notes'),
+};
 
 /**
  * One line on what each kind is for, under its name in the New document menu
  * — few people know an estimate from a proforma.
  */
 export const KIND_HINTS: Record<BusinessDocKind, string> = {
-  quote: 'A fixed price you are offering. Once accepted, it becomes the invoice.',
-  estimate: 'A rough price that may change once the work is done.',
-  proforma: 'An invoice in advance, to be paid before you deliver.',
-  invoice: 'A request for payment for work done or goods sent.',
-  'credit-note': 'Takes back all or part of an invoice you have already sent.',
-  'delivery-note': 'What was delivered, without prices, for the customer to sign.',
+  quote: msg('A fixed price you are offering. Once accepted, it becomes the invoice.'),
+  estimate: msg('A rough price that may change once the work is done.'),
+  proforma: msg('An invoice in advance, to be paid before you deliver.'),
+  invoice: msg('A request for payment for work done or goods sent.'),
+  'credit-note': msg('Takes back all or part of an invoice you have already sent.'),
+  'delivery-note': msg('What was delivered, without prices, for the customer to sign.'),
 };
 
 export const STATUS_NAMES: Record<DocStatus, string> = {

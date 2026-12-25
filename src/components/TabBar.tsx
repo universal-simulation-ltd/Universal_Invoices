@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { useDefaultView } from '@unisim/sdk';
 import { moveTab, tabLabel } from '../lib/tabs';
 import type { Tab } from '../stores/appStore';
+import { msg, tr } from '../i18n/tr';
 
 const HOLD_MS = 450;
 /** Shorter labels for the phone dock, where the four tabs share the width. */
-const PHONE_LABEL: Partial<Record<Tab, string>> = { companies: 'Companies' };
+const PHONE_LABEL: Partial<Record<Tab, string>> = { companies: msg('Companies') };
 /** A finger that moves this far before the hold is scrolling the bar, not picking a tab up. */
 const SLOP = 8;
 
@@ -139,14 +140,14 @@ export default function TabBar({
       // the screen (owner rule 2026-11-19, BRANDING.md → "On a phone,
       // navigation sits at the bottom"); from 768px up it stays here.
       className="u-tabs u-tabs--dock mb-5"
-      aria-label="Sections"
+      aria-label={tr('Sections')}
     >
       {tabs.map((t) => (
         <button
           key={t}
           type="button"
           data-tab={t}
-          {...homeTab.buttonProps(t, tabLabel(t))}
+          {...homeTab.buttonProps(t, tr(tabLabel(t)))}
           {...handlers(t)}
           onClick={() => {
             if (swallow.current) {
@@ -161,15 +162,11 @@ export default function TabBar({
           // selects, and buttonProps' data-default-view draws the opens-here dot.
           className={`u-tab ${drag?.tab === t ? 'cursor-grabbing opacity-50' : ''}`}
         >
-          {PHONE_LABEL[t] ? (
-            <>
+          {PHONE_LABEL[t] ? (<>
               {/* Four abreast in the phone dock, "Your companies" does not fit. */}
-              <span className="md:hidden">{PHONE_LABEL[t]}</span>
-              <span className="max-md:hidden">{tabLabel(t)}</span>
-            </>
-          ) : (
-            tabLabel(t)
-          )}
+              <span className="md:hidden">{tr(PHONE_LABEL[t])}</span>
+              <span className="max-md:hidden">{tr(tabLabel(t))}</span>
+            </>) : tr(tabLabel(t))}
         </button>
       ))}
     </nav>

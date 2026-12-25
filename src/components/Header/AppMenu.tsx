@@ -12,6 +12,7 @@ import { useActiveCompany } from '../activeCompany';
 import { saveSpreadsheet } from '../exportSheet';
 import { cloudControls } from '../CloudBackup';
 import { cloudMenu } from '../cloudText';
+import { tr } from '../../i18n/tr';
 
 // The rows of Tune this app ▸ Advanced: <UniversalAppsNavBar />'s `advanced`
 // prop (SDK 0.308.0). ROWS ONLY. Until then they were the Advanced section of
@@ -27,14 +28,14 @@ import { cloudMenu } from '../cloudText';
 // per list, to edit or to bring into another account. One Import takes both.
 
 // About this app, at the foot of Tune this app (the navbar's `about`).
-export const ABOUT = {
+export const about = () => ({
   repo: 'https://github.com/universal-simulation-ltd/Universal_Invoices',
-  subject: 'Your companies, clients, catalogue and documents',
-  headline: 'Other invoicing tools keep your customers and prices on their servers, behind a subscription.',
+  subject: tr('Your companies, clients, catalogue and documents'),
+  headline: tr('Other invoicing tools keep your customers and prices on their servers, behind a subscription.'),
   version: __APP_VERSION__,
   credits,
   noticesHref: 'https://github.com/universal-simulation-ltd/Universal_Invoices/blob/main/THIRD-PARTY-NOTICES.md',
-};
+});
 
 export default function AppMenu() {
   const backupJson = useAppStore((s) => s.backupJson);
@@ -53,8 +54,7 @@ export default function AppMenu() {
 
   return (
     <>
-        {cloudRow && (
-          <AdvancedMenuItem
+        {cloudRow && (<AdvancedMenuItem
             theme={theme}
             icon={<span aria-hidden>☁</span>}
             label={cloudRow.label}
@@ -62,51 +62,48 @@ export default function AppMenu() {
             onSelect={async () => {
               if (cloudRow.action === 'on') cloudControls.turnOn?.();
               else if (cloudRow.action === 'retry') cloudControls.syncNow?.();
-              else if (window.confirm('Turn off the online backup? The copy on your Universal ID is deleted; everything stays in this browser.')) {
+              else if (window.confirm(tr('Turn off the online backup? The copy on your Universal ID is deleted; everything stays in this browser.'))) {
                 await cloudControls.turnOff?.();
               }
             }}
-          />
-        )}
+          />)}
         <AdvancedMenuItem
           theme={theme}
           icon={<span aria-hidden>⤓</span>}
-          label="Export a backup"
-          info="Everything, in one file — to keep, or to open on another device"
+          label={tr('Export a backup')}
+          info={tr('Everything, in one file: to keep, or to open on another device')}
           onSelect={() => void saveBlob(new Blob([backupJson()], { type: 'application/json' }), `Universal Invoices backup ${todayIso()}.json`)}
         />
         <AdvancedMenuItem
           theme={theme}
           icon={<span aria-hidden>▦</span>}
-          label="Export to a spreadsheet"
-          info="Everything as .xlsx, a sheet per list — to edit, or to import into another account. Pictures stay out."
+          label={tr('Export to a spreadsheet')}
+          info={tr('Everything as .xlsx, a sheet per list: to edit, or to import into another account. Pictures stay out.')}
           onSelect={() => saveSpreadsheet()}
         />
         <AdvancedMenuItem
           theme={theme}
           icon={<span aria-hidden>⤒</span>}
-          label="Import…"
-          info="A backup or a spreadsheet. Adds what is new and updates what changed; never deletes anything here"
+          label={tr('Import…')}
+          info={tr('A backup or a spreadsheet. Adds what is new and updates what changed; never deletes anything here')}
           onSelect={() => file.current?.click()}
         />
         <AdvancedMenuItem
           theme={theme}
           icon={<span aria-hidden>✎</span>}
-          label="Copy for AI agent"
-          info="Names, codes and prices, and how to write a draft for you. Paste it to your AI agent. No bank details or addresses."
+          label={tr('Copy for AI agent')}
+          info={tr('Names, codes and prices, and how to write a draft for you. Paste it to your AI agent. No bank details or addresses.')}
           onSelect={async () => {
             try {
               await navigator.clipboard.writeText(agentBrief(list(), appUrl()));
-              notify('Copied. Paste it to your AI agent, and it can write a draft for you as a link.');
+              notify(tr('Copied. Paste it to your AI agent, and it can write a draft for you as a link.'));
             } catch {
               saveList();
             }
           }}
         />
         {/* A phone has the clipboard; a file is for a computer. */}
-        {window.matchMedia('(min-width: 768px)').matches && (
-          <AdvancedMenuItem theme={theme} icon={<span aria-hidden>⤓</span>} label="Save the AI agent list" info="The same names, codes and prices, as a .json file" onSelect={() => saveList()} />
-        )}
+        {window.matchMedia('(min-width: 768px)').matches && (<AdvancedMenuItem theme={theme} icon={<span aria-hidden>⤓</span>} label={tr('Save the AI agent list')} info={tr('The same names, codes and prices, as a .json file')} onSelect={() => saveList()} />)}
       <input
         ref={file}
         type="file"
@@ -122,7 +119,7 @@ export default function AppMenu() {
             if (bytes[0] === 0x50 && bytes[1] === 0x4b) await importSpreadsheet(bytes, (m) => window.confirm(m));
             else await restore(new TextDecoder().decode(bytes));
           } catch (err) {
-            window.alert(err instanceof Error ? err.message : 'That file could not be read.');
+            window.alert(err instanceof Error ? err.message : tr('That file could not be read.'));
           }
         }}
       />

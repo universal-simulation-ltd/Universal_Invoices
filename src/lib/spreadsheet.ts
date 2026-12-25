@@ -41,6 +41,7 @@ import {
   type TaxMode,
 } from './types';
 import { readXlsx, writeXlsx, type Cell, type Sheet } from './xlsx';
+import { tr } from '../i18n/tr';
 
 // ── Values ───────────────────────────────────────────────────────────────────
 
@@ -392,7 +393,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
   const sheets = readXlsx(bytes);
   const known = [SHEETS.companies, SHEETS.clients, SHEETS.products, SHEETS.documents].map((n) => n.toLowerCase());
   if (!sheets.some((s) => known.includes(s.name.trim().toLowerCase()))) {
-    throw new Error('That spreadsheet has none of the Companies, Clients, Catalogue or Documents sheets. Export one from Universal Invoices to see the layout.');
+    throw new Error(tr('That spreadsheet has none of the Companies, Clients, Catalogue or Documents sheets. Export one from Universal Invoices to see the layout.'));
   }
   const notes: string[] = [];
   let added = 0;
@@ -599,9 +600,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         };
         company = settle('companies', undefined, made);
         companies.set(made.id, company);
-        notes.push(`${made.name} was added from a document’s “From” details, because the spreadsheet had no company for it.`);
+        notes.push(tr('{name} was added from a document’s “From” details, because the spreadsheet had no company for it.', { name: made.name }));
       } else if (str(r('Company ID'))) {
-        notes.push(`${number || 'A document'} named a company that is not here; it now comes from ${company.name}.`);
+        notes.push(tr('{number} named a company that is not here; it now comes from {company}.', { number: number || tr('A document'), company: company.name }));
       }
     }
 
@@ -698,7 +699,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     if (next.issuer.logo === undefined) delete next.issuer.logo;
     documents.set(id, settle('documents', old, next));
   }
-  if (!docRows.length && linesByKey.size) notes.push('The Lines sheet was skipped: lines only come in with their document on the Documents sheet.');
+  if (!docRows.length && linesByKey.size) notes.push(tr('The Lines sheet was skipped: lines only come in with their document on the Documents sheet.'));
 
   return { write, added, updated, notes };
 }

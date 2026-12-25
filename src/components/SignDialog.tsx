@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { pdfFileName } from '../lib/convert';
-import { KIND_NAMES, type InvoiceDoc } from '../lib/types';
+import type { InvoiceDoc } from '../lib/types';
 import { btnGhost } from './ui';
+import { tr } from '../i18n/tr';
 
 // Beside this app on the same site in production (/invoices, /signatures,
 // /pdf); separate dev servers in development.
@@ -67,25 +68,20 @@ export default function SignDialog({ doc, pdf, onSigned, onClose }: { doc: Invoi
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex flex-col bg-slate-900/60 p-2 backdrop-blur-sm sm:p-6" role="dialog" aria-modal aria-label={`Sign ${KIND_NAMES[doc.kind].toLowerCase()} ${doc.number}`}>
+    <div className="fixed inset-0 z-[1000] flex flex-col bg-slate-900/60 p-2 backdrop-blur-sm sm:p-6" role="dialog" aria-modal aria-label={tr('Sign {number}', { number: doc.number })}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <div className="mr-auto min-w-0">
-            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Sign {KIND_NAMES[doc.kind].toLowerCase()} {doc.number}
+            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{tr('Sign {number}', { number: doc.number })}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {ready ? 'Draw or pick your signature, place it, then Sign — the signed copy comes back here.' : 'Opening Universal Signatures…'}
+              {ready ? tr('Draw or pick your signature, place it, then Sign. The signed copy comes back here.') : tr('Opening Universal Signatures…')}
             </p>
           </div>
-          <button type="button" className={btnGhost} onClick={() => void openInPdf()} title="Notes, highlights, forms, more signing options — in a new tab">
-            Open in Universal PDF ↗
-          </button>
-          <button type="button" className={btnGhost} onClick={onClose}>
-            Close
-          </button>
+          <button type="button" className={btnGhost} onClick={() => void openInPdf()} title={tr('Notes, highlights, forms, more signing options, in a new tab')}>{tr('Open in Universal PDF ↗')}</button>
+          <button type="button" className={btnGhost} onClick={onClose}>{tr('Close')}</button>
         </div>
-        <iframe ref={frame} title="Universal Signatures" src={`${SIGNATURES_URL}?embed`} className="min-h-0 w-full flex-1 bg-slate-100" allow="clipboard-write" />
+        <iframe ref={frame} title={tr('Universal Signatures')} src={`${SIGNATURES_URL}?embed`} className="min-h-0 w-full flex-1 bg-slate-100" allow="clipboard-write" />
       </div>
     </div>
   );

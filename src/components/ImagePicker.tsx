@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { PICTURE_TYPES, isPicture, toStored } from '../lib/picture';
 import type { StoredImage } from '../lib/types';
 import { btnGhost, inputCls } from './ui';
+import { tr } from '../i18n/tr';
+import { PICTURES } from '../i18n/names';
 
 /** A picture already in the app that can be picked instead of uploading one (a catalogue item's). */
 export interface PictureChoice {
@@ -29,7 +31,7 @@ export default function ImagePicker({
   onChange: (img: StoredImage | undefined) => void;
   /** Longest side kept, in pixels — a logo needs more than a line's thumbnail. */
   maxEdge: number;
-  label: string;
+  label: keyof typeof PICTURES;
   compact?: boolean;
   /** Remove under the picture rather than beside it. */
   stacked?: boolean;
@@ -40,6 +42,7 @@ export default function ImagePicker({
    */
   choices?: PictureChoice[];
 }) {
+  const words = PICTURES[label];
   const input = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -70,13 +73,13 @@ export default function ImagePicker({
     if (!file) return;
     setError(null);
     if (!isPicture(file)) {
-      setError('That is not a picture this can use. Try a PNG or JPEG.');
+      setError(tr('That is not a picture this can use. Try a PNG or JPEG.'));
       return;
     }
     try {
       onChange(await toStored(file, maxEdge));
     } catch {
-      setError('That picture could not be read. Try a PNG or JPEG.');
+      setError(tr('That picture could not be read. Try a PNG or JPEG.'));
     }
   };
   return (
@@ -104,22 +107,17 @@ export default function ImagePicker({
         className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed bg-white text-center text-xs text-slate-400 hover:border-orange-400 dark:bg-slate-900 ${
           over ? 'border-orange-500 ring-2 ring-orange-300 dark:ring-orange-800' : 'border-slate-300 dark:border-slate-700'
         }`}
-        aria-label={value ? `Change ${label}` : `Add ${label}`}
-        title={value ? `Change ${label} — or drop a picture here` : `Add ${label} — or drop a picture here`}
+        aria-label={tr(value ? words.change : words.add)}
+        title={tr(value ? words.change : words.add)}
       >
-        {value ? <img src={value.dataUrl} alt="" className="h-full w-full object-contain" /> : compact ? '+' : `Add or drop a ${label}`}
+        {value ? <img src={value.dataUrl} alt="" className="h-full w-full object-contain" /> : compact ? '+' : tr(words.drop)}
       </button>
-      {!compact && value && (
-        <button type="button" className={btnGhost} onClick={() => onChange(undefined)}>
-          Remove
-        </button>
-      )}
+      {!compact && value && (<button type="button" className={btnGhost} onClick={() => onChange(undefined)}>{tr('Remove')}</button>)}
       {error && <span className="text-xs text-red-600">{error}</span>}
-      {menu && (
-        <div
+      {menu && (<div
           id={menuId}
           role="dialog"
-          aria-label={`Choose a ${label}`}
+          aria-label={tr(words.choose)}
           className="absolute left-0 top-full z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="flex flex-wrap gap-2">
@@ -130,33 +128,26 @@ export default function ImagePicker({
                 setMenu(false);
                 input.current?.click();
               }}
-            >
-              Upload a picture…
-            </button>
-            {value && (
-              <button
+            >{tr('Upload a picture…')}</button>
+            {value && (<button
                 type="button"
                 className={btnGhost}
                 onClick={() => {
                   setMenu(false);
                   onChange(undefined);
                 }}
-              >
-                Remove
-              </button>
-            )}
+              >{tr('Remove')}</button>)}
           </div>
-          {choices!.length > 0 ? (
-            <>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">From your catalogue</p>
-              {choices!.length > 8 && <input className={inputCls} placeholder="Search the catalogue" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the catalogue" autoFocus />}
+          {choices!.length > 0 ? (<>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{tr('From your catalogue')}</p>
+              {choices!.length > 8 && <input className={inputCls} placeholder={tr('Search the catalogue')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr('Search the catalogue')} autoFocus />}
               <ul className="grid max-h-60 grid-cols-4 gap-2 overflow-y-auto">
                 {shown.map((c) => (
                   <li key={c.id}>
                     <button
                       type="button"
                       title={c.label}
-                      aria-label={`Use the picture of ${c.label}`}
+                      aria-label={tr('Use the picture of {label}', { label: c.label })}
                       onClick={() => {
                         setMenu(false);
                         onChange(c.image);
@@ -170,13 +161,9 @@ export default function ImagePicker({
                   </li>
                 ))}
               </ul>
-              {shown.length === 0 && <p className="text-xs text-slate-500">Nothing in the catalogue matches.</p>}
-            </>
-          ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400">Catalogue items with a picture will show here too.</p>
-          )}
-        </div>
-      )}
+              {shown.length === 0 && <p className="text-xs text-slate-500">{tr('Nothing in the catalogue matches.')}</p>}
+            </>) : (<p className="text-xs text-slate-500 dark:text-slate-400">{tr('Catalogue items with a picture will show here too.')}</p>)}
+        </div>)}
       <input
         ref={input}
         type="file"

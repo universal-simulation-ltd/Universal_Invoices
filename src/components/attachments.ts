@@ -1,4 +1,5 @@
 import type { Attachment } from '../lib/types';
+import { tr } from '../i18n/tr';
 
 /**
  * Files kept with a document live in IndexedDB and in the online copy, whose
@@ -11,12 +12,12 @@ export const fileSize = (bytes: number) =>
 
 export async function readAttachment(file: File): Promise<Attachment> {
   if (file.size > MAX_ATTACHMENT) {
-    throw new Error(`${file.name} is ${fileSize(file.size)} — files kept here can be up to ${fileSize(MAX_ATTACHMENT)}.`);
+    throw new Error(tr('{name} is {size}. Files kept here can be up to {limit}.', { name: file.name, size: fileSize(file.size), limit: fileSize(MAX_ATTACHMENT) }));
   }
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);
-    r.onerror = () => reject(r.error ?? new Error(`${file.name} could not be read.`));
+    r.onerror = () => reject(r.error ?? new Error(tr('{name} could not be read.', { name: file.name })));
     r.readAsDataURL(file);
   });
   return { name: file.name, type: file.type || 'application/octet-stream', size: file.size, dataUrl };

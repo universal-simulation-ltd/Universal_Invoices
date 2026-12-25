@@ -4,6 +4,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { UniversalProvider, UsageTracker, installBoxStyles, installButtonStyles, installTabStyles } from '@unisim/sdk';
 import App from './App';
+import I18nRoot from './i18n/I18nRoot';
 import './index.css';
 
 // `product` exists in all three places a product code must (migration 0317,
@@ -37,7 +38,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <UniversalProvider config={universalConfig}>
       <UsageTracker />
-      <App />
+      <I18nRoot>{() => <App />}</I18nRoot>
     </UniversalProvider>
   </React.StrictMode>,
 );

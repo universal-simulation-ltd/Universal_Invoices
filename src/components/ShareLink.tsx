@@ -7,6 +7,7 @@ import { shareHooks } from '../lib/shareHooks';
 import { KIND_NAMES, type InvoiceDoc } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { btnGhost, checkboxCls } from './ui';
+import { rich, tr } from '../i18n/tr';
 
 // A link to a document (James, 2026-11-03: "when saving a document provide a
 // shareable link (private by default but able to share)"). The PDF is kept on
@@ -114,14 +115,14 @@ export default function ShareLink({
         user_id: user.id,
         product: PRODUCT,
         ref_id: doc.id,
-        title: `${KIND_NAMES[doc.kind]} ${doc.number}${doc.client.name ? ` — ${doc.client.name}` : ''}`,
+        title: `${KIND_NAMES[doc.kind]} ${doc.number}${doc.client.name ? `, ${doc.client.name}` : ''}`,
         file_name: pdfFileName(doc),
         mime_type: 'application/pdf',
         data: await pdfBase64(doc, pdf),
         ...patch,
       };
       const { data, error: e } = await supabase.from('app_shares').upsert(row, { onConflict: 'user_id,product,ref_id' }).select('id, public').single();
-      if (e) throw new Error(/too_large/.test(e.message) ? 'This PDF is over 5 MB — too big to share by link.' : 'The link could not be saved. Try again in a moment.');
+      if (e) throw new Error(/too_large/.test(e.message) ? tr('This PDF is over 5 MB, too big to share by link.') : tr('The link could not be saved. Try again in a moment.'));
       sent.current = doc.updatedAt;
       setShare(data as Share);
     },
@@ -169,16 +170,11 @@ export default function ShareLink({
     <div
       ref={panel}
       role={bare ? 'dialog' : undefined}
-      aria-label={bare ? 'Share document' : undefined}
+      aria-label={bare ? tr('Share document') : undefined}
       className="absolute right-0 top-full z-20 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
     >
-      {!signedIn ? (
-        <p className="text-slate-700 dark:text-slate-300">
-          Sign in with your Universal ID (top right) to get a link to this {KIND_NAMES[doc.kind].toLowerCase()}. Signed out, nothing leaves this browser.
-        </p>
-      ) : asking && !share ? (
-        <>
-          <p className="text-slate-700 dark:text-slate-300">Would you like to share this {KIND_NAMES[doc.kind].toLowerCase()} (privately)?</p>
+      {!signedIn ? (<p className="text-slate-700 dark:text-slate-300">{tr('Sign in with your Universal ID (top right) to get a link to this document. Signed out, nothing leaves this browser.')}</p>) : asking && !share ? (<>
+          <p className="text-slate-700 dark:text-slate-300">{tr('Would you like to share this document (privately)?')}</p>
           <div className="flex gap-2">
             <button
               type="button"
@@ -187,29 +183,17 @@ export default function ShareLink({
                 setAsking(false);
                 if (share === null) run(() => upload());
               }}
-            >
-              Yes
-            </button>
-            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
-              No
-            </button>
+            >{tr('Yes')}</button>
+            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>{tr('No')}</button>
           </div>
-        </>
-      ) : share === undefined ? (
-        <p className="text-slate-500">Looking for a link…</p>
-      ) : share === null ? (
-        <>
-          <p className="text-slate-700 dark:text-slate-300">
-            A link to this {KIND_NAMES[doc.kind].toLowerCase()}’s PDF, kept on your Universal ID. It is private until you choose to share it.
-          </p>
+        </>) : share === undefined ? (<p className="text-slate-500">{tr('Looking for a link…')}</p>) : share === null ? (<>
+          <p className="text-slate-700 dark:text-slate-300">{tr('A link to this document’s PDF, kept on your Universal ID. It is private until you choose to share it.')}</p>
           <button type="button" className={btnGhost} disabled={busy} onClick={() => run(() => upload())}>
-            {busy ? 'Making the link…' : 'Get a link'}
+            {busy ? tr('Making the link…') : tr('Get a link')}
           </button>
-        </>
-      ) : (
-        <>
+        </>) : (<>
           <div className="flex gap-2">
-            <input readOnly className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" value={shareUrl(share.id)} onFocus={(e) => e.target.select()} aria-label="Link" />
+            <input readOnly className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" value={shareUrl(share.id)} onFocus={(e) => e.target.select()} aria-label={tr('Link')} />
             <button
               type="button"
               className={btnGhost}
@@ -220,16 +204,14 @@ export default function ShareLink({
                 });
               }}
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? tr('Copied') : tr('Copy')}
             </button>
           </div>
           <label className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
             <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={share.public} disabled={busy} onChange={(e) => run(() => upload({ public: e.target.checked }))} />
-            <span>
-              Anyone with the link can open it
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
-                {share.public ? 'Shared: whoever has the link sees the PDF, as it is now.' : 'Private: the link opens only for you, signed in.'}
-              </span>
+            <span>{rich('Anyone with the link can open it {span}', { span: <span className="block text-xs text-slate-500 dark:text-slate-400">
+                {share.public ? tr('Shared: whoever has the link sees the PDF, as it is now.') : tr('Private: the link opens only for you, signed in.')}
+              </span> })}
             </span>
           </label>
           <button
@@ -239,15 +221,12 @@ export default function ShareLink({
             onClick={() =>
               run(async () => {
                 const { error: e } = await supabase.from('app_shares').delete().eq('id', share.id);
-                if (e) throw new Error('The link could not be removed. Try again in a moment.');
+                if (e) throw new Error(tr('The link could not be removed. Try again in a moment.'));
                 setShare(null);
               })
             }
-          >
-            Stop sharing and delete the link
-          </button>
-        </>
-      )}
+          >{tr('Stop sharing and delete the link')}</button>
+        </>)}
       {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
@@ -262,9 +241,7 @@ export default function ShareLink({
           if (!open) onOpen?.();
           setOpen((o) => !o);
         }}
-      >
-        Share
-      </button>
+      >{tr('Share')}</button>
       {body}
     </div>
   );

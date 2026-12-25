@@ -8,6 +8,7 @@
 
 import { countryFromText, countryName } from './countries';
 import type { BusinessDocLanguage } from './types';
+import { msg } from '../i18n/tr';
 
 export type AddressPart = 'line1' | 'line2' | 'town' | 'county' | 'state' | 'postcode';
 export type AddressParts = Partial<Record<AddressPart, string>>;
@@ -31,12 +32,12 @@ const v = (p: AddressParts, k: AddressPart) => p[k]?.trim() ?? '';
 const join = (...xs: string[]) => xs.filter(Boolean).join(' ');
 
 /** Street, then the postcode before the town on one line: France, Germany and most of Europe. */
-const postcodeFirst = (street: string, streetHint: string, postcode = 'Postcode'): AddressFormat => ({
+const postcodeFirst = (street: string, streetHint: string, postcode = msg('Postcode')): AddressFormat => ({
   fields: [
     { key: 'line1', label: street, placeholder: streetHint },
-    { key: 'line2', label: 'Building, floor, PO box', optional: true },
+    { key: 'line2', label: msg('Building, floor, PO box'), optional: true },
     { key: 'postcode', label: postcode, half: true },
-    { key: 'town', label: 'Town / city', half: true },
+    { key: 'town', label: msg('Town / city'), half: true },
   ],
   lines: (p) => [v(p, 'line1'), v(p, 'line2'), join(v(p, 'postcode'), v(p, 'town'))],
 });
@@ -44,80 +45,80 @@ const postcodeFirst = (street: string, streetHint: string, postcode = 'Postcode'
 const FORMATS: Record<string, AddressFormat> = {
   GB: {
     fields: [
-      { key: 'line1', label: 'Number and street', placeholder: '12 High Street' },
-      { key: 'line2', label: 'Address line 2', placeholder: 'Unit, building', optional: true },
-      { key: 'town', label: 'Town / city' },
-      { key: 'county', label: 'County', optional: true, half: true },
-      { key: 'postcode', label: 'Postcode', placeholder: 'SW1A 1AA', half: true },
+      { key: 'line1', label: msg('Number and street'), placeholder: '12 High Street' },
+      { key: 'line2', label: msg('Address line 2'), placeholder: msg('Unit, building'), optional: true },
+      { key: 'town', label: msg('Town / city') },
+      { key: 'county', label: msg('County'), optional: true, half: true },
+      { key: 'postcode', label: msg('Postcode'), placeholder: 'SW1A 1AA', half: true },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), v(p, 'town'), v(p, 'county'), v(p, 'postcode').toUpperCase()],
   },
   IE: {
     fields: [
-      { key: 'line1', label: 'Number and street', placeholder: '1 Main Street' },
-      { key: 'line2', label: 'Address line 2', optional: true },
-      { key: 'town', label: 'Town / city' },
-      { key: 'county', label: 'County', placeholder: 'Co. Dublin', optional: true, half: true },
-      { key: 'postcode', label: 'Eircode', placeholder: 'D02 X285', optional: true, half: true },
+      { key: 'line1', label: msg('Number and street'), placeholder: '1 Main Street' },
+      { key: 'line2', label: msg('Address line 2'), optional: true },
+      { key: 'town', label: msg('Town / city') },
+      { key: 'county', label: msg('County'), placeholder: 'Co. Dublin', optional: true, half: true },
+      { key: 'postcode', label: msg('Eircode'), placeholder: 'D02 X285', optional: true, half: true },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), v(p, 'town'), v(p, 'county'), v(p, 'postcode').toUpperCase()],
   },
-  FR: postcodeFirst('Number and street', '12 rue de la Paix', 'Code postal'),
-  DE: postcodeFirst('Street and number', 'Musterstraße 1', 'Postleitzahl'),
+  FR: postcodeFirst(msg('Number and street'), '12 rue de la Paix', msg('Postcode')),
+  DE: postcodeFirst(msg('Street and number'), 'Musterstraße 1', msg('Postcode')),
   US: {
     fields: [
-      { key: 'line1', label: 'Street address', placeholder: '123 Main Street' },
-      { key: 'line2', label: 'Apartment, suite, unit', optional: true },
-      { key: 'town', label: 'City' },
-      { key: 'state', label: 'State', placeholder: 'NY', half: true },
-      { key: 'postcode', label: 'ZIP code', placeholder: '10001', half: true },
+      { key: 'line1', label: msg('Street address'), placeholder: '123 Main Street' },
+      { key: 'line2', label: msg('Apartment, suite, unit'), optional: true },
+      { key: 'town', label: msg('City') },
+      { key: 'state', label: msg('State'), placeholder: 'NY', half: true },
+      { key: 'postcode', label: msg('ZIP code'), placeholder: '10001', half: true },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), [v(p, 'town'), join(v(p, 'state'), v(p, 'postcode'))].filter(Boolean).join(', ')],
   },
   CA: {
     fields: [
-      { key: 'line1', label: 'Street address' },
-      { key: 'line2', label: 'Apartment, suite, unit', optional: true },
-      { key: 'town', label: 'City' },
-      { key: 'state', label: 'Province', placeholder: 'ON', half: true },
-      { key: 'postcode', label: 'Postal code', half: true },
+      { key: 'line1', label: msg('Street address') },
+      { key: 'line2', label: msg('Apartment, suite, unit'), optional: true },
+      { key: 'town', label: msg('City') },
+      { key: 'state', label: msg('Province'), placeholder: 'ON', half: true },
+      { key: 'postcode', label: msg('Postal code'), half: true },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), join(v(p, 'town'), v(p, 'state'), v(p, 'postcode').toUpperCase())],
   },
   AU: {
     fields: [
-      { key: 'line1', label: 'Street address' },
-      { key: 'line2', label: 'Address line 2', optional: true },
-      { key: 'town', label: 'Suburb' },
-      { key: 'state', label: 'State', placeholder: 'NSW', half: true },
-      { key: 'postcode', label: 'Postcode', half: true },
+      { key: 'line1', label: msg('Street address') },
+      { key: 'line2', label: msg('Address line 2'), optional: true },
+      { key: 'town', label: msg('Suburb') },
+      { key: 'state', label: msg('State'), placeholder: 'NSW', half: true },
+      { key: 'postcode', label: msg('Postcode'), half: true },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), join(v(p, 'town').toUpperCase(), v(p, 'state'), v(p, 'postcode'))],
   },
   IN: {
     fields: [
-      { key: 'line1', label: 'Building and street', placeholder: '12, MG Road' },
-      { key: 'line2', label: 'Area / locality', optional: true },
-      { key: 'town', label: 'City', half: true },
-      { key: 'postcode', label: 'PIN code', placeholder: '400001', half: true },
-      { key: 'state', label: 'State', placeholder: 'Maharashtra' },
+      { key: 'line1', label: msg('Building and street'), placeholder: '12, MG Road' },
+      { key: 'line2', label: msg('Area / locality'), optional: true },
+      { key: 'town', label: msg('City'), half: true },
+      { key: 'postcode', label: msg('PIN code'), placeholder: '400001', half: true },
+      { key: 'state', label: msg('State'), placeholder: 'Maharashtra' },
     ],
     lines: (p) => [v(p, 'line1'), v(p, 'line2'), [v(p, 'town'), v(p, 'postcode')].filter(Boolean).join(' - '), v(p, 'state')],
   },
 };
 // The rest of Europe writes the postcode before the town too.
 for (const code of ['ES', 'IT', 'NL', 'BE', 'CH', 'AT', 'PT', 'LU', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'SK', 'HU', 'GR', 'HR', 'SI', 'EE', 'LV', 'LT', 'RO', 'BG', 'IS', 'LI', 'MC']) {
-  FORMATS[code] ??= postcodeFirst('Street and number', '');
+  FORMATS[code] ??= postcodeFirst(msg('Street and number'), '');
 }
 
 /** Anywhere else: lines, town, region, postcode. */
 const GENERIC: AddressFormat = {
   fields: [
-    { key: 'line1', label: 'Address line 1' },
-    { key: 'line2', label: 'Address line 2', optional: true },
-    { key: 'town', label: 'Town / city' },
-    { key: 'state', label: 'Region / state', optional: true, half: true },
-    { key: 'postcode', label: 'Postcode', optional: true, half: true },
+    { key: 'line1', label: msg('Address line 1') },
+    { key: 'line2', label: msg('Address line 2'), optional: true },
+    { key: 'town', label: msg('Town / city') },
+    { key: 'state', label: msg('Region / state'), optional: true, half: true },
+    { key: 'postcode', label: msg('Postcode'), optional: true, half: true },
   ],
   lines: (p) => [v(p, 'line1'), v(p, 'line2'), v(p, 'town'), join(v(p, 'state'), v(p, 'postcode'))],
 };

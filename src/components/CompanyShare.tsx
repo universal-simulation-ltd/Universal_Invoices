@@ -32,6 +32,7 @@ import type { Company } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
 import { btnGhost, btnPrimary, card, checkboxCls, inputCls } from './ui';
+import { rich, tr, trn } from '../i18n/tr';
 
 // A link to a company — the owner's Share panel, what keeps links and copies
 // current, and the page a link opens. The crypto and the merging are in
@@ -92,8 +93,8 @@ async function getShare(supabase: Supabase, id: string): Promise<ShareRow | unde
 
 function tooLarge(message: string) {
   return /too_large/.test(message)
-    ? 'With its pictures this is over 5 MB — too big for a link. Leave out the catalogue, or use smaller pictures.'
-    : 'The link could not be saved. Try again in a moment.';
+    ? tr('With its pictures this is over 5 MB, too big for a link. Leave out the catalogue, or use smaller pictures.')
+    : tr('The link could not be saved. Try again in a moment.');
 }
 
 function payloadFor(company: Company, link: Pick<CompanyShareLink, 'catalogue' | 'clients'>): CompanySharePayload {
@@ -176,36 +177,26 @@ export function CompanySharePanel({ companyId }: { companyId: string }) {
 
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-800">
-      <h3 className="font-semibold text-slate-900 dark:text-slate-100">Share this company</h3>
-      {!signedIn ? (
-        <p className="text-slate-600 dark:text-slate-400">
-          Sign in with your Universal ID (top right) to get a link that lets someone else make documents from this company. Signed out, nothing leaves this browser.
-        </p>
-      ) : !link ? (
-        <>
-          <p className="text-slate-600 dark:text-slate-400">
-            A link that adds {company.name || 'this company'} to someone else’s Universal Invoices, so they can make documents from it — no account needed. Their documents stay on their device: you do not see them, and they do not see yours. The details follow your changes while the link lasts.
-          </p>
+      <h3 className="font-semibold text-slate-900 dark:text-slate-100">{tr('Share this company')}</h3>
+      {!signedIn ? (<p className="text-slate-600 dark:text-slate-400">{tr('Sign in with your Universal ID (top right) to get a link that lets someone else make documents from this company. Signed out, nothing leaves this browser.')}</p>) : !link ? (<>
+          <p className="text-slate-600 dark:text-slate-400">{tr('A link that adds {company} to someone else’s Universal Invoices, so they can make documents from it, with no account. Their documents stay on their device: you do not see them, and they do not see yours. The details follow your changes while the link lasts.', { company: company.name || tr('this company') })}</p>
           <div className="space-y-2 text-slate-700 dark:text-slate-300">
             <label className="flex items-start gap-2">
               <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={opts.catalogue} onChange={(e) => setOpts({ ...opts, catalogue: e.target.checked })} />
-              <span>
-                Include its catalogue ({counts.products} item{counts.products === 1 ? '' : 's'} sold by {company.name || 'this company'})
+              <span>{trn(counts.products, 'Include its catalogue ({n} item sold by {company})', 'Include its catalogue ({n} items sold by {company})', { company: company.name || tr('this company') })}
                 <span className="block text-xs text-slate-500 dark:text-slate-400">
-                  Only items ticked for this company under Sold by in Catalogue — never another company’s.
-                  {unlinkedCount > 0 && ` ${unlinkedCount} item${unlinkedCount === 1 ? ' is' : 's are'} for all your companies and ${unlinkedCount === 1 ? 'is' : 'are'} not sent: tick ${company.name || 'this company'} on ${unlinkedCount === 1 ? 'it' : 'them'} to send ${unlinkedCount === 1 ? 'it' : 'them'}.`}
+                  {tr('Only items ticked for this company under Sold by in Catalogue, never another company’s.')}
+                  {unlinkedCount > 0 && ` ${trn(unlinkedCount, '{n} item for all your companies is not sent: tick {company} on it to send it.', '{n} items for all your companies are not sent: tick {company} on them to send them.', { company: company.name || tr('this company') })}`}
                 </span>
               </span>
             </label>
             <label className="flex items-start gap-2">
               <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={opts.clients} onChange={(e) => setOpts({ ...opts, clients: e.target.checked })} />
-              <span>Include your clients ({counts.clients})</span>
+              <span>{tr('Include your clients ({clients})', { clients: counts.clients })}</span>
             </label>
             <label className="flex items-start gap-2">
               <input type="checkbox" className={`${checkboxCls} mt-0.5`} checked={opts.code} onChange={(e) => setOpts({ ...opts, code: e.target.checked })} />
-              <span>
-                Ask for a code as well
-                <span className="block text-xs text-slate-500 dark:text-slate-400">Send the code another way — a text or a call — so the link on its own opens nothing.</span>
+              <span>{rich('Ask for a code as well {span}', { span: <span className="block text-xs text-slate-500 dark:text-slate-400">{tr('Send the code another way, by text or a call, so the link on its own opens nothing.')}</span> })}
               </span>
             </label>
           </div>
@@ -222,31 +213,24 @@ export function CompanySharePanel({ companyId }: { companyId: string }) {
               })
             }
           >
-            {busy ? 'Making the link…' : 'Get a link'}
+            {busy ? tr('Making the link…') : tr('Get a link')}
           </button>
-        </>
-      ) : (
-        <>
+        </>) : (<>
           <div className="flex gap-2">
-            <input readOnly className={`${inputCls} text-xs`} value={url} onFocus={(e) => e.target.select()} aria-label="Link" />
+            <input readOnly className={`${inputCls} text-xs`} value={url} onFocus={(e) => e.target.select()} aria-label={tr('Link')} />
             <button type="button" className={btnGhost} onClick={() => copy('link', url)}>
-              {copied === 'link' ? 'Copied' : 'Copy'}
+              {copied === 'link' ? tr('Copied') : tr('Copy')}
             </button>
           </div>
-          {link.code && (
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-slate-600 dark:text-slate-400">Code</span>
+          {link.code && (<div className="flex flex-wrap items-center gap-3">
+              <span className="text-slate-600 dark:text-slate-400">{tr('Code')}</span>
               <span className="font-mono text-base font-semibold tracking-widest text-slate-900 dark:text-slate-100">{link.code}</span>
               <button type="button" className={btnGhost} onClick={() => copy('code', link.code!)}>
-                {copied === 'code' ? 'Copied' : 'Copy code'}
+                {copied === 'code' ? tr('Copied') : tr('Copy code')}
               </button>
-              <span className="w-full text-xs text-slate-500 dark:text-slate-400">Send it separately from the link. Without it, the link opens nothing.</span>
-            </div>
-          )}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Anyone with the link{link.code ? ' and the code' : ''} can add this company
-            {link.catalogue && link.clients ? ', its catalogue and your clients' : link.catalogue ? ' and its catalogue' : link.clients ? ' and your clients' : ''} and make documents from it. Changes you make here reach them by themselves. Their documents stay with them.
-          </p>
+              <span className="w-full text-xs text-slate-500 dark:text-slate-400">{tr('Send it separately from the link. Without it, the link opens nothing.')}</span>
+            </div>)}
+          <p className="text-xs text-slate-500 dark:text-slate-400">{link.code ? tr('Anyone with the link and the code can add this company and make documents from it.') : tr('Anyone with the link can add this company and make documents from it.')} {link.catalogue && link.clients ? tr('It comes with its catalogue and your clients.') : link.catalogue ? tr('It comes with its catalogue.') : link.clients ? tr('It comes with your clients.') : null} {tr('Changes you make here reach them by themselves. Their documents stay with them.')}</p>
           {keptError && <p className="text-red-700 dark:text-red-400">{keptError}</p>}
           <button
             type="button"
@@ -255,7 +239,7 @@ export function CompanySharePanel({ companyId }: { companyId: string }) {
             onClick={() =>
               run(async () => {
                 const { error: e } = await supabase.from('app_shares').delete().eq('id', link.id);
-                if (e) throw new Error('The link could not be removed. Try again in a moment.');
+                if (e) throw new Error(tr('The link could not be removed. Try again in a moment.'));
                 setSentStamp(link.id, null);
                 const now = useAppStore.getState().companies.find((c) => c.id === companyId) ?? company;
                 const rest = { ...now };
@@ -263,12 +247,9 @@ export function CompanySharePanel({ companyId }: { companyId: string }) {
                 await syncCompany(rest);
               })
             }
-          >
-            Stop sharing and delete the link
-          </button>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Whoever already added it keeps their copy and their documents; it just stops following your changes.</p>
-        </>
-      )}
+          >{tr('Stop sharing and delete the link')}</button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Whoever already added it keeps their copy and their documents; it just stops following your changes.')}</p>
+        </>)}
       {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
@@ -425,18 +406,16 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
   }, [supabase, id, user?.id]);
 
   const open = (
-    <button type="button" className={btnPrimary} onClick={onDone}>
-      Open Universal Invoices
-    </button>
+    <button type="button" className={btnPrimary} onClick={onDone}>{tr('Open Universal Invoices')}</button>
   );
   const box = (children: ReactNode) => <div className={`${card} mx-auto max-w-xl space-y-4 text-sm text-slate-700 dark:text-slate-300`}>{children}</div>;
 
-  if (landing.state === 'loading') return <p className="py-10 text-center text-sm text-slate-500">Opening the link…</p>;
+  if (landing.state === 'loading') return <p className="py-10 text-center text-sm text-slate-500">{tr('Opening the link…')}</p>;
   if (landing.state === 'none') {
     return box(
       <>
-        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{landing.why === 'missing' ? 'This link is not complete' : 'This company is no longer shared'}</h1>
-        <p>{landing.why === 'missing' ? 'Part of the link is missing — the bit after the #. Ask for it again, and copy all of it.' : 'Ask whoever sent it for a new link.'}</p>
+        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{landing.why === 'missing' ? tr('This link is not complete') : tr('This company is no longer shared')}</h1>
+        <p>{landing.why === 'missing' ? tr('Part of the link is missing, the bit after the #. Ask for it again, and copy all of it.') : tr('Ask whoever sent it for a new link.')}</p>
         {open}
       </>,
     );
@@ -444,8 +423,8 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
   if (landing.state === 'own') {
     return box(
       <>
-        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">This is your own company’s link</h1>
-        <p>Send it to whoever should make documents for this company. Stop sharing it from the company in Your companies.</p>
+        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{tr('This is your own company’s link')}</h1>
+        <p>{tr('Send it to whoever should make documents for this company. Stop sharing it from the company in Your companies.')}</p>
         {open}
       </>,
     );
@@ -461,7 +440,7 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
           setLanding({ state: 'ready', payload, key, updatedAt: landing.updatedAt });
         } catch (e) {
           await new Promise((r) => setTimeout(r, 800));
-          setError(e instanceof WrongKey ? 'That code does not match this link. Check it with whoever sent it.' : e instanceof Error ? e.message : String(e));
+          setError(e instanceof WrongKey ? tr('That code does not match this link. Check it with whoever sent it.') : e instanceof Error ? e.message : String(e));
         } finally {
           setBusy(false);
         }
@@ -469,8 +448,8 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
     };
     return box(
       <>
-        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">Someone shared a company with you</h1>
-        <p>Type the code they sent you with it — 8 letters and numbers.</p>
+        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{tr('Someone shared a company with you')}</h1>
+        <p>{tr('Type the code they sent you with it: 8 letters and numbers.')}</p>
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
@@ -486,10 +465,10 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            aria-label="Code"
+            aria-label={tr('Code')}
           />
           <button type="submit" className={btnPrimary} disabled={busy || normCode(code).length !== 8}>
-            {busy ? 'Checking…' : 'Open'}
+            {busy ? tr('Checking…') : tr('Open')}
           </button>
         </form>
         {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
@@ -502,8 +481,8 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
   if (already) {
     return box(
       <>
-        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{already.name} is already in your companies</h1>
-        <p>Its details follow the link by themselves.</p>
+        <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{tr('{name} is already in your companies', { name: already.name })}</h1>
+        <p>{tr('Its details follow the link by themselves.')}</p>
         <button
           type="button"
           className={btnPrimary}
@@ -511,44 +490,38 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
             setActive(already.id);
             onDone();
           }}
-        >
-          Make documents from it
-        </button>
+        >{tr('Make documents from it')}</button>
       </>,
     );
   }
   const tag = normInitials(initials);
   const sample = Object.values(c.numbering)[0]?.pattern;
   const extras = [
-    payload.products.length ? `its catalogue (${payload.products.length} item${payload.products.length === 1 ? '' : 's'})` : '',
-    payload.clients.length ? `${payload.clients.length} client${payload.clients.length === 1 ? '' : 's'}` : '',
+    payload.products.length ? trn(payload.products.length, 'its catalogue ({n} item)', 'its catalogue ({n} items)') : '',
+    payload.clients.length ? trn(payload.clients.length, '{n} client', '{n} clients') : '',
   ].filter(Boolean);
   return box(
     <>
-      <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">A company shared with you</h1>
+      <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">{tr('A company shared with you')}</h1>
       {/* The company on offer, as it will arrive: a record, so the suite's
           Key box (BRANDING.md → Boxes, C), its tab saying what it is; mt-2
           clears the tab from the heading. */}
       <div className="u-box u-box--key mt-2 flex items-center gap-4 border-slate-200 bg-white px-3 pb-3 pt-5 dark:border-slate-800 dark:bg-slate-900">
-        <span className="u-box__key">Company</span>
+        <span className="u-box__key">{tr('Company')}</span>
         {c.logo ? <img src={c.logo.dataUrl} alt="" className="h-12 w-20 shrink-0 object-contain" /> : null}
         <div className="min-w-0">
           <div className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</div>
           <div className="truncate text-slate-500 dark:text-slate-400">{c.address.filter(Boolean).join(', ')}</div>
         </div>
       </div>
+      <p>{tr('Add it to your companies to make quotes, invoices and other documents from it. Its details follow the owner’s changes while they share it.')}{extras.length > 0 && ` ${tr('It comes with: {extras}.', { extras: extras.join(', ') })}`}</p>
       <p>
-        Add it to your companies to make quotes, invoices and other documents from it{extras.length ? `, with ${extras.join(' and ')}` : ''}. Its details follow the owner’s changes while they share it.
-      </p>
-      <p>
-        <span className="font-semibold">Your documents stay with you</span> — in this browser{signedIn ? ' and on your Universal ID' : ''}. {c.name} does not see them, and you do not see theirs.
-      </p>
+        <span className="font-semibold">{signedIn ? tr('Your documents stay with you, in this browser and on your Universal ID.') : tr('Your documents stay with you, in this browser.')}</span>{' '}
+        {tr('{name} does not see them, and you do not see theirs.', { name: c.name })}</p>
       <label className="block space-y-1">
-        <span className="block font-medium text-slate-900 dark:text-slate-100">Your initials</span>
-        <input className={`${inputCls} max-w-[8rem] uppercase`} value={initials} onChange={(e) => setInitials(e.target.value)} maxLength={6} placeholder="e.g. BS" autoComplete="off" />
-        <span className="block text-xs text-slate-500 dark:text-slate-400">
-          Added to the end of your numbers{sample && tag ? ` (${sample}-${tag})` : ''}, so they never match {c.name}’s own. Your numbering starts at 1.
-        </span>
+        <span className="block font-medium text-slate-900 dark:text-slate-100">{tr('Your initials')}</span>
+        <input className={`${inputCls} max-w-[8rem] uppercase`} value={initials} onChange={(e) => setInitials(e.target.value)} maxLength={6} placeholder={tr('e.g. BS')} autoComplete="off" />
+        <span className="block text-xs text-slate-500 dark:text-slate-400">{tr('Added to the end of your numbers, so they never match {name}’s own. Your numbering starts at 1.', { name: c.name })}{sample && tag ? ` (${sample}-${tag})` : ''}</span>
       </label>
       <div className="flex flex-wrap gap-2">
         <button
@@ -567,7 +540,7 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
                   clients: incomingRows(s.clients, payload.clients, new Set()),
                 });
                 setActive(company.id);
-                useAppStore.setState({ notice: `${company.name} is in your companies and active: new documents come from it.` });
+                useAppStore.setState({ notice: tr('{name} is in your companies and active: new documents come from it.', { name: company.name }) });
                 onDone();
               } catch (e) {
                 setError(e instanceof Error ? e.message : String(e));
@@ -576,11 +549,9 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
             })();
           }}
         >
-          {busy ? 'Adding…' : 'Add to my companies'}
+          {busy ? tr('Adding…') : tr('Add to my companies')}
         </button>
-        <button type="button" className={btnGhost} onClick={onDone}>
-          Not now
-        </button>
+        <button type="button" className={btnGhost} onClick={onDone}>{tr('Not now')}</button>
       </div>
       {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
     </>,

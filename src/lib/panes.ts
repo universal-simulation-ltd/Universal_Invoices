@@ -1,3 +1,5 @@
+import { msg } from '../i18n/tr';
+
 /**
  * The document editor's three views, as tabs on every screen (James,
  * 2026-11-30: "On desktop copy the format of mobile to have tabs on document
@@ -15,9 +17,9 @@
 export type Pane = 'live' | 'classic' | 'preview';
 
 export const PANES: readonly { value: Pane; label: string }[] = [
-  { value: 'live', label: 'Live edit' },
-  { value: 'classic', label: 'Classic editor' },
-  { value: 'preview', label: 'PDF preview' },
+  { value: 'live', label: msg('Live edit') },
+  { value: 'classic', label: msg('Classic editor') },
+  { value: 'preview', label: msg('PDF preview') },
 ];
 
 export const PANE_IDS: readonly Pane[] = PANES.map((p) => p.value);

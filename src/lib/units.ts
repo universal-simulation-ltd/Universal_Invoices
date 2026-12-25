@@ -6,6 +6,7 @@
 // written in either language ("unité", "days") is recognised as its unit.
 
 import type { BusinessDocLanguage } from './types';
+import { locale } from '../i18n/tr';
 
 interface Unit {
   key: string;
@@ -39,9 +40,11 @@ export function unitOf(written: string): Unit | undefined {
   return written.trim() ? BY_NAME.get(fold(written)) : undefined;
 }
 
-/** How the list shows a unit: "day(s)", "person / people". */
+/** How the list shows a unit: "day(s)", "person / people". French in French; a
+ *  unit prints in English or French, so every other language shows the English. */
 export function unitLabel(u: Unit): string {
-  const [one, many] = u.en;
+  const [one, many] = locale() === 'fr' ? u.fr : u.en;
+  if (one === many) return one;
   return many === `${one}s` ? `${one}(s)` : `${one} / ${many}`;
 }
 

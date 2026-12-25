@@ -2,6 +2,7 @@ import { TabOrderList } from '@unisim/sdk';
 import { MAIN_TAB, tabLabel } from '../lib/tabs';
 import { useInvoicesSettings } from '../stores/invoicesSettings';
 import type { Tab } from '../stores/appStore';
+import { tr } from '../i18n/tr';
 
 /**
  * Tune this app ▸ Tab order: the order the tab bar takes from a drag, for
@@ -25,7 +26,7 @@ export default function TabOrderPreference({ order, onOrder }: { order: Tab[]; o
       className="py-2"
       order={order}
       onChange={onOrder}
-      label={tabLabel}
+      label={(t) => tr(tabLabel(t))}
       hidden={(tab) => hidden.includes(tab)}
       canHide={(tab) => tab !== MAIN_TAB}
       onHiddenChange={(tab, hide, next) =>
@@ -35,7 +36,7 @@ export default function TabOrderPreference({ order, onOrder }: { order: Tab[]; o
         })
       }
       // The SDK's line speaks of a Tune tab on the bar; Invoices' Tune is in the header.
-      note={`Drag a tab along the bar, or move it here. The eye hides or shows a tab; ${tabLabel(MAIN_TAB)} always shows.`}
+      note={tr('Drag a tab along the bar, or move it here. The eye hides or shows a tab; {tab} always shows.', { tab: tr(tabLabel(MAIN_TAB)) })}
     />
   );
 }

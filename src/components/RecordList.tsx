@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SelectCheckbox, SelectionBar, useSelection } from '@unisim/sdk';
 import type { Target } from '../lib/arrange';
 import { DragHandle, DropLine, useArrangeDrag } from './arrange';
-import { BinIcon, CheckIcon, EmptyState, ExampleChip, Key, PlusIcon, SyncedChip, btnDanger, plural, btnGhost, btnPrimary, card, confirmAction, exampleBorder, liveBorder, orbitCard, plainBorder } from './ui';
+import { BinIcon, CheckIcon, EmptyState, ExampleChip, Key, PlusIcon, SyncedChip, btnDanger, btnGhost, btnPrimary, card, confirmAction, exampleBorder, liveBorder, orbitCard, plainBorder } from './ui';
+import { tr, trn } from '../i18n/tr';
+import { NOUNS, type Noun } from '../i18n/names';
 
 /**
  * The shape the Clients, Catalogue and Companies tabs share: a list, one row
@@ -49,7 +51,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
 }: {
   rows: T[];
   make: () => T;
-  noun: string;
+  noun: Noun;
   emptyText: ReactNode;
   summary: (row: T) => ReactNode;
   form: (draft: T, set: (patch: Partial<T>) => void) => ReactNode;
@@ -140,7 +142,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
   const carried = (id: string) => drag !== null && (drag.id === id || (carrying > 1 && sel.has(id)));
   const lineAt = (parent: string | null, before: string | null) =>
     drag?.target && drag.target.parent === parent && drag.target.before === before ? (
-      <DropLine label={carrying > 1 ? `${carrying} ${plural(noun)}` : undefined} />
+      <DropLine label={carrying > 1 ? trn(carrying, '{n} product', '{n} products') : undefined} />
     ) : null;
 
   useEffect(() => {
@@ -153,11 +155,8 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
 
   const editor = (d: T) => (
     <div className={`${card} ring-2 ring-orange-200 dark:ring-orange-900`}>
-      {d.example && (
-        <p className="mb-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-          <ExampleChip /> This is the example. It goes as soon as you add one of your own.
-        </p>
-      )}
+      {d.example && (<p className="mb-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+          <ExampleChip />{' '}{tr('This is the example. It goes as soon as you add one of your own.')}</p>)}
       {form(d, (patch) => setDraft({ ...d, ...patch }))}
       {/* Pinned to the foot of the screen while a long form (a company) scrolls
           past — above the phone's docked section tabs (--u-dock-space). */}
@@ -173,41 +172,29 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
         >
           <Key>
             <CheckIcon />
-          </Key>
-          Save
-        </button>
-        <button type="button" className={btnGhost} onClick={() => setDraft(null)}>
-          Cancel
-        </button>
-        {!isNew && onDuplicate && (
-          <button
+          </Key>{tr('Save')}</button>
+        <button type="button" className={btnGhost} onClick={() => setDraft(null)}>{tr('Cancel')}</button>
+        {!isNew && onDuplicate && (<button
             type="button"
             className={btnGhost}
             onClick={async () => {
               const copy = await onDuplicate(d);
               if (copy) setDraft(prepare(structuredClone(copy)));
             }}
-          >
-            Duplicate
-          </button>
-        )}
+          >{tr('Duplicate')}</button>)}
         {!isNew && editorActions?.(d)}
-        {!isNew && (
-          <button
+        {!isNew && (<button
             type="button"
             className={`${btnDanger} ml-auto`}
             onClick={async () => {
-              if (!confirmAction(deleteWarning?.(d) ?? `Delete this ${noun}? This cannot be undone.`)) return;
+              if (!confirmAction(deleteWarning?.(d) ?? tr(NOUNS[noun].remove))) return;
               await onDelete([d.id]);
               setDraft(null);
             }}
           >
             <Key>
               <BinIcon />
-            </Key>
-            Delete
-          </button>
-        )}
+            </Key>{tr('Delete')}</button>)}
       </div>
     </div>
   );
@@ -224,9 +211,9 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
         data-parent={parent ?? ''}
         data-top={tree && parent === null ? row.id : undefined}
       >
-        {tree && <DragHandle label={`Move this ${noun}`} disabled={still} {...handle(row.id, 'item')} />}
+        {tree && <DragHandle label={tr(NOUNS[noun].move)} disabled={still} {...handle(row.id, 'item')} />}
         <div className={`flex items-center ${tree ? '' : 'pl-1'}`}>
-          <SelectCheckbox checked={sel.has(row.id)} onChange={() => sel.toggle(row.id)} label={`Select this ${noun}`} />
+          <SelectCheckbox checked={sel.has(row.id)} onChange={() => sel.toggle(row.id)} label={tr(NOUNS[noun].select)} />
         </div>
         <button
           type="button"
@@ -256,14 +243,10 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
           // tick box and the aside stay beside it, outside the button.
           className={`${orbitCard} ${row.example ? exampleBorder : live?.(row) ? liveBorder : plainBorder} ${dropOn === row.id ? 'ring-2 ring-orange-400' : ''} min-w-0 flex-1 text-left disabled:opacity-60`}
         >
-          {row.example || live?.(row) ? (
-            <div className="flex items-start gap-3">
+          {row.example || live?.(row) ? (<div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">{summary(row)}</div>
               {row.example ? <ExampleChip /> : <SyncedChip />}
-            </div>
-          ) : (
-            summary(row)
-          )}
+            </div>) : (summary(row))}
         </button>
         {aside && <div className="flex w-24 shrink-0 items-center justify-end">{aside(row)}</div>}
       </div>
@@ -278,8 +261,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
     >
       <Key>
         <PlusIcon />
-      </Key>
-      Add a {noun}
+      </Key>{tr(NOUNS[noun].add)}
     </button>
   );
 
@@ -290,26 +272,17 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
           {!addBelow && addButton}
           {toolbar}
         </div>
-        {!draft && <SelectionBar sel={sel} total={rows.length} noun={noun} onDelete={onDelete} onExport={onExport} extra={selectionActions?.([...sel.selected], sel.clear)} />}
+        {!draft && <SelectionBar sel={sel} total={rows.length} noun={{ one: tr(NOUNS[noun].one), other: tr(NOUNS[noun].many) }} onDelete={onDelete} onExport={onExport} extra={selectionActions?.([...sel.selected], sel.clear)} />}
       </div>
       {!addBelow && isNew && draft && editor(draft)}
       {!addBelow && adding}
-      {rows.length === 0 && !draft && !adding && (
-        <EmptyState
-          title={`No ${plural(noun)} yet`}
-          action={
-            onExample && (
-              <button type="button" className={btnGhost} onClick={onExample}>
-                See an example
-              </button>
-            )
-          }
+      {rows.length === 0 && !draft && !adding && (<EmptyState
+          title={tr(NOUNS[noun].none)}
+          action={onExample && (<button type="button" className={btnGhost} onClick={onExample}>{tr('See an example')}</button>)}
         >
           {emptyText}
-        </EmptyState>
-      )}
-      {tree
-        ? tree.map((node) => {
+        </EmptyState>)}
+      {tree ? tree.map((node) => {
             if (node.kind === 'row') {
               return (
                 <div key={node.row.id} className="space-y-3">
@@ -332,12 +305,12 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                     data-id={node.id}
                     className={`flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-2 py-2 dark:border-slate-800 dark:bg-slate-900/60 ${into ? 'ring-2 ring-orange-400' : ''}`}
                   >
-                    <DragHandle label="Move this folder" disabled={still} {...handle(node.id, 'folder')} />
+                    <DragHandle label={tr('Move this folder')} disabled={still} {...handle(node.id, 'folder')} />
                     <button
                       type="button"
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
                       aria-expanded={open}
-                      aria-label={open ? 'Fold this folder' : 'Open this folder'}
+                      aria-label={open ? tr('Fold this folder') : tr('Open this folder')}
                       onClick={() => toggleFolder(node.id)}
                     >
                       <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
@@ -357,24 +330,18 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                       );
                     })}
                     {shown.length > 0 && shown[shown.length - 1] === node.rows[node.rows.length - 1] && lineAt(node.id, null)}
-                    {!node.rows.length && (
-                      // An empty folder: the Viewfinder with nothing in frame
-                      // (BRANDING.md → Boxes, D · empty), its leading corner
-                      // lighting while rows are dragged over it.
-                      <div
+                    {!node.rows.length && (<div
                         data-drop="into"
                         data-id={node.id}
                         className={`u-box u-box--frame u-box--row px-4 py-3 text-left text-sm text-slate-500 dark:text-slate-400 ${into ? 'bg-orange-50 dark:bg-orange-950/30' : 'u-box--empty'}`}
                       >
-                        {into && carrying > 1 ? `Drop ${carrying} ${plural(noun)} here.` : `Empty. Drag ${plural(noun)} here by their handle.`}
-                      </div>
-                    )}
+                        {into && carrying > 1 ? trn(carrying, 'Drop {n} product here.', 'Drop {n} products here.') : tr('Empty. Drag products here by their handle.')}
+                      </div>)}
                   </div>
                 </div>
               </div>
             );
-          })
-        : rows.map((row) => rowView(row, null))}
+          }) : rows.map((row) => rowView(row, null))}
       {tree && lineAt(null, null)}
       {addBelow && (isNew && draft ? editor(draft) : adding || <div>{addButton}</div>)}
     </div>

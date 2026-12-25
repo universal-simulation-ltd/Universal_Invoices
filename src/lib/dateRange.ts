@@ -2,8 +2,8 @@
 // date also, maybe a calendar icon attached to the search box"). A range is
 // two ISO dates, either end open; a document is in it by its own date. Pure.
 
-import { formatDate } from '@unisim/doc';
 import { todayIso } from './numbering';
+import { msg, showDate, tr } from '../i18n/tr';
 
 export interface DateRange {
   /** First day in, YYYY-MM-DD. */
@@ -14,10 +14,10 @@ export interface DateRange {
 
 export type DatePreset = 'this-month' | 'last-month' | 'this-year' | 'last-year';
 export const DATE_PRESETS: { value: DatePreset; label: string }[] = [
-  { value: 'this-month', label: 'This month' },
-  { value: 'last-month', label: 'Last month' },
-  { value: 'this-year', label: 'This year' },
-  { value: 'last-year', label: 'Last year' },
+  { value: 'this-month', label: msg('This month') },
+  { value: 'last-month', label: msg('Last month') },
+  { value: 'this-year', label: msg('This year') },
+  { value: 'last-year', label: msg('Last year') },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -59,10 +59,10 @@ export function inRange(date: string, { from, to }: DateRange): boolean {
 /** "This month", "1 Oct 2026 – 15 Oct 2026", "From 1 Oct 2026", "Until 15 Oct 2026". */
 export function rangeLabel(range: DateRange, today = todayIso()): string {
   const preset = presetOf(range, today);
-  if (preset) return DATE_PRESETS.find((p) => p.value === preset)!.label;
+  if (preset) return tr(DATE_PRESETS.find((p) => p.value === preset)!.label);
   const { from, to } = range;
-  if (from && to) return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
-  if (from) return `From ${formatDate(from)}`;
-  if (to) return `Until ${formatDate(to)}`;
-  return 'Any date';
+  if (from && to) return from === to ? showDate(from) : `${showDate(from)} – ${showDate(to)}`;
+  if (from) return tr('From {date}', { date: showDate(from) });
+  if (to) return tr('Until {date}', { date: showDate(to) });
+  return tr('Any date');
 }

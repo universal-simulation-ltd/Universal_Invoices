@@ -1,13 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import { ChipToggle, SelectCheckbox, SelectionBar, useDefaultView, useScrollHint, useSelection, type ListSelection } from '@unisim/sdk';
-import { computeTotals, formatDate, formatMoney, wantsDecimals } from '@unisim/doc';
+import { computeTotals, formatMoney, wantsDecimals } from '@unisim/doc';
 import { creditedState, isOverdue } from '../lib/owed';
 import { groupByJourney } from '../lib/journey';
 import { inRange, isSet, rangeLabel, type DateRange } from '../lib/dateRange';
 import { DateFilterButton, DateFilterChip } from './DateFilter';
 import { DOCUMENTS_VIEWS, DOCUMENTS_VIEW_VALUES, type DocumentsView as DocumentsViewKind } from '../lib/tabs';
 import { useShownKinds } from './shownKinds';
-import { KIND_NAMES, kindPlural, type InvoiceDoc } from '../lib/types';
+import type { InvoiceDoc } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
 import CompanySwitcher from './CompanySwitcher';
@@ -15,6 +15,8 @@ import ImportPdfButton from './ImportPdfButton';
 import NewDocumentButton from './NewDocumentButton';
 import { saveSpreadsheet } from './exportSheet';
 import { EmptyState, ExampleChip, btnGhost, exampleBorder, inputCls, plainBorder } from './ui';
+import { inSentence, rich, showDate, tr, trn } from '../i18n/tr';
+import { NONE_OF_KIND, kindName } from '../i18n/names';
 
 
 function total(doc: InvoiceDoc): string {
@@ -43,12 +45,12 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
   const documents = useAppStore((s) => s.documents);
   const credited = d.kind === 'invoice' ? creditedState(d, documents) : 'none';
   // Paid in full (James, 2026-12-21: "add a paid mark"), as the PDF's stamp says.
-  const paid = d.paid && (d.kind === 'invoice' || d.kind === 'proforma') ? <RowTag tone="paid">Paid</RowTag> : null;
+  const paid = d.paid && (d.kind === 'invoice' || d.kind === 'proforma') ? <RowTag tone="paid">{tr('Paid')}</RowTag> : null;
   const tags = (
     <>
       {paid}
-      {credited !== 'none' && <RowTag>{credited === 'full' ? 'Credited' : 'Part credited'}</RowTag>}
-      {isOverdue(d, documents) && <RowTag tone="late">Overdue</RowTag>}
+      {credited !== 'none' && <RowTag>{credited === 'full' ? tr('Credited') : tr('Part credited')}</RowTag>}
+      {isOverdue(d, documents) && <RowTag tone="late">{tr('Overdue')}</RowTag>}
     </>
   );
   return (
@@ -57,7 +59,7 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
     // button; the example keeps its dashed orange border on the box.
     <li className="flex items-center gap-3">
       <div className="flex items-center self-stretch pl-1">
-        <SelectCheckbox checked={sel.has(d.id)} onChange={() => sel.toggle(d.id)} label={`Select ${d.number}`} />
+        <SelectCheckbox checked={sel.has(d.id)} onChange={() => sel.toggle(d.id)} label={tr('Select {number}', { number: d.number })} />
       </div>
       <button
         type="button"
@@ -66,21 +68,17 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
           d.example ? exampleBorder : plainBorder
         } ${inJourney ? 'py-2 sm:grid-cols-[7rem_minmax(0,1fr)_6rem_7rem]' : 'py-3 sm:grid-cols-[8rem_minmax(0,1fr)_6rem_7rem]'}`}
       >
-        <span className="text-xs font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-400">{KIND_NAMES[d.kind]}</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-400">{kindName(d.kind)}</span>
         {/* On a phone: kind and date, then the client across, then the total. */}
-        <span className="justify-self-end text-sm text-slate-600 sm:order-3 sm:justify-self-auto dark:text-slate-400">{formatDate(d.date)}</span>
-        {inJourney ? (
-          // On a phone the number and total share a line: the header has the client.
-          <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700 sm:order-2 dark:text-slate-300">
+        <span className="justify-self-end text-sm text-slate-600 sm:order-3 sm:justify-self-auto dark:text-slate-400">{showDate(d.date)}</span>
+        {inJourney ? (<span className="flex min-w-0 items-center gap-2 text-sm text-slate-700 sm:order-2 dark:text-slate-300">
             <span className="truncate">{d.number}</span>
             {/* Folded, a project shows only its newest document: say so (James, 2026-12-21: "make it clear that the one document showing in a group is 'Most recent'"). */}
-            {latest && <RowTag>Most recent</RowTag>}
+            {latest && <RowTag>{tr('Most recent')}</RowTag>}
             {tags}
-          </span>
-        ) : (
-          <span className="col-span-2 min-w-0 sm:order-2 sm:col-span-1">
+          </span>) : (<span className="col-span-2 min-w-0 sm:order-2 sm:col-span-1">
             <span className="flex items-center gap-2">
-              <span className="truncate font-medium text-slate-900 dark:text-slate-100">{d.client.name || 'No client yet'}</span>
+              <span className="truncate font-medium text-slate-900 dark:text-slate-100">{d.client.name || tr('No client yet')}</span>
               {d.example && <ExampleChip />}
               {tags}
             </span>
@@ -88,8 +86,7 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
               {d.number}
               {d.subject ? ` · ${d.subject}` : ''}
             </span>
-          </span>
-        )}
+          </span>)}
         <span className={`tabular text-right text-sm font-semibold text-slate-900 sm:order-4 sm:col-span-1 dark:text-slate-100 ${inJourney ? '' : 'col-span-2'}`}>{total(d)}</span>
       </button>
     </li>
@@ -118,7 +115,7 @@ function JourneyGroup({ docs, sel, open, folded, onToggle }: { docs: InvoiceDoc[
           <SelectCheckbox
             checked={all}
             onChange={() => docs.filter((d) => sel.has(d.id) === all).forEach((d) => sel.toggle(d.id))}
-            label={`Select the ${docs.length} documents for ${newest.client.name || 'this client'}`}
+            label={trn(docs.length, 'Select {n} document for {client}', 'Select the {n} documents for {client}', { client: newest.client.name || tr('this client') })}
           />
         </div>
         <button
@@ -134,13 +131,13 @@ function JourneyGroup({ docs, sel, open, folded, onToggle }: { docs: InvoiceDoc[
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`shrink-0 text-slate-500 transition-transform dark:text-slate-400 ${folded ? '-rotate-90' : ''}`}>
                 <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span className="truncate font-medium text-slate-900 dark:text-slate-100">{newest.client.name || 'No client yet'}</span>
+              <span className="truncate font-medium text-slate-900 dark:text-slate-100">{newest.client.name || tr('No client yet')}</span>
               {newest.example && <ExampleChip />}
             </span>
             {newest.subject && <span className="block truncate pl-5 text-xs text-slate-500 dark:text-slate-400">{newest.subject}</span>}
           </span>
           <span className="shrink-0 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
-            {folded ? `Project · show all ${docs.length}` : `Project · ${docs.length} documents`}
+            {folded ? tr('Project: show all {n}', { n: docs.length }) : trn(docs.length, 'Project: {n} document', 'Project: {n} documents')}
           </span>
         </button>
       </div>
@@ -149,16 +146,14 @@ function JourneyGroup({ docs, sel, open, folded, onToggle }: { docs: InvoiceDoc[
           <DocRow key={d.id} d={d} sel={sel} open={open} inJourney latest={folded} />
         ))}
         {/* ...and that there is more under it, with a way in (James, 2026-12-21: "it's not obvious you can open the group and it's not just 1 item"). */}
-        {folded && (
-          <li>
+        {folded && (<li>
             <button type="button" onClick={onToggle} aria-expanded={false} aria-controls={body} className="flex items-center gap-1.5 px-1 py-0.5 text-xs font-medium text-orange-700 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300">
               <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden className="shrink-0">
                 <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              {docs.length === 2 ? '1 earlier document in this project' : `${docs.length - 1} earlier documents in this project`}
+              {trn(docs.length - 1, '{n} earlier document in this project', '{n} earlier documents in this project')}
             </button>
-          </li>
-        )}
+          </li>)}
       </ul>
     </li>
   );
@@ -263,16 +258,10 @@ export default function DocumentsView() {
         {/* The example lives here, not in the menu (James, 2026-10-30): offered
             while nothing is saved, gone once there is something of your own. */}
         <EmptyState
-          title="No documents yet"
-          action={
-            <button type="button" className={btnGhost} onClick={() => void loadExample('documents')}>
-              See an example
-            </button>
-          }
+          title={tr('No documents yet')}
+          action={<button type="button" className={btnGhost} onClick={() => void loadExample('documents')}>{tr('See an example')}</button>}
         >
-          {mine.length
-            ? 'Start with an estimate or a quote from New document — or Import document to bring in one made elsewhere. Each document shows its project, from estimate to delivery note.'
-            : 'Your company’s name, address, logo and bank details go on every document — the first new document asks for them. Everything stays in this browser; sign in, and your company’s details come with you.'}
+          {mine.length ? tr('Start with an estimate or a quote from New document, or use Import document to bring in one made elsewhere. Each document shows its project, from estimate to delivery note.') : tr('Your company’s name, address, logo and bank details go on every document: the first new document asks for them. Everything stays in this browser; sign in, and your company’s details come with you.')}
         </EmptyState>
       </div>
     );
@@ -285,7 +274,7 @@ export default function DocumentsView() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-6">
       <nav
         ref={hint.ref}
-        aria-label="Kinds of document"
+        aria-label={tr('Kinds of document')}
         style={hint.style}
         className={`u-tabs ${hint.className} md:flex-col md:self-start md:overflow-visible`}
       >
@@ -296,7 +285,7 @@ export default function DocumentsView() {
             <button
               key={v.value}
               type="button"
-              {...shows.buttonProps(v.value, v.label)}
+              {...shows.buttonProps(v.value, tr(v.label))}
               onClick={() => {
                 shows.tap(v.value);
                 setKind(v.value);
@@ -304,7 +293,7 @@ export default function DocumentsView() {
               aria-current={on ? 'true' : undefined}
               className="u-tab justify-between gap-3"
             >
-              <span className="whitespace-nowrap">{v.label}</span>
+              <span className="whitespace-nowrap">{tr(v.label)}</span>
               <span className={`tabular text-xs ${on ? '' : 'opacity-75'}`}>{counts[v.value] ?? 0}</span>
             </button>
           );
@@ -315,23 +304,20 @@ export default function DocumentsView() {
         <div className="flex flex-wrap items-center gap-2">
           {newButton}
           <div className="relative order-last w-full sm:order-none sm:w-auto sm:min-w-[12rem] sm:max-w-xs sm:flex-1">
-            <input className={`${inputCls} pr-10`} placeholder="Search number, client, subject" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+            <input className={`${inputCls} pr-10`} placeholder={tr('Search number, client, subject')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr('Search')} />
             <DateFilterButton range={dates} onChange={setDates} />
           </div>
           <span className="order-last sm:order-none">
             <DateFilterChip range={dates} onClear={() => setDates({})} />
           </span>
-          {canBeLate && (overdue.size > 0 || onlyLate) && (
-            <ChipToggle className="order-last sm:order-none" selected={onlyLate} onClick={() => setLate((l) => !l)}>
-              Overdue <span className="tabular">{overdue.size}</span>
-            </ChipToggle>
-          )}
+          {canBeLate && (overdue.size > 0 || onlyLate) && (<ChipToggle className="order-last sm:order-none" selected={onlyLate} onClick={() => setLate((l) => !l)}>{rich('Overdue {span}', { span: <span className="tabular">{overdue.size}</span> })}
+            </ChipToggle>)}
           {from}
           <div className="ml-auto">
             <SelectionBar
               sel={sel}
               total={rows.length}
-              noun="document"
+              noun={{ one: tr('document'), other: tr('documents') }}
               onDelete={(ids) => deleteMany('documents', ids)}
               onExport={(ids) => saveSpreadsheet('documents', ids)}
               // A copy with a new number — what "Make… → A copy" was in the editor
@@ -350,19 +336,9 @@ export default function DocumentsView() {
                 <DocRow key={g[0].id} d={g[0]} sel={sel} open={open} />
               ),
             )}
-            {rows.length === 0 && (
-              // Nothing in this view: an empty Viewfinder (BRANDING.md →
-              // Boxes, D · empty), all four corners muted.
-              <li className="u-box u-box--frame u-box--empty bg-white text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
-                {filtering
-                  ? onlyLate
-                    ? 'Nothing overdue here.'
-                    : isSet(dates) && !query.trim()
-                    ? `Nothing dated ${rangeLabel(dates)}.`.replace(/dated (This|Last|From|Until) /, (m) => m.toLowerCase())
-                    : 'Nothing matches.'
-                  : `No ${kind === 'all' ? 'documents' : kindPlural(kind).toLowerCase()}${mine.length > 1 && fromCompany && !showOthers ? ` from ${fromCompany.name}` : ''} yet.`}
-              </li>
-            )}
+            {rows.length === 0 && (<li className="u-box u-box--frame u-box--empty bg-white text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                {filtering ? onlyLate ? tr('Nothing overdue here.') : isSet(dates) && !query.trim() ? tr('Nothing dated {range}.', { range: inSentence(rangeLabel(dates)) }) : tr('Nothing matches.') : mine.length > 1 && fromCompany && !showOthers ? tr('Nothing here from {company} yet.', { company: fromCompany.name }) : tr(NONE_OF_KIND[kind])}
+              </li>)}
           </ul>
         </div>
       </div>

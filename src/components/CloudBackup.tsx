@@ -3,6 +3,7 @@ import { useTwoStepDue, useUniversal, useUser } from '@unisim/sdk';
 import { CLOUD_PRODUCT, CLOUD_TABLE, mergeCloud, pack, unpack } from '../lib/cloud';
 import { readTombstones, writeTombstones } from '../lib/deletions';
 import { useAppStore } from '../stores/appStore';
+import { tr } from '../i18n/tr';
 
 /**
  * Keeps an online copy on the signed-in Universal ID (James, 2026-10-30: "if
@@ -105,7 +106,7 @@ export default function CloudBackup() {
       if (limit.current === null) {
         const { data, error } = await supabase.rpc('app_backup_limit');
         if (missing(error)) {
-          setCloud({ status: 'unavailable', message: 'Online backup is not switched on for this server yet.' });
+          setCloud({ status: 'unavailable', message: tr('Online backup is not switched on for this server yet.') });
           return;
         }
         limit.current = typeof data === 'number' ? data : FALLBACK_LIMIT;
@@ -117,7 +118,7 @@ export default function CloudBackup() {
         .eq('product', CLOUD_PRODUCT)
         .maybeSingle();
       if (missing(error)) {
-        setCloud({ status: 'unavailable', message: 'Online backup is not switched on for this server yet.' });
+        setCloud({ status: 'unavailable', message: tr('Online backup is not switched on for this server yet.') });
         return;
       }
       if (error) throw error;
@@ -193,7 +194,7 @@ export default function CloudBackup() {
       uploaded.current = print;
       setCloud({ status: 'saved', at: Date.parse(saved.updated_at), bytes: text.length, message: null });
     } catch (e) {
-      setCloud({ status: 'error', message: e instanceof Error ? e.message : 'The online backup could not be reached.' });
+      setCloud({ status: 'error', message: e instanceof Error ? e.message : tr('The online backup could not be reached.') });
     } finally {
       running.current = false;
       if (again.current) {

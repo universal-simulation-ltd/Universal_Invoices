@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Target } from '../lib/arrange';
+import { tr } from '../i18n/tr';
 
 /**
  * Drag a row by its handle to a new place (the catalogue's folders and order,
@@ -137,7 +138,7 @@ export function DragHandle({ label, disabled, ...props }: { label: string; disab
       {...props}
       disabled={disabled}
       aria-label={label}
-      title={`${label} — drag, or use the ↑ ↓ keys`}
+      title={tr('{label}: drag, or use the ↑ ↓ keys', { label })}
       className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-800"
     >
       <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" fill="currentColor">

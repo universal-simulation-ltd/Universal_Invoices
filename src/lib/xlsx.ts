@@ -8,6 +8,7 @@
 // strings, numbers, booleans and formula results — and ignores styling.
 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { tr } from '../i18n/tr';
 
 export type Cell = string | number | boolean | null | undefined;
 
@@ -138,10 +139,10 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   try {
     zip = unzipSync(bytes);
   } catch {
-    throw new Error('That file is not a spreadsheet (.xlsx).');
+    throw new Error(tr('That file is not a spreadsheet (.xlsx).'));
   }
   const workbook = file(zip, 'xl/workbook.xml');
-  if (!workbook) throw new Error('That file is not an .xlsx spreadsheet.');
+  if (!workbook) throw new Error(tr('That file is not an .xlsx spreadsheet.'));
   const rels = file(zip, 'xl/_rels/workbook.xml.rels') ?? '';
   const targets = new Map<string, string>();
   for (const m of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) {

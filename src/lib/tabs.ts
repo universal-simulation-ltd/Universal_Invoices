@@ -13,12 +13,13 @@
 
 import type { Tab } from '../stores/appStore';
 import { KIND_ORDER, kindPlural, type BusinessDocKind } from './types';
+import { msg } from '../i18n/tr';
 
 export const TABS: { value: Tab; label: string }[] = [
-  { value: 'companies', label: 'Your companies' },
-  { value: 'documents', label: 'Documents' },
-  { value: 'clients', label: 'Clients' },
-  { value: 'catalogue', label: 'Catalogue' },
+  { value: 'companies', label: msg('Your companies') },
+  { value: 'documents', label: msg('Documents') },
+  { value: 'clients', label: msg('Clients') },
+  { value: 'catalogue', label: msg('Catalogue') },
 ];
 export const TAB_VALUES = TABS.map((t) => t.value);
 export const tabLabel = (tab: Tab) => TABS.find((t) => t.value === tab)!.label;
@@ -67,7 +68,7 @@ export function moveTab(order: Tab[], tab: Tab, to: number): Tab[] {
  */
 export type DocumentsView = BusinessDocKind | 'all';
 export const DOCUMENTS_VIEWS: { value: DocumentsView; label: string }[] = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: msg('All') },
   ...KIND_ORDER.map((k) => ({ value: k, label: kindPlural(k) })),
 ];
 export const DOCUMENTS_VIEW_VALUES = DOCUMENTS_VIEWS.map((v) => v.value);

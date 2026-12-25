@@ -25,6 +25,7 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { BUSINESS_FIELDS, type LiveField } from './fromOrg';
 import { linkedTo } from './soldBy';
 import type { Client, Company, Folder, Product } from './types';
+import { tr } from '../i18n/tr';
 
 export const COMPANY_SHARE_MIME = 'application/vnd.unisim.invoices-company+json';
 export const companyRef = (companyId: string) => `company:${companyId}`;
@@ -138,7 +139,7 @@ export async function seal(payload: CompanySharePayload, key: string, withCode: 
 
 function readEnvelope(text: string): Envelope {
   const env = JSON.parse(text) as Partial<Envelope>;
-  if (env?.v !== 1 || typeof env.iv !== 'string' || typeof env.data !== 'string') throw new Error('This link is not a Universal Invoices company.');
+  if (env?.v !== 1 || typeof env.iv !== 'string' || typeof env.data !== 'string') throw new Error(tr('This link is not a Universal Invoices company.'));
   return env as Envelope;
 }
 
@@ -156,9 +157,9 @@ export async function unseal(text: string, key: string): Promise<CompanySharePay
     throw new WrongKey('That code does not match this link.');
   }
   const p = JSON.parse(strFromU8(gunzipSync(plain))) as Partial<CompanySharePayload>;
-  if (p.app !== 'universal-invoices' || p.kind !== 'company' || !p.company) throw new Error('This link is not a Universal Invoices company.');
+  if (p.app !== 'universal-invoices' || p.kind !== 'company' || !p.company) throw new Error(tr('This link is not a Universal Invoices company.'));
   if (typeof p.version !== 'number' || p.version > PAYLOAD_VERSION) {
-    throw new Error('This company was shared from a newer version of Universal Invoices. Reload the page to update.');
+    throw new Error(tr('This company was shared from a newer version of Universal Invoices. Reload the page to update.'));
   }
   return { app: 'universal-invoices', kind: 'company', version: p.version, company: p.company, products: p.products ?? [], folders: p.folders ?? [], clients: p.clients ?? [] };
 }

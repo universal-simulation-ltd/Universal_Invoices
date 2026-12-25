@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { alpha3, countryName, countryOptions, flagOf, searchCountries } from '../lib/countries';
 import { inputCls, liveInputCls } from './ui';
+import { locale, tr } from '../i18n/tr';
 
 /**
  * A country, picked from a searchable list: flag, name and the three-letter
@@ -11,7 +12,7 @@ export default function CountrySelect({
   value,
   onChange,
   ariaLabel,
-  placeholder = 'Choose a country',
+  placeholder = tr('Choose a country'),
   disabled = false,
   live = false,
 }: {
@@ -29,7 +30,8 @@ export default function CountrySelect({
   const wrap = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listId = useId();
-  const options = useMemo(() => countryOptions('en'), []);
+  const lang = locale();
+  const options = useMemo(() => countryOptions(lang), [lang]);
   const shown = useMemo(() => searchCountries(options, query), [options, query]);
 
   useEffect(() => {
@@ -58,8 +60,7 @@ export default function CountrySelect({
 
   return (
     <div ref={wrap} className="relative min-w-0">
-      {open ? (
-        <input
+      {open ? (<input
           autoFocus
           className={inputCls}
           role="combobox"
@@ -67,7 +68,7 @@ export default function CountrySelect({
           aria-controls={listId}
           aria-label={ariaLabel}
           aria-activedescendant={shown[active] ? `${listId}-${shown[active].code}` : undefined}
-          placeholder="Search: name, GBR or GB"
+          placeholder={tr('Search: name, GBR or GB')}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -87,14 +88,12 @@ export default function CountrySelect({
               setOpen(false);
             }
           }}
-        />
-      ) : (
-        <button
+        />) : (<button
           type="button"
           disabled={disabled}
           aria-readonly={live || undefined}
           className={live ? `${liveInputCls} flex items-center gap-2 text-left` : `${inputCls} flex items-center gap-2 text-left disabled:cursor-default disabled:opacity-70`}
-          aria-label={value ? `${ariaLabel}: ${countryName(value)}` : ariaLabel}
+          aria-label={value ? `${ariaLabel}: ${countryName(value, lang)}` : ariaLabel}
           aria-haspopup="listbox"
           onClick={start}
           onKeyDown={(e) => {
@@ -104,24 +103,16 @@ export default function CountrySelect({
             }
           }}
         >
-          {value ? (
-            <>
+          {value ? (<>
               <span aria-hidden className="text-base leading-none">{flagOf(value)}</span>
-              <span className="min-w-0 flex-1 truncate">{countryName(value)}</span>
+              <span className="min-w-0 flex-1 truncate">{countryName(value, lang)}</span>
               <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">{alpha3(value)}</span>
-            </>
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-slate-400">{placeholder}</span>
-          )}
-          {!live && (
-            <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400" fill="currentColor">
+            </>) : (<span className="min-w-0 flex-1 truncate text-slate-400">{placeholder}</span>)}
+          {!live && (<svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400" fill="currentColor">
               <path d="M5.5 7.5 10 12l4.5-4.5 1.4 1.4L10 14.8 4.1 8.9z" />
-            </svg>
-          )}
-        </button>
-      )}
-      {open && (
-        <ul
+            </svg>)}
+        </button>)}
+      {open && (<ul
           ref={list}
           id={listId}
           role="listbox"
@@ -150,9 +141,8 @@ export default function CountrySelect({
               <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">{o.alpha3}</span>
             </li>
           ))}
-          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">No country matches “{query}”.</li>}
-        </ul>
-      )}
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">{tr('No country matches “{query}”.', { query })}</li>}
+        </ul>)}
     </div>
   );
 }

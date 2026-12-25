@@ -3,6 +3,7 @@ import { loadAll } from '../lib/store';
 import type { Company } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { btnGhost, btnPrimary, checkboxCls } from './ui';
+import { rich, tr, trn } from '../i18n/tr';
 
 const hiddenKey = (account: string) => `universal-invoices:from-before-hidden:${account}`;
 
@@ -52,8 +53,7 @@ export default function FromBefore() {
   return (
     <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-slate-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-slate-200">
       <p>
-        <span className="font-semibold">Missing a company?</span> This browser still has these from before each account kept its own. Tick the ones that belong to this account to bring them back with their documents.
-      </p>
+        {rich('{span} This browser still has these from before each account kept its own. Tick the ones that belong to this account to bring them back with their documents.', { span: <span className="font-semibold">{tr('Missing a company?')}</span> })}</p>
       <ul className="space-y-1">
         {missing.map((c) => (
           <li key={c.id}>
@@ -69,20 +69,16 @@ export default function FromBefore() {
                   setPicked(next);
                 }}
               />
-              <span className="font-medium">{c.name || 'Unnamed company'}</span>
+              <span className="font-medium">{c.name || tr('Unnamed company')}</span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {old.docs[c.id] ? `${old.docs[c.id]} document${old.docs[c.id] === 1 ? '' : 's'}` : 'no documents'}
+                {old.docs[c.id] ? trn(old.docs[c.id], '{n} document', '{n} documents') : tr('no documents')}
               </span>
             </label>
           </li>
         ))}
       </ul>
-      {old.catalogue > 0 && (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className={checkboxCls} checked={catalogue} onChange={(e) => setCatalogue(e.target.checked)} />
-          And the whole catalogue there ({old.catalogue} item{old.catalogue === 1 ? '' : 's'})
-        </label>
-      )}
+      {old.catalogue > 0 && (<label className="flex items-center gap-2">
+          <input type="checkbox" className={checkboxCls} checked={catalogue} onChange={(e) => setCatalogue(e.target.checked)} />{trn(old.catalogue, 'And the whole catalogue there ({n} item)', 'And the whole catalogue there ({n} items)')}</label>)}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -98,9 +94,7 @@ export default function FromBefore() {
               setBusy(false);
             }
           }}
-        >
-          Bring back the ticked
-        </button>
+        >{tr('Bring back the ticked')}</button>
         <button
           type="button"
           className={btnGhost}
@@ -112,9 +106,7 @@ export default function FromBefore() {
               /* shown again next time, which is harmless */
             }
           }}
-        >
-          None of these are mine
-        </button>
+        >{tr('None of these are mine')}</button>
       </div>
     </div>
   );
@@ -146,7 +138,7 @@ export function CatalogueFromBefore() {
     }
     let gone = false;
     void loadAll(null).then((all) => {
-      if (!gone) setOld(all.products.filter((p) => !p.example).map((p) => ({ id: p.id, label: p.code || p.description.split('\n')[0] || 'Unnamed item' })));
+      if (!gone) setOld(all.products.filter((p) => !p.example).map((p) => ({ id: p.id, label: p.code || p.description.split('\n')[0] || tr('Unnamed item') })));
     });
     return () => {
       gone = true;
@@ -162,9 +154,8 @@ export function CatalogueFromBefore() {
   return (
     <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-slate-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-slate-200">
       <p>
-        <span className="font-semibold">Missing catalogue items?</span> This browser still has {missing.length} from before each account kept its own: {names}
-        {missing.length > 6 ? ` and ${missing.length - 6} more` : ''}.
-      </p>
+        <span className="font-semibold">{tr('Missing catalogue items?')}</span>{' '}
+        {tr('This browser still has {n} from before each account kept its own: {names}.', { n: missing.length, names: missing.length > 6 ? tr('{names} and {n} more', { names, n: missing.length - 6 }) : names })}</p>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -178,9 +169,7 @@ export function CatalogueFromBefore() {
               setBusy(false);
             }
           }}
-        >
-          Bring them back
-        </button>
+        >{tr('Bring them back')}</button>
         <button
           type="button"
           className={btnGhost}
@@ -192,9 +181,7 @@ export function CatalogueFromBefore() {
               /* shown again next time, which is harmless */
             }
           }}
-        >
-          They are not this account’s
-        </button>
+        >{tr('They are not this account’s')}</button>
       </div>
     </div>
   );

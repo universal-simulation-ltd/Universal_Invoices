@@ -52,7 +52,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
   const { issuer } = doc;
   const credit = doc.kind === 'credit-note';
   return {
-    kind: doc.kind === 'credit-note' ? 'invoice' : doc.kind,
+    kind: doc.kind,
     language: doc.language,
     numberStyle: doc.numberStyle,
     currency: doc.currency,

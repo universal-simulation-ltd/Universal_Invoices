@@ -41,7 +41,7 @@ export function TuneTab() {
             <Row label={tr('Delete my account')} danger onClick={() => setDeleting(true)} />
           </>
         ) : (
-          <Row label={tr('Sign in')} note={tr('Only needed to send a document to be signed. Your documents stay on this phone.')} onClick={() => setSignIn(true)} />
+          <Row label={tr('Sign in')} note={tr('Only needed to send a document to be signed. Everything else stays on this phone.')} onClick={() => setSignIn(true)} />
         )}
       </Group>
 

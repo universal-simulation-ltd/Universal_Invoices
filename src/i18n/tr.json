@@ -1023,7 +1023,7 @@
   "Sign out": "Çıkış yap",
   "Delete my account": "Hesabımı sil",
   "Sign in": "Giriş yap",
-  "Only needed to send a document to be signed. Your documents stay on this phone.": "Yalnızca bir belgeyi imzaya göndermek için gerekir. Belgeleriniz bu telefonda kalır.",
+  "Only needed to send a document to be signed. Everything else stays on this phone.": "Yalnızca bir belgeyi imzaya göndermek için gerekir. Geri kalan her şey bu telefonda kalır.",
   "Add your business": "İşletmenizi ekleyin",
   "Name, address, bank and tax, as printed on every document.": "Her belgede basıldığı şekliyle ad, adres, banka ve vergi.",
   "Backup": "Yedek",
@@ -1036,5 +1036,6 @@
   "Reset to defaults": "Varsayılanlara dön",
   "Puts the language back to the suite’s and shows the welcome card once more. Your business and documents are left exactly as they are.": "Dili paketin diline döndürür ve karşılama kartını bir kez daha gösterir. İşletmeniz ve belgeleriniz olduğu gibi kalır.",
   "Drawn up by {james} and {team}.": "{james} ve {team} tarafından hazırlandı.",
-  "the UNI·SIM team": "UNI·SIM ekibi"
+  "the UNI·SIM team": "UNI·SIM ekibi",
+  "The camera scanner could not open.": "Kamera tarayıcısı açılamadı."
 }

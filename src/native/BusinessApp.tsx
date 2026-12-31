@@ -46,12 +46,16 @@ const WELCOME_ON = (() => {
 
 export default function BusinessApp() {
   const { init, loaded, documents, companies, loadExample, createDocument, saveCompany, updateDocument, deleteMany } = useAppStore();
-  const { user, loading } = useUser();
+  const { user } = useUser();
   const account = user && !(user as { is_anonymous?: boolean }).is_anonymous ? user.id : null;
+  // One set of documents on the phone, signed in or not. The website keeps a
+  // separate set per account and brings the signed-out one across with its
+  // online copy (CloudBackup.tsx); the phone has no online copy, so scoping by
+  // account here would make every job vanish at the moment of signing in.
   useEffect(() => {
-    if (!loading) void init(account);
+    void init(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, account]);
+  }, []);
 
   const [tab, setTab] = useState<Tab>('jobs');
   const [openJob, setOpenJob] = useState<string | null>(null);

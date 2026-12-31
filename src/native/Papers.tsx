@@ -12,6 +12,7 @@ import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
 import { KIND_NAMES, type InvoiceDoc } from '../lib/types';
 import { locale, msg, showDate, tr } from '../i18n/tr';
+import { canScanWithCamera, scanWithCamera } from './documentScanner';
 import { jobsOf, type Job } from './jobs';
 import { blackOut, compare, drawPage, lock, MIN_PASSWORD, pageCount, passwordProblem, sniff, type Box, type Comparison } from './paperTools';
 import { copyName, paperBytes, paperFileName, papersOf, sizeText, usePaperNav, usePapers, type Paper, type Side } from './paperStore';
@@ -37,6 +38,15 @@ export function PapersSection({ job }: { job: Job }) {
   useEffect(() => {
     if (!loaded) void load();
   }, [loaded, load]);
+  // The phone's own camera scanner, where there is one; otherwise the photo picker.
+  const [camera, setCamera] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void canScanWithCamera().then((yes) => live && setCamera(yes));
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), 6000);
@@ -96,20 +106,34 @@ export function PapersSection({ job }: { job: Job }) {
         </SwipeGroup>
       )}
       <div className="ub-paper-adds">
-        <label className="ub-add">
-          {tr('Scan a paper')}
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])];
-              e.target.value = '';
-              if (files.length) go({ scan: { doc: home, files } });
-            }}
-          />
-        </label>
+        {camera ? (
+          <button
+            type="button"
+            className="ub-add"
+            onClick={() =>
+              void scanWithCamera()
+                .then((files) => files && go({ scan: { doc: home, files, flat: true } }))
+                .catch(() => setProblem(tr('The camera scanner could not open.')))
+            }
+          >
+            {tr('Scan a paper')}
+          </button>
+        ) : (
+          <label className="ub-add">
+            {tr('Scan a paper')}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = '';
+                if (files.length) go({ scan: { doc: home, files } });
+              }}
+            />
+          </label>
+        )}
         <label className="ub-add">
           {tr('Add a PDF')}
           <input
@@ -155,7 +179,7 @@ export function PaperScreens({ documents }: { documents: InvoiceDoc[] }) {
     <>
       {paper && <PaperScreen key={paper.id} paper={paper} documents={documents} />}
       {toBlackOut && <BlackOutScreen key={toBlackOut.id} paper={toBlackOut} />}
-      {nav.scan && <ScanScreen doc={nav.scan.doc} first={nav.scan.files} />}
+      {nav.scan && <ScanScreen doc={nav.scan.doc} first={nav.scan.files} flat={nav.scan.flat} />}
       {nav.compare && <CompareScreen a={nav.compare.a} b={nav.compare.b} />}
     </>
   );
@@ -583,7 +607,7 @@ function previewOf(photo: HTMLCanvasElement): string {
 
 const urlOf = (page: ScanPage) => URL.createObjectURL(new Blob([page.jpeg as BlobPart], { type: 'image/jpeg' }));
 
-function ScanScreen({ doc, first }: { doc: string; first: File[] }) {
+function ScanScreen({ doc, first, flat }: { doc: string; first: File[]; flat?: boolean }) {
   const go = usePaperNav((s) => s.go);
   const add = usePapers((s) => s.add);
   const [shots, setShots] = useState<Shot[]>([]);
@@ -597,13 +621,14 @@ function ScanScreen({ doc, first }: { doc: string; first: File[] }) {
   const colourNow = useRef(colour);
   colourNow.current = colour;
 
-  const take = async (files: File[]) => {
+  // `whole`: a page from the phone's scanner is already cropped, so no corners are looked for.
+  const take = async (files: File[], whole = false) => {
     setBusy(true);
     setProblem('');
     for (const file of files) {
       try {
         const photo = await decodePhoto(file);
-        const quad = detectDocument(photo) ?? fullQuad(photo.width, photo.height);
+        const quad = (!whole && detectDocument(photo)) || fullQuad(photo.width, photo.height);
         const page = await flatten(photo, quad, colourNow.current, 0);
         const shot: Shot = { id: crypto.randomUUID(), photo, preview: previewOf(photo), quad, turns: 0, page, url: urlOf(page) };
         setShots((all) => [...all, shot]);
@@ -619,7 +644,7 @@ function ScanScreen({ doc, first }: { doc: string; first: File[] }) {
   useEffect(() => {
     if (!begun.current) {
       begun.current = true;
-      void take(first);
+      void take(first, flat);
     }
     return () => live.current.forEach((s) => URL.revokeObjectURL(s.url));
     // eslint-disable-next-line react-hooks/exhaustive-deps

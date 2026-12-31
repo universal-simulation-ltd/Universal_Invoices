@@ -1023,7 +1023,7 @@
   "Sign out": "Cerrar sesión",
   "Delete my account": "Eliminar mi cuenta",
   "Sign in": "Iniciar sesión",
-  "Only needed to send a document to be signed. Your documents stay on this phone.": "Solo hace falta para enviar un documento a firmar. Tus documentos se quedan en este teléfono.",
+  "Only needed to send a document to be signed. Everything else stays on this phone.": "Solo hace falta para enviar un documento a firmar. Todo lo demás se queda en este teléfono.",
   "Add your business": "Añade tu empresa",
   "Name, address, bank and tax, as printed on every document.": "Nombre, dirección, banco e impuestos, tal como se imprimen en cada documento.",
   "Backup": "Copia de seguridad",
@@ -1036,5 +1036,6 @@
   "Reset to defaults": "Restablecer valores predeterminados",
   "Puts the language back to the suite’s and shows the welcome card once more. Your business and documents are left exactly as they are.": "Vuelve a poner el idioma de la suite y muestra la tarjeta de bienvenida una vez más. Tu empresa y tus documentos se quedan exactamente como están.",
   "Drawn up by {james} and {team}.": "Redactado por {james} y {team}.",
-  "the UNI·SIM team": "el equipo de UNI·SIM"
+  "the UNI·SIM team": "el equipo de UNI·SIM",
+  "The camera scanner could not open.": "No se pudo abrir el escáner de la cámara."
 }

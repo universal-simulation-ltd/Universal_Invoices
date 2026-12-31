@@ -150,7 +150,8 @@ export interface Side {
 
 interface PaperNav {
   paper: string | null;
-  scan: { doc: string; files: File[] } | null;
+  /** `flat`: the pages came from the phone's own scanner, already cropped and flattened. */
+  scan: { doc: string; files: File[]; flat?: boolean } | null;
   blackOut: string | null;
   compare: { a: Side; b: Side } | null;
   go: (to: Partial<Omit<PaperNav, 'go'>>) => void;

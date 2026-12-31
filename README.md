@@ -245,6 +245,12 @@ what is owed, and "+" with an editor made for a phone (`Editor.tsx`, its rules
 in `edit.ts`): a quote, invoice or delivery note as short cards and bottom
 sheets, saved as you type, sent through the share sheet.
 
+Signing (`Sign.tsx`): the client signs **on the phone's glass**, and the drawn
+signature is put in the box the PDF prints for it (`signing.ts`), with no
+account and nothing uploaded. Or the document is **sent to be signed** through
+Universal Signatures' service (`signRequest.ts`), the one place the app asks
+you to sign in; the app asks what became of it each time it comes to the front.
+
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE), with an added permission for app-store

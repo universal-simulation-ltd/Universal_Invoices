@@ -23,6 +23,7 @@
     "@unisim/media": "^0.8.1",
     "@unisim/sdk": "^0.331.0",
     "fflate": "^0.8.3",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

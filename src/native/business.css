@@ -229,3 +229,14 @@
 
 /* The website's caption under the PDF ("drawn in this browser"): not this app's words. */
 .ub-pdf p.text-xs { display: none; }
+
+/* ── Signing (Sign.tsx) ──────────────────────────────────────────────────── */
+.ub-sign-head { padding: 0 4px 4px; display: flex; flex-direction: column; gap: 4px; }
+.ub-sign-head > p:first-child { font-weight: 600; color: var(--soft); }
+.ub-sign-head .ub-lede { padding: 0; }
+.ub-pad-wrap { position: relative; height: 200px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ub-pad-wrap::after { content: ''; position: absolute; left: 20px; right: 20px; bottom: 52px; border-bottom: 1px solid #b9b29f; pointer-events: none; }
+.ub-pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.ub-pad-hint { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; font-size: 14px; color: var(--soft); pointer-events: none; }
+.ub-also { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin-bottom: 8px; }
+.ub-page .ub-also button { min-height: 44px; padding: 0 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; border: 0; cursor: pointer; }

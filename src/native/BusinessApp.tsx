@@ -7,12 +7,12 @@
 // switcher or website popups (store-listings §7): pages and bottom sheets.
 //
 // So far: the job list, a job's page, Owed, the PDF of a document, "make the
-// next document", "mark as paid", and "+" with the editor (Editor.tsx). Still
-// to come, in plan order: signing, Documents, Tune, the welcome card and the
-// native shell.
+// next document", "mark as paid", and "+" with the editor (Editor.tsx), and signing
+// (Sign.tsx: on the glass, or sent to the client). Still to come, in plan
+// order: Documents, Tune, the welcome card and the native shell.
 
 import { useEffect, useMemo, useState } from 'react';
-import { PhonePage, SwipeGroup, SwipeRow, useUser } from '@unisim/sdk';
+import { PhonePage, SwipeGroup, SwipeRow, useUniversal, useUser } from '@unisim/sdk';
 import PdfPreview from '../components/PdfPreview';
 import { isOverdue } from '../lib/owed';
 import { todayIso } from '../lib/numbering';
@@ -23,6 +23,9 @@ import { missingToSend } from './edit';
 import { hasBusiness, sendDocument } from './actions';
 import { BusinessPage, DocEditor, NewSheet } from './Editor';
 import { jobsOf, NEXT_WORDS, owedTotals, sectionsOf, STAGE_NAMES, STAGES, totalOf, type Job } from './jobs';
+import { SendToSignPage, SignPage } from './Sign';
+import { checkSignRequests } from './signRequest';
+import { canBeSigned, signedBlob } from './signing';
 import './business.css';
 
 type Tab = 'jobs' | 'owed';
@@ -44,12 +47,31 @@ export default function BusinessApp() {
   /** "+" was pressed with no business yet: its page first, then this kind. */
   const [askBusiness, setAskBusiness] = useState<BusinessDocKind | null>(null);
   const [undo, setUndo] = useState<InvoiceDoc | null>(null);
+  const [signDoc, setSignDoc] = useState<string | null>(null);
+  const [sendSign, setSendSign] = useState<string | null>(null);
+
+  // Documents sent to be signed: ask the server what became of them when the
+  // app opens and each time it comes back to the front. Signed in only.
+  const { supabase } = useUniversal();
+  useEffect(() => {
+    if (!account || !loaded) return;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      void checkSignRequests(supabase, useAppStore.getState().documents).then((changed) => changed.forEach(updateDocument));
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => document.removeEventListener('visibilitychange', ask);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account, loaded]);
 
   const jobs = useMemo(() => jobsOf(documents), [documents]);
   const sections = useMemo(() => sectionsOf(jobs), [jobs]);
   const job = openJob ? jobs.find((j) => j.docs.some((d) => d.id === openJob)) : undefined;
   const doc = openDoc ? documents.find((d) => d.id === openDoc) : undefined;
   const editing = editDoc ? documents.find((d) => d.id === editDoc) : undefined;
+  const signing = signDoc ? documents.find((d) => d.id === signDoc) : undefined;
+  const sending = sendSign ? documents.find((d) => d.id === sendSign) : undefined;
 
   // A new document opens in the editor, on its job's page.
   const create = async (kind: BusinessDocKind, companyId?: string) => {
@@ -149,8 +171,12 @@ export default function BusinessApp() {
           onEdit={setEditDoc}
           onFollow={setOpenJob}
           onRemove={remove}
+          onSign={setSignDoc}
+          onSendSign={setSendSign}
         />
       )}
+      {signing && <SignPage doc={signing} onBack={() => setSignDoc(null)} onView={() => setOpenDoc(signing.id)} />}
+      {sending && <SendToSignPage doc={sending} onBack={() => setSendSign(null)} />}
       {editing && <DocEditor doc={editing} backLabel={tr('Job')} onBack={() => setEditDoc(null)} onPreview={() => setOpenDoc(editing.id)} />}
       {doc && (
         <PhonePage
@@ -174,7 +200,7 @@ export default function BusinessApp() {
             )
           }
         >
-          <PdfPreview doc={doc} highlight={null} />
+          <PdfPreview doc={doc} highlight={null} file={signedBlob(doc)} />
         </PhonePage>
       )}
       {undo && (
@@ -269,6 +295,8 @@ function JobPage({
   onEdit,
   onFollow,
   onRemove,
+  onSign,
+  onSendSign,
 }: {
   job: Job;
   backLabel: string;
@@ -277,6 +305,8 @@ function JobPage({
   onEdit: (id: string) => void;
   onFollow: (id: string) => void;
   onRemove: (doc: InvoiceDoc) => void;
+  onSign: (id: string) => void;
+  onSendSign: (id: string) => void;
 }) {
   const { convert, updateDocument, documents } = useAppStore();
   const today = todayIso();
@@ -291,19 +321,39 @@ function JobPage({
     if (made) onFollow(made);
   };
 
-  // The one thing to do next, where the thumb is.
-  let action: { label: string; run: () => void } | null = null;
+  // The one thing to do next, where the thumb is; what else could be done sits quietly under it.
+  type Action = { label: string; run: () => void };
+  let action: Action | null = null;
+  const also: Action[] = [];
+  const offer = last(['quote', 'estimate', 'proforma']);
+  const note = last(['delivery-note']);
+  const makeInvoice: Action = { label: tr('Make the invoice'), run: () => void make('invoice') };
   if (job.unpaid) {
     const invoice = job.unpaid;
     action = { label: tr('Mark as paid'), run: () => updateDocument({ ...invoice, paid: { date: today }, status: 'paid' }) };
-  } else if (job.next === 'send-quote') {
+  } else if (offer && (job.next === 'send-quote' || job.next === 'await-signature')) {
     // Not ready to go (no client, no lines): open it to be finished.
-    const quote = last(['quote', 'estimate', 'proforma']) ?? source;
-    action = { label: tr('Send the quote'), run: () => (missingToSend(quote).length ? onEdit(quote.id) : sendDocument(quote)) };
-  } else if (job.next === 'make-invoice' || job.next === 'await-signature') {
-    action = { label: tr('Make the invoice'), run: () => void make('invoice') };
+    const ready = (run: () => void) => () => (missingToSend(offer).length ? onEdit(offer.id) : run());
+    const inPerson: Action = { label: tr('Sign on this phone'), run: ready(() => onSign(offer.id)) };
+    const byEmail: Action = { label: tr('Send to be signed'), run: ready(() => onSendSign(offer.id)) };
+    if (job.next === 'send-quote') {
+      action = { label: tr('Send the quote'), run: ready(() => sendDocument(offer)) };
+      also.push(inPerson, byEmail);
+    } else {
+      action = inPerson;
+      if (offer.signRequest?.state !== 'pending') also.push(byEmail);
+      also.push(makeInvoice);
+    }
+  } else if (job.next === 'make-invoice' || job.next === 'send-quote' || job.next === 'await-signature') {
+    action = makeInvoice;
   } else if (job.next === 'paid' && !job.delivered) {
     action = { label: tr('Make the delivery note'), run: () => void make('delivery-note') };
+  }
+  // A delivery is signed for when it is handed over.
+  if (note && canBeSigned(note) && !note.signed) {
+    const receipt: Action = { label: tr('Take a signature on delivery'), run: () => onSign(note.id) };
+    if (action) also.push(receipt);
+    else action = receipt;
   }
 
   return (
@@ -315,9 +365,20 @@ function JobPage({
       bodyClassName="ub-job"
       footer={
         action && (
-          <button type="button" className="ub-btn ub-btn-wide" onClick={action.run}>
-            {action.label}
-          </button>
+          <>
+            {also.length > 0 && (
+              <div className="ub-also">
+                {also.map((a) => (
+                  <button key={a.label} type="button" onClick={a.run}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" className="ub-btn ub-btn-wide" onClick={action.run}>
+              {action.label}
+            </button>
+          </>
         )
       }
     >
@@ -366,7 +427,8 @@ function DocMarks({ doc, documents, today }: { doc: InvoiceDoc; documents: Invoi
   return (
     <span className="ub-marks">
       {doc.status === 'draft' && <span className="ub-chip">{tr('Draft')}</span>}
-      {doc.signed && <span className="ub-chip">{tr('Signed')}</span>}
+      {doc.signed && <span className="ub-chip is-good">{tr('Signed')}</span>}
+      {!doc.signed && doc.signRequest?.state === 'pending' && <span className="ub-chip">{tr('Sent to sign')}</span>}
       {paid && <span className="ub-chip is-good">{tr('Paid')}</span>}
       {!paid && isOverdue(doc, documents, today) && <span className="ub-chip is-late">{tr('Overdue')}</span>}
     </span>

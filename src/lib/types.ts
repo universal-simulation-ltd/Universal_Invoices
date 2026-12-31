@@ -387,7 +387,12 @@ export interface InvoiceDoc {
    * `pdfFingerprint`) the preview, Download and Share use it; after an edit
    * it is kept but said to be of an earlier version.
    */
-  signed?: { file: Attachment; fingerprint: string; at: number; verifyUrl?: string };
+  signed?: { file: Attachment; fingerprint: string; at: number; verifyUrl?: string; /** Who signed, when it was taken on the phone (src/native/signing.ts). */ by?: string };
+  /**
+   * Sent to the client to sign through Universal Signatures, from the phone
+   * app (src/native/signRequest.ts). `state` is what the server last said.
+   */
+  signRequest?: { id: string; certId?: string; to: string; at: number; state: 'pending' | 'signed' | 'declined' };
   /**
    * Earlier versions to go back to, oldest first (lib/versions.ts; James,
    * 2026-11-10: "save snapshots … rewind to before my changes"). Taken on

@@ -302,4 +302,3 @@
 .ub-tune-note { margin: -16px 0 0; padding: 0 16px; text-align: center; font-size: 13px; color: var(--soft); }
 .ub-credit { margin: 0; text-align: center; font-size: 13px; color: var(--soft); }
 .ub-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.ub-welcome-mark { margin: 0 auto; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 18px; background: #fffdf8; color: #14213a; }

@@ -29,6 +29,7 @@ import { usePapers } from './paperStore';
 import { SendToSignPage, SignPage } from './Sign';
 import { checkSignRequests } from './signRequest';
 import { canBeSigned, signedBlob } from './signing';
+import appIcon from './app-icon.png';
 import { phoneScreens } from './shell';
 import { APP_LANGUAGES, TuneTab } from './Tune';
 import './business.css';
@@ -509,15 +510,7 @@ function Welcome({ blocked }: { blocked: boolean }) {
   const { language, setLanguage } = useLanguage();
   return (
     <WelcomeCard
-      icon={
-        <span className="ub-welcome-mark">
-          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 3h9l4 4v14H6z" />
-            <path d="M9 12h7M9 16h4" />
-            <path d="m9.5 8 1.5 1.5L14 6.5" />
-          </svg>
-        </span>
-      }
+      icon={appIcon}
       title={tr('Welcome to Universal Business')}
       body={tr('Quote, get it signed, invoice and get paid: each job in one place, on your phone.')}
       languages={APP_LANGUAGES}

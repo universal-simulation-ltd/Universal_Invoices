@@ -94,7 +94,7 @@ export function DateFilterButton({ range, onChange }: { range: DateRange; onChan
 export function DateFilterChip({ range, onClear }: { range: DateRange; onClear: () => void }) {
   if (!isSet(range)) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-50 py-1 pl-3 pr-1 text-sm text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
+    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-orange-300 bg-orange-50 py-1 pl-3 pr-1 text-sm text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
       {rangeLabel(range)}
       <button type="button" className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-orange-100 dark:hover:bg-orange-900/50" aria-label={tr('Show any date')} onClick={onClear}>
         ×

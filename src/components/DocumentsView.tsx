@@ -185,6 +185,8 @@ export default function DocumentsView() {
   // the one new documents come from, as in Your companies.
   const { active: fromCompany, setActive } = useActiveCompany();
   const hint = useScrollHint<HTMLElement>();
+  // The date and Overdue chips in the toolbar: a row of their own that scrolls.
+  const filtersHint = useScrollHint<HTMLDivElement>();
   // Documents whose company has been deleted get an entry of their own.
   const [others, setOthers] = useState(false);
   const orphan = (d: InvoiceDoc) => !d.example && !mine.some((c) => c.id === d.companyId);
@@ -205,6 +207,7 @@ export default function DocumentsView() {
   const overdue = useMemo(() => new Set(scoped.filter((d) => isOverdue(d, documents)).map((d) => d.id)), [scoped, documents]);
   const canBeLate = kind === 'all' || kind === 'invoice';
   const onlyLate = late && canBeLate;
+  const showLate = canBeLate && (overdue.size > 0 || onlyLate);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -307,11 +310,24 @@ export default function DocumentsView() {
             <input className={`${inputCls} pr-10`} placeholder={tr('Search number, client, subject')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr('Search')} />
             <DateFilterButton range={dates} onChange={setDates} />
           </div>
-          <span className="order-last sm:order-none">
-            <DateFilterChip range={dates} onClear={() => setDates({})} />
-          </span>
-          {canBeLate && (overdue.size > 0 || onlyLate) && (<ChipToggle className="order-last sm:order-none" selected={onlyLate} onClick={() => setLate((l) => !l)}>{rich('Overdue {span}', { span: <span className="tabular">{overdue.size}</span> })}
-            </ChipToggle>)}
+          {/* What the list is narrowed to: one line that scrolls sideways when the
+              two don't fit (a narrow phone, a long language), never a second
+              line; the buttons round it still wrap (BRANDING.md, Chips). The
+              padding keeps a chip's focus ring inside the scroller. */}
+          {(isSet(dates) || showLate) && (
+            <div
+              ref={filtersHint.ref}
+              style={filtersHint.style}
+              className={`order-last -m-1.5 flex min-w-0 max-w-full items-center gap-2 overflow-x-auto p-1.5 sm:order-none ${filtersHint.className}`}
+            >
+              <DateFilterChip range={dates} onClear={() => setDates({})} />
+              {showLate && (
+                <ChipToggle selected={onlyLate} onClick={() => setLate((l) => !l)}>
+                  {rich('Overdue {span}', { span: <span className="tabular">{overdue.size}</span> })}
+                </ChipToggle>
+              )}
+            </div>
+          )}
           {from}
           <div className="ml-auto">
             <SelectionBar

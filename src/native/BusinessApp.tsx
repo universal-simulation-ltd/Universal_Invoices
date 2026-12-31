@@ -10,10 +10,10 @@
 // next document", "mark as paid", and "+" with the editor (Editor.tsx), and signing
 // (Sign.tsx: on the glass, or sent to the client), and a job's papers
 // (Papers.tsx: scan, compare, black out, lock). Still to come, in plan order:
-// Tune, the welcome card and the native shell.
+// the native shell. Tune.tsx is the last tab; the welcome card shows once.
 
 import { useEffect, useMemo, useState } from 'react';
-import { PhonePage, SwipeGroup, SwipeRow, useUniversal, useUser } from '@unisim/sdk';
+import { PhonePage, SwipeGroup, SwipeRow, useLanguage, useUniversal, useUser, WelcomeCard } from '@unisim/sdk';
 import PdfPreview from '../components/PdfPreview';
 import { isOverdue } from '../lib/owed';
 import { todayIso } from '../lib/numbering';
@@ -29,9 +29,20 @@ import { usePapers } from './paperStore';
 import { SendToSignPage, SignPage } from './Sign';
 import { checkSignRequests } from './signRequest';
 import { canBeSigned, signedBlob } from './signing';
+import { phoneScreens } from './shell';
+import { APP_LANGUAGES, TuneTab } from './Tune';
 import './business.css';
 
-type Tab = 'jobs' | 'owed';
+type Tab = 'jobs' | 'owed' | 'tune';
+
+// The welcome card: once, on the phone screens, never for a browser a test is driving.
+const WELCOME_ON = (() => {
+  try {
+    return phoneScreens() && !navigator.webdriver;
+  } catch {
+    return false;
+  }
+})();
 
 export default function BusinessApp() {
   const { init, loaded, documents, companies, loadExample, createDocument, saveCompany, updateDocument, deleteMany } = useAppStore();
@@ -113,11 +124,13 @@ export default function BusinessApp() {
   return (
     <div className="ub">
       <header className="ub-top">
-        <h1>{tab === 'jobs' ? tr('Jobs') : tr('Owed')}</h1>
+        <h1>{tab === 'jobs' ? tr('Jobs') : tab === 'owed' ? tr('Owed') : tr('Tune this app')}</h1>
       </header>
 
       <main className="ub-main">
-        {!loaded ? null : tab === 'jobs' ? (
+        {!loaded ? null : tab === 'tune' ? (
+          <TuneTab />
+        ) : tab === 'jobs' ? (
           jobs.length === 0 ? (
             <div className="ub-empty">
               <p className="ub-empty-title">{tr('No jobs yet')}</p>
@@ -147,7 +160,12 @@ export default function BusinessApp() {
           <IconOwed />
           {tr('Owed')}
         </button>
+        <button type="button" aria-current={tab === 'tune' ? 'page' : undefined} onClick={() => setTab('tune')}>
+          <IconTune />
+          {tr('Tune')}
+        </button>
       </nav>
+      <Welcome blocked={!!(openJob || adding || askBusiness)} />
 
       {tab === 'jobs' && loaded && (
         <button type="button" className="ub-fab" aria-label={tr('New')} onClick={() => setAdding(true)}>
@@ -475,6 +493,41 @@ const IconJobs = () => (
     <circle cx="4" cy="18" r="1.2" />
   </svg>
 );
+const IconTune = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </svg>
+);
+
+function Welcome({ blocked }: { blocked: boolean }) {
+  const { language, setLanguage } = useLanguage();
+  return (
+    <WelcomeCard
+      icon={
+        <span className="ub-welcome-mark">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 3h9l4 4v14H6z" />
+            <path d="M9 12h7M9 16h4" />
+            <path d="m9.5 8 1.5 1.5L14 6.5" />
+          </svg>
+        </span>
+      }
+      title={tr('Welcome to Universal Business')}
+      body={tr('Quote, get it signed, invoice and get paid: each job in one place, on your phone.')}
+      languages={APP_LANGUAGES}
+      language={language}
+      onLanguage={setLanguage}
+      // The app's ink navies: white text is 15:1 and 12:1 on them.
+      colors={['#14213a', '#1d3157']}
+      enabled={WELCOME_ON}
+      signOff
+      blocked={blocked}
+    />
+  );
+}
+
 const IconOwed = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3" y="6" width="18" height="13" rx="2" />

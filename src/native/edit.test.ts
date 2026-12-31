@@ -52,3 +52,21 @@ describe('a document on the phone', () => {
     expect(moved(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('changing your business', () => {
+  it('keeps what the page does not ask', async () => {
+    const { blankBusiness, companyFromForm, companyWithForm, formOfCompany } = await import('./edit');
+    const made = companyFromForm({ ...blankBusiness('GB'), name: 'A Ltd', address: '1 Road\nTown', chargesTax: true }, 'GB', 1);
+    const kept = { ...made, footer: ['Registered in England'], addressParts: { line1: '1 Road', city: 'Town' } as never };
+    const form = formOfCompany(kept);
+    expect(form).toMatchObject({ name: 'A Ltd', address: '1 Road\nTown', chargesTax: true, currency: 'GBP' });
+    const renamed = companyWithForm(kept, { ...form, name: 'B Ltd' }, 2);
+    expect(renamed).toMatchObject({ id: made.id, name: 'B Ltd', footer: ['Registered in England'], updatedAt: 2 });
+    expect(renamed.addressParts).toBeDefined();
+    expect(renamed.defaults.taxNote).toBe(made.defaults.taxNote);
+    const moved = companyWithForm(kept, { ...form, address: '2 Lane\nCity', chargesTax: false }, 3);
+    expect(moved.address).toEqual(['2 Lane', 'City']);
+    expect(moved.addressParts).toBeUndefined();
+    expect(moved.defaults).toMatchObject({ taxMode: 'export-exempt', taxNote: '' });
+  });
+});

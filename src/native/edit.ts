@@ -74,6 +74,49 @@ export function companyFromForm(form: BusinessForm, country: string | undefined,
   };
 }
 
+/** A saved company as the phone's page shows it, to be changed there. */
+export function formOfCompany(c: Company): BusinessForm {
+  return {
+    name: c.name,
+    address: c.address.join('\n'),
+    email: c.contact.email,
+    phone: c.contact.phone,
+    bank: c.bank.join('\n'),
+    currency: c.defaults.currency,
+    chargesTax: c.defaults.taxMode === 'standard',
+    taxRate: c.defaults.taxRate,
+  };
+}
+
+/**
+ * A saved company with the page's answers put in. Only what the page asks is
+ * touched: everything the website set (numbering, footer, registration) stays.
+ * The split address is dropped when the lines change; the website splits them
+ * again when its form opens (lib/business.ts).
+ */
+export function companyWithForm(c: Company, form: BusinessForm, now = Date.now()): Company {
+  const address = lines(form.address);
+  const sameAddress = address.join('\n') === c.address.join('\n');
+  const wasTaxed = c.defaults.taxMode === 'standard';
+  const next: Company = {
+    ...c,
+    name: form.name.trim(),
+    address,
+    contact: { ...c.contact, phone: form.phone.trim(), email: form.email.trim() },
+    bank: lines(form.bank),
+    defaults: { ...c.defaults, currency: form.currency, taxRate: form.taxRate },
+    updatedAt: now,
+  };
+  if (!sameAddress) delete next.addressParts;
+  // The tax question is only answered here when its answer changed: a mode the
+  // website chose (reverse charge, exempt with its wording) is left alone.
+  if (form.chargesTax !== wasTaxed) {
+    next.defaults.taxMode = form.chargesTax ? 'standard' : 'export-exempt';
+    next.defaults.taxNote = form.chargesTax ? defaultTaxNote('standard', c.country) : '';
+  }
+  return next;
+}
+
 /** A client typed on the phone, ready to keep for next time. */
 export function clientFromFields(fields: { name: string; address: string; email: string; reference: string }, now = Date.now()): Client {
   return { id: uid(), name: fields.name.trim(), address: lines(fields.address), reference: fields.reference.trim(), email: fields.email.trim(), updatedAt: now };

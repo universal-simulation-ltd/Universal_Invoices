@@ -13,7 +13,7 @@ import { browserCountry } from '../lib/countries';
 import { CURRENCY_CHOICES, KIND_NAMES, taxNameOf, type BusinessDocKind, type Company, type DocLine, type InvoiceDoc } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { tr } from '../i18n/tr';
-import { blankBusiness, companyFromForm, lineAmount, missingToSend, moved, withClient, type BusinessForm } from './edit';
+import { blankBusiness, companyFromForm, companyWithForm, formOfCompany, lineAmount, missingToSend, moved, withClient, type BusinessForm } from './edit';
 import { sendDocument } from './actions';
 import { totalOf } from './jobs';
 
@@ -38,9 +38,10 @@ export function NewSheet({ onPick, onClose }: { onPick: (kind: BusinessDocKind) 
 }
 
 /** Asked once, before the first document: the few lines every document carries. */
-export function BusinessPage({ onSaved, onBack }: { onSaved: (company: Company) => void; onBack: () => void }) {
+/** Asked once before the first document; opened again from Tune with the `company` to change. */
+export function BusinessPage({ company, onSaved, onBack }: { company?: Company; onSaved: (company: Company) => void; onBack: () => void }) {
   const country = browserCountry();
-  const [form, setForm] = useState<BusinessForm>(() => blankBusiness(country));
+  const [form, setForm] = useState<BusinessForm>(() => (company ? formOfCompany(company) : blankBusiness(country)));
   const put = (patch: Partial<BusinessForm>) => setForm((f) => ({ ...f, ...patch }));
   const ready = form.name.trim().length > 0;
   return (
@@ -52,12 +53,12 @@ export function BusinessPage({ onSaved, onBack }: { onSaved: (company: Company) 
       bodyClassName="ub-form"
       footerOverKeyboard
       footer={
-        <button type="button" className="ub-btn ub-btn-wide" disabled={!ready} onClick={() => onSaved(companyFromForm(form, country))}>
+        <button type="button" className="ub-btn ub-btn-wide" disabled={!ready} onClick={() => onSaved(company ? companyWithForm(company, form) : companyFromForm(form, country))}>
           {tr('Save')}
         </button>
       }
     >
-      <p className="ub-lede">{tr('These go on every document. You can add the rest later.')}</p>
+      {!company && <p className="ub-lede">{tr('These go on every document. You can add the rest later.')}</p>}
       <label className="ub-field">
         <span>{tr('Company name')}</span>
         <input className="ub-input" value={form.name} autoComplete="organization" onChange={(e) => put({ name: e.target.value })} />

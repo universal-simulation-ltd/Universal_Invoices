@@ -11,6 +11,8 @@ import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
 import { AddressFields, BankRowsInput, CompanyLookup, FieldBox, LegalIdFields } from './BusinessFields';
 import CountrySelect from './CountrySelect';
+import { FranceLookup, VatCheck } from './RegisterLookup';
+import { viesAvailable } from '../lib/vies';
 import ImagePicker from './ImagePicker';
 import FromBefore from './FromBefore';
 import { HUB_DETAILS, OrgRestore, useLiveOrg } from './OrgSync';
@@ -244,6 +246,7 @@ export default function CompaniesView() {
               <div className="sm:col-span-2">
                 {/* Keyed by country: the More list starts closed again for a new one. */}
                 <LegalIdFields key={legal ?? 'none'} country={legal} ids={c.legalIds ?? {}} onChange={(legalIds) => set({ legalIds })} readOnly={lf}>
+                  {/* Look up follows the registered country: Companies House, the French register, or VIES once its route exists. */}
                   {legal === 'GB' && !lf.has('name') && !lf.has('registration') && !lf.has('address') && (<CompanyLookup
                       number={c.legalIds?.registration ?? ''}
                       name={c.name}
@@ -256,6 +259,21 @@ export default function CompaniesView() {
                         })
                       }
                     />)}
+                  {legal === 'FR' && !lf.has('name') && !lf.has('registration') && !lf.has('address') && (<FranceLookup
+                      number={c.legalIds?.registration ?? ''}
+                      name={c.name}
+                      parts={c.addressParts ?? {}}
+                      vat={c.legalIds?.vat ?? ''}
+                      offerVat={!lf.has('vat')}
+                      onApply={({ number, name, parts, vat }) =>
+                        set({
+                          ...(number || vat ? { legalIds: { ...c.legalIds, ...(number ? { registration: number } : {}), ...(vat ? { vat } : {}) } } : {}),
+                          ...(name ? { name } : {}),
+                          ...(parts ? { addressParts: parts, country: 'FR', _addressWas: undefined } : {}),
+                        })
+                      }
+                    />)}
+                  {legal && legal !== 'FR' && viesAvailable(legal) && !lf.has('name') && !lf.has('vat') && (<VatCheck country={legal} vat={c.legalIds?.vat ?? ''} name={c.name} onApply={({ name }) => name && set({ name })} />)}
                 </LegalIdFields>
               </div>
 

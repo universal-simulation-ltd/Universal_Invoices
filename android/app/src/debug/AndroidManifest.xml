@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- DEBUG BUILDS ONLY. The suite's shared sign-in permission is a signature
+         permission, and Android lets only one signing key declare it on a phone.
+         A debug build that declares it either fails to install beside the
+         Play-signed suite apps, or (installed first) blocks their installs from
+         Google Play (Docs_UNI_SIM/landmines.md, 2026-09-16 and 2026-09-30). So
+         the debug build does not declare it: it still asks to use it, is simply
+         not granted it, and so does not share a sign-in with the other apps.
+         Release builds are untouched. -->
+    <permission
+        android:name="uk.co.unisim.suite.permission.SUITE_AUTH"
+        tools:node="remove" />
+</manifest>

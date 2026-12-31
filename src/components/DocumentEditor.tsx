@@ -12,7 +12,8 @@ import { canSendToExports, EXPORTS_PATH, hasNegativeLine, leaveForExports } from
 import { CURRENCY_CHOICES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
-import { taxQuestion } from '../lib/business';
+import { clientCountry, taxForClient, taxQuestion } from '../lib/business';
+import { isDefaultTaxNote } from '../lib/legal';
 import { OVERSEAS_RATE } from '../lib/overseas';
 import TaxQuestion from './TaxQuestion';
 import { PANES, PANE_IDS, PANE_VIEW_ID, paneFallback, type Pane } from '../lib/panes';
@@ -584,7 +585,12 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           <input className={inputCls} value={d.client.reference} onChange={(e) => edit('client', { client: { ...d.client, reference: e.target.value } })} />
         </Field>
         <Field label={tr('Address')} className="sm:col-span-2">
-          <LinesInput rows={3} value={d.client.address} onChange={(address) => edit('client', { client: { ...d.client, address } })} />
+          <LinesInput rows={3} value={d.client.address} onChange={(address) => {
+              edit('client', { client: { ...d.client, address } });
+              // Typed by hand: a new country decides the no-VAT mode and its wording again, unless the wording is yours.
+              const client = { ...placed(d), address, vatNumber: d.client.vatNumber };
+              if (company && d.taxMode !== 'standard' && isDefaultTaxNote(d.taxNote) && clientCountry(client) !== clientCountry(placed(d)) && taxForClient(company, client)) setTax(withClientTax(d, company, client, placed(d)));
+            }} />
         </Field>
         <Field label={tr('VAT no.')}>
           <input

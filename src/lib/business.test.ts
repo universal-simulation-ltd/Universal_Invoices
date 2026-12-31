@@ -300,6 +300,20 @@ describe('tax from where the client is', () => {
     expect(abroad.taxMode).toBe('export-exempt');
   });
 
+  it('no export wording until the client has a country, then it is written once', () => {
+    const co = gb({ defaults: { ...company().defaults, taxMode: 'export-exempt', taxNote: defaultTaxNote('export-exempt', 'GB'), taxRate: 20 } });
+    const wording = defaultTaxNote('export-exempt', 'GB');
+    expect(newDocument('invoice', co, '2026-12-31').doc.taxNote).toBe('');
+    expect(newDocument('invoice', co, '2026-12-31', client({ address: ['Somewhere'] })).doc.taxNote).toBe('');
+    expect(newDocument('invoice', co, '2026-12-31', client({ country: 'US' })).doc.taxNote).toBe(wording);
+    const blank = newDocument('invoice', co, '2026-12-31').doc;
+    expect(withClientTax(blank, co, client({ country: 'US' }))).toMatchObject({ taxMode: 'export-exempt', taxNote: wording });
+    expect(withClientTax(blank, co, client())).toMatchObject({ taxMode: 'standard', taxNote: '' });
+    expect(withClientTax(blank, co, client({ address: ['Somewhere'] }))).toMatchObject({ taxMode: 'export-exempt', taxNote: '' });
+    const own = gb({ defaults: { ...co.defaults, taxNote: 'Our own words' } });
+    expect(newDocument('invoice', own, '2026-12-31').doc.taxNote).toBe('Our own words');
+  });
+
   it('switching tax on gives untaxed lines the company rate; switching off rewrites only our own wording', () => {
     const doc = { ...newDocument('proforma', gb(), '2026-12-21').doc, lines: [{ id: 'a', code: '', description: 'x', quantity: 1, unitPrice: 100 }] } as InvoiceDoc;
     expect(withTaxMode(doc, 'standard', gb()).lines[0].taxRate).toBe(20);

@@ -4,7 +4,7 @@
 import { formatDate, type BusinessDoc, type PdfImage } from '@unisim/doc';
 import { companyPlace, companyRate, nextTaxNote, taxForClient, taxQuestion } from './business';
 import type { OverseasAnswer } from './overseas';
-import { registrationLine } from './legal';
+import { isDefaultTaxNote, registrationLine } from './legal';
 import { blockLines } from './lines';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
 import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
@@ -200,6 +200,9 @@ export function newDocument(
   // The client decides the tax when you and they say where you are.
   const mode = client && taxForClient(company, client);
   if (mode && mode !== doc.taxMode) Object.assign(doc, withTaxMode(doc, mode, company));
+  // Until that is known, no wording: "export of goods" was printed to clients at
+  // home (James, 2026-12-31). withClientTax writes it once they have a country.
+  else if (!mode && doc.taxMode !== 'standard' && isDefaultTaxNote(doc.taxNote)) doc.taxNote = '';
   return {
     doc,
     company: { ...company, numbering: { ...company.numbering, [kind]: { ...numbering, next: numbering.next + 1 } }, updatedAt: now },
@@ -251,7 +254,8 @@ export function withClientTax(doc: InvoiceDoc, company: Company | undefined, cli
   const lines = old === undefined ? doc.lines : doc.lines.map((l) => (l.taxRate === old ? { ...l, taxRate: companyRate(company) } : l));
   const next = { ...doc, lines, taxSupply: undefined };
   const mode = company && taxForClient(company, client);
-  if (!mode || (mode === doc.taxMode && !doc.taxSupply)) return { taxMode: doc.taxMode, taxNote: doc.taxNote, taxSupply: undefined, lines };
+  const unworded = mode !== 'standard' && !doc.taxNote.trim();
+  if (!mode || (mode === doc.taxMode && !doc.taxSupply && !unworded)) return { taxMode: doc.taxMode, taxNote: doc.taxNote, taxSupply: undefined, lines };
   return { ...withTaxMode(next, mode, company), taxSupply: undefined };
 }
 
@@ -493,7 +497,7 @@ export function importedDocument(
     numberStyle: read.numberStyle,
     currency: read.currency ?? fresh.doc.currency,
     taxMode,
-    taxNote: taxMode === 'standard' ? '' : fresh.doc.taxNote,
+    taxNote: taxMode === 'standard' ? '' : taxForClient(company, read.client) ? withTaxMode(fresh.doc, taxMode, company).taxNote : fresh.doc.taxNote,
     // A printed "3 jours" comes back as the list's unit, so it prints right in either language.
     lines: read.lines.map((l) => ({ id: uid(), ...l, unit: unitOf(l.unit)?.key ?? l.unit, ...(read.taxRate ? { taxRate: read.taxRate } : {}) })),
     ...(read.discount ? { discount: read.discount } : {}),
@@ -536,7 +540,8 @@ export function documentFromPurchaseOrder(
         ...(po.client.email ? { contact: { name: '', role: '', email: po.client.email } } : {}),
       };
   if (po.client.vatNumber && !client.vatNumber) client.vatNumber = po.client.vatNumber;
-  const taxMode = po.taxRate !== undefined ? 'standard' : saved ? fresh.doc.taxMode : (taxForClient(company, client) ?? fresh.doc.taxMode);
+  const placedTax = taxForClient(company, client);
+  const taxMode = po.taxRate !== undefined ? 'standard' : saved ? fresh.doc.taxMode : (placedTax ?? fresh.doc.taxMode);
   const reference = po.number ? (/[a-z]/i.test(po.number) ? po.number : `PO ${po.number}`) : undefined;
   const doc: InvoiceDoc = {
     ...fresh.doc,
@@ -544,7 +549,7 @@ export function documentFromPurchaseOrder(
     ...(reference ? { reference } : {}),
     currency: po.currency ?? fresh.doc.currency,
     taxMode,
-    taxNote: taxMode === 'standard' ? '' : withTaxMode(fresh.doc, taxMode, company).taxNote,
+    taxNote: taxMode === 'standard' ? '' : placedTax ? withTaxMode(fresh.doc, taxMode, company).taxNote : fresh.doc.taxNote,
     lines: po.lines.map((l) => ({
       id: uid(),
       ...l,

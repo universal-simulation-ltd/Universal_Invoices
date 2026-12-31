@@ -327,7 +327,8 @@ export function documentFromDraft(draft: Draft, company: Company, client: Client
   let doc: InvoiceDoc = { ...made.doc, draftId: draft.id };
   if (draft.language && draft.language !== doc.language) doc = { ...doc, language: draft.language };
   if (draft.currency) doc.currency = draft.currency;
-  if (draft.taxMode && draft.taxMode !== doc.taxMode) doc = { ...doc, ...withTaxMode(doc, draft.taxMode, company) };
+  // Said outright, so its wording goes on too, even where the client's country isn't known.
+  if (draft.taxMode && (draft.taxMode !== doc.taxMode || !doc.taxNote.trim())) doc = { ...doc, ...withTaxMode(doc, draft.taxMode, company) };
   if (draft.validUntil && doc.validUntil) doc.validUntil = draft.validUntil;
   if (draft.dueDate && draft.kind === 'invoice') doc.dueDate = draft.dueDate;
   if (draft.subject) doc.subject = draft.subject;

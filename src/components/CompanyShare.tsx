@@ -410,7 +410,7 @@ export function SharedCompanyLanding({ id, onDone }: { id: string; onDone: () =>
   );
   const box = (children: ReactNode) => <div className={`${card} mx-auto max-w-xl space-y-4 text-sm text-slate-700 dark:text-slate-300`}>{children}</div>;
 
-  if (landing.state === 'loading') return <p className="py-10 text-center text-sm text-slate-500">{tr('Opening the link…')}</p>;
+  if (landing.state === 'loading') return <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{tr('Opening the link…')}</p>;
   if (landing.state === 'none') {
     return box(
       <>

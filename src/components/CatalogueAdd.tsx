@@ -186,7 +186,7 @@ function Picker({ catalogue, folders, doc, onAdd, onClose }: Props & { onClose: 
               </section>
             );
           })}
-          {shown.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{tr('Nothing in the catalogue matches “{query}”.', { query })}</p>}
+          {shown.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{tr('Nothing in the catalogue matches “{query}”.', { query })}</p>}
         </div>
       </div>
     </div>

@@ -126,7 +126,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
         <span className="text-xs text-slate-500 dark:text-slate-400">
           {tr('{done} of {total} steps done', { done, total: counted.length })}{start > 0 && (<>
               {' · '}
-              <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-400" onClick={() => setEarlier((e) => !e)}>
+              <button type="button" className="-my-1.5 py-1.5 font-medium text-orange-700 hover:underline dark:text-orange-400" onClick={() => setEarlier((e) => !e)}>
                 {earlier ? tr('Hide earlier steps') : tr('Show earlier steps')}
               </button>
             </>)}
@@ -184,7 +184,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
                   className="min-w-0 flex-1 self-stretch py-2 pl-2 pr-3 text-left"
                 >
                   <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{name}</span>
-                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                  <span className="block truncate text-xs text-slate-600 dark:text-slate-400">
                     {s.state === 'made' ? s.kind === doc.kind ? tr('This one') : s.docs[s.docs.length - 1].number : s.state === 'uploaded' ? tr('Uploaded') : s.state === 'done' ? tr('Ticked') : grey ? tr('Skipped') : tr('To do')}
                   </span>
                 </button>
@@ -234,7 +234,7 @@ export default function DocumentJourney({ doc, versions }: { doc: InvoiceDoc; /*
 
         {uploaded && (<>
             <span className="min-w-0 truncate">
-              {uploaded.name} <span className="text-slate-500">({fileSize(uploaded.size)})</span>
+              {uploaded.name} <span className="text-slate-500 dark:text-slate-400">({fileSize(uploaded.size)})</span>
             </span>
             <button type="button" className={btnGhost} onClick={() => openAttachment(uploaded)}>{tr('Open')}</button>
             <button type="button" className={btnGhost} onClick={() => markStep(journey.root.id, step.kind, null)}>{tr('Remove')}</button>

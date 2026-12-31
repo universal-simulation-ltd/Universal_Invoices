@@ -238,7 +238,7 @@ export default function CompaniesView() {
               <div>
                 <span className={labelCls}>{tr('Logo')}</span>
                 {lf.has('logo') ? (<div className="flex h-24 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/80 p-2 dark:border-sky-900/70 dark:bg-sky-950/30">
-                    {c.logo ? <img src={c.logo.dataUrl} alt={tr('Logo')} className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-500">{tr('Loading the hub’s logo…')}</span>}
+                    {c.logo ? <img src={c.logo.dataUrl} alt={tr('Logo')} className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-500 dark:text-slate-400">{tr('Loading the hub’s logo…')}</span>}
                   </div>) : (<ImagePicker value={c.logo} onChange={(logo) => set({ logo })} maxEdge={1200} label="logo" />)}
               </div>
               <div className="sm:col-span-2">
@@ -439,7 +439,7 @@ export default function CompaniesView() {
                           <span className="text-sm text-slate-700 dark:text-slate-300">{kindName(k)}</span>
                           <input className={inputCls} value={wordyPattern(n.pattern)} onChange={(e) => setN({ pattern: e.target.value })} aria-label={tr('{kind}: number pattern', { kind: kindName(k) })} />
                           <DecimalInput value={n.next} onChange={(v) => setN({ next: Math.max(1, Math.round(v ?? 1)) })} ariaLabel={tr('{kind}: numbers start at', { kind: kindName(k) })} />
-                          <span className="col-span-3 truncate text-xs text-slate-500 sm:col-span-1" title={next > n.next ? tr('{from} to {to} are already used', { from: n.next, to: next - 1 }) : undefined}>
+                          <span className="col-span-3 truncate text-xs text-slate-500 dark:text-slate-400 sm:col-span-1" title={next > n.next ? tr('{from} to {to} are already used', { from: n.next, to: next - 1 }) : undefined}>
                             → {formatNumber(n.pattern, todayIso(), next)}
                             {next > n.next && <span className="text-slate-400">{' '}{tr('(the numbers before are used)')}</span>}
                           </span>

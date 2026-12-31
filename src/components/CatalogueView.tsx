@@ -248,7 +248,7 @@ function FolderThumbs({ items, onOpen, currency, style }: { items: Product[]; on
           {glimpse.p.description.trim() && (<div className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{glimpse.p.description.trim()}</div>)}
           <div className="tabular mt-1 text-sm">
             <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(glimpse.p.unitPrice, currency, style, true)}</span>
-            {glimpse.p.unit && <span className="text-xs italic text-slate-500"> · {shownUnit(glimpse.p.unit)}</span>}
+            {glimpse.p.unit && <span className="text-xs italic text-slate-500 dark:text-slate-400"> · {shownUnit(glimpse.p.unit)}</span>}
           </div>
         </div>)}
     </>
@@ -294,7 +294,7 @@ function FolderTitle({ folder, count, items, onOpen, currency, style, fresh, onR
       {items && <FolderThumbs items={items} onOpen={onOpen} currency={currency} style={style} />}
       <button
         type="button"
-        className="ml-auto shrink-0 rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-400"
+        className="ml-auto shrink-0 rounded-md px-2 py-1 text-sm text-slate-500 dark:text-slate-400 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-400"
         onClick={async () => {
           const what = count ? ` ${trn(count, 'Its {n} product moves out of it and is not deleted.', 'Its {n} products move out of it and are not deleted.')}` : '';
           if (confirmAction(tr('Delete the folder “{name}”?', { name: folder.name }) + what)) await deleteFolder(folder.id);
@@ -463,12 +463,12 @@ export default function CatalogueView() {
                   beside a wide price. */}
               <div className="tabular mt-0.5 truncate text-sm sm:hidden">
                 <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(p.unitPrice, currency, style, true)}</span>
-                {p.unit && <span className="text-xs italic text-slate-500"> · {shownUnit(p.unit)}</span>}
+                {p.unit && <span className="text-xs italic text-slate-500 dark:text-slate-400"> · {shownUnit(p.unit)}</span>}
               </div>
             </div>
             <div className="tabular hidden shrink-0 text-right text-sm sm:block">
               <div className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(p.unitPrice, currency, style, true)}</div>
-              {p.unit && <div className="text-xs italic text-slate-500">{shownUnit(p.unit)}</div>}
+              {p.unit && <div className="text-xs italic text-slate-500 dark:text-slate-400">{shownUnit(p.unit)}</div>}
             </div>
           </div>
         )}
@@ -493,7 +493,7 @@ export default function CatalogueView() {
                 <MoneyInput value={p.unitPrice} onChange={(v) => set({ unitPrice: v ?? 0 })} style={style} />
               </Field>
               <Field label={tr('Tax %')}>
-                <DecimalInput value={p.taxRate} onChange={(taxRate) => set({ taxRate })} placeholder="—" />
+                <DecimalInput value={p.taxRate} onChange={(taxRate) => set({ taxRate })} placeholder="-" />
               </Field>
             </div>
             <Field label={tr('Country of origin')} className="sm:col-start-2" hint={tr('Where it was made, for customs. Printed on a document only when you tick Show the country of origin there.')}>

@@ -199,8 +199,9 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
     </div>
   );
 
-  const rowView = (row: T, parent: string | null) =>
-    draft?.id === row.id ? (
+  const rowView = (row: T, parent: string | null) => {
+    const beside = aside?.(row);
+    return draft?.id === row.id ? (
       <div key={row.id}>{editor(draft)}</div>
     ) : (
       <div
@@ -248,9 +249,10 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
               {row.example ? <ExampleChip /> : <SyncedChip />}
             </div>) : (summary(row))}
         </button>
-        {aside && <div className="flex w-24 shrink-0 items-center justify-end">{aside(row)}</div>}
+        {beside && <div className="flex shrink-0 items-center justify-end sm:w-24">{beside}</div>}
       </div>
     );
+  };
 
   const addButton = (
     <button
@@ -308,7 +310,7 @@ export default function RecordList<T extends { id: string; example?: boolean }>(
                     <DragHandle label={tr('Move this folder')} disabled={still} {...handle(node.id, 'folder')} />
                     <button
                       type="button"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800"
                       aria-expanded={open}
                       aria-label={open ? tr('Fold this folder') : tr('Open this folder')}
                       onClick={() => toggleFolder(node.id)}

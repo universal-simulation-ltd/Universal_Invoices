@@ -186,7 +186,7 @@ export default function ShareLink({
             >{tr('Yes')}</button>
             <button type="button" className={btnGhost} onClick={() => setOpen(false)}>{tr('No')}</button>
           </div>
-        </>) : share === undefined ? (<p className="text-slate-500">{tr('Looking for a link…')}</p>) : share === null ? (<>
+        </>) : share === undefined ? (<p className="text-slate-500 dark:text-slate-400">{tr('Looking for a link…')}</p>) : share === null ? (<>
           <p className="text-slate-700 dark:text-slate-300">{tr('A link to this document’s PDF, kept on your Universal ID. It is private until you choose to share it.')}</p>
           <button type="button" className={btnGhost} disabled={busy} onClick={() => run(() => upload())}>
             {busy ? tr('Making the link…') : tr('Get a link')}

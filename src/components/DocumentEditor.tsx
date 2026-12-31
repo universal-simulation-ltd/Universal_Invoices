@@ -836,7 +836,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           </div>
           <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
             {doc.number}
-            {doc.client.name && <span className="font-normal text-slate-500 dark:text-slate-400"> · {doc.client.name}</span>}
+            {doc.client.name && <span className="font-normal text-slate-600 dark:text-slate-400"> · {doc.client.name}</span>}
           </div>
         </div>
         {/* Export (James, 2026-11-30: "Have an Export button with - Download

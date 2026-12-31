@@ -107,14 +107,14 @@ export default function LinesSummary({
                 className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-orange-50/60 dark:hover:bg-slate-800/60 ${open === i ? 'bg-orange-50 dark:bg-slate-800' : ''}`}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                  {line.image ? <img src={line.image.dataUrl} alt="" className="h-full w-full object-contain" /> : <span className="text-[10px] text-slate-400">{i + 1}</span>}
+                  {line.image ? <img src={line.image.dataUrl} alt="" className="h-full w-full object-contain" /> : <span className="text-[10px] text-slate-500 dark:text-slate-400">{i + 1}</span>}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-slate-900 dark:text-slate-100">
-                    {line.code && <span className="mr-1.5 font-medium text-slate-500 dark:text-slate-400">{line.code}</span>}
+                    {line.code && <span className="mr-1.5 font-medium text-slate-600 dark:text-slate-400">{line.code}</span>}
                     {line.description.split('\n')[0] || <span className="italic text-slate-400">{tr('No description')}</span>}
                   </span>
-                  <span className="tabular block text-xs text-slate-500 dark:text-slate-400">
+                  <span className="tabular block text-xs text-slate-600 dark:text-slate-400">
                     {line.quantity}
                     {line.unit ? ` ${printedUnit(line.unit, line.quantity, doc.language)}` : ''}
                     {priced && ` × ${m(line.unitPrice)}`}

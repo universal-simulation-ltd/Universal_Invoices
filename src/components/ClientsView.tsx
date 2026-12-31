@@ -36,7 +36,7 @@ export default function ClientsView() {
                 {c.email}
               </div>)}
           </div>
-          {c.reference && <span className="text-xs text-slate-500">{tr('No. {reference}', { reference: c.reference })}</span>}
+          {c.reference && <span className="text-xs text-slate-500 dark:text-slate-400">{tr('No. {reference}', { reference: c.reference })}</span>}
         </div>
       )}
       form={(c, set) => (

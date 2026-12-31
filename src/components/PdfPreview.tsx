@@ -507,12 +507,12 @@ export default function PdfPreview({
                   </div>
                 ))}
             </div>
-          ))) : (<div className="flex h-full items-center justify-center text-sm text-slate-400">{tr('Preparing the preview…')}</div>)}
+          ))) : (<div className="flex h-full items-center justify-center text-sm text-slate-500 dark:text-slate-400">{tr('Preparing the preview…')}</div>)}
       </div>
       <span className="sr-only" role="status">
         {flash ? tr('The preview has updated.') : ''}
       </span>
-      {pages && (<p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+      {pages && (<p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
           {/* The PDF is drawn here, but signed in with the online backup on, the
               document itself is copied to the account: "nothing uploaded" was
               not true then (James, 2026-12-21: "surely they are uploaded?"). */}

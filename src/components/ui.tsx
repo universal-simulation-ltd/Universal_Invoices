@@ -34,7 +34,7 @@ export const CheckIcon = () => icon('M5 12.5l4.5 4.5L19 7.5');
 export const BinIcon = () => icon('M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3');
 export const UploadIcon = () => icon('M12 16V4M7 9l5-5 5 5M5 20h14');
 export const btnIcon =
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-100';
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-100';
 // `min-w-0` is load-bearing on a phone: without it a field's intrinsic width
 // forces its grid track wider than the screen.
 export const inputCls =
@@ -156,7 +156,7 @@ export function DiscountInput({
       inputMode="decimal"
       aria-label={ariaLabel}
       aria-invalid={invalid || undefined}
-      placeholder="—"
+      placeholder="-"
       title={tr('A percentage (10%) or an amount (50)')}
       value={text}
       onFocus={() => setEditing(true)}

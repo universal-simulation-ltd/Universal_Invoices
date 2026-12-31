@@ -161,7 +161,7 @@ export default function ImagePicker({
                   </li>
                 ))}
               </ul>
-              {shown.length === 0 && <p className="text-xs text-slate-500">{tr('Nothing in the catalogue matches.')}</p>}
+              {shown.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Nothing in the catalogue matches.')}</p>}
             </>) : (<p className="text-xs text-slate-500 dark:text-slate-400">{tr('Catalogue items with a picture will show here too.')}</p>)}
         </div>)}
       <input

@@ -141,7 +141,7 @@ export default function CountrySelect({
               <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">{o.alpha3}</span>
             </li>
           ))}
-          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">{tr('No country matches “{query}”.', { query })}</li>}
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{tr('No country matches “{query}”.', { query })}</li>}
         </ul>)}
     </div>
   );

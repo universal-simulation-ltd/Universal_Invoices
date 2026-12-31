@@ -52,7 +52,7 @@ export default function SharedDocument({ id }: { id: string }) {
     <a href={import.meta.env.BASE_URL} className="font-medium text-orange-700 hover:underline dark:text-orange-400">{tr('Open Universal Invoices')}</a>
   );
 
-  if (state === 'loading') return <p className="py-10 text-center text-sm text-slate-500">{tr('Opening the document…')}</p>;
+  if (state === 'loading') return <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{tr('Opening the document…')}</p>;
   if (state === 'none') {
     return (
       <div className="mx-auto max-w-lg space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">

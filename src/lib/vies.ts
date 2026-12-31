@@ -2,11 +2,10 @@
 // 2026-12-31). VIES does not answer a browser directly, so the question goes
 // through a small route of the suite's own, as the UK look up does.
 //
-// ⚠️ SWITCHED OFF: that route does not exist yet. `VIES_URL` is null, so
-// `viesAvailable()` is false and the app shows no VAT check. To switch it on,
-// build the route and put its address here.
+// The route is live since 2026-12-31 (`opensource-portal` `src/vies.js`). Set
+// `VIES_URL` to null to switch the VAT check off: the app then shows none.
 //
-// The route this file expects (beside /api/companies-house on the open-source
+// The route (beside /api/companies-house on the open-source
 // portal's Worker, e.g. https://opensource.unisim.co.uk/api/vies):
 //   POST, JSON body { "countryCode": "DE", "vatNumber": "123456789" }
 //   200  { "valid": true|false, "name": "…" | "", "address": "…" | "" }
@@ -17,7 +16,7 @@
 // Only the country and the VAT number are sent, and only when the button is
 // pressed. Pure (the fetcher is passed in), so the tests run it in Node.
 
-export const VIES_URL: string | null = null;
+export const VIES_URL: string | null = 'https://opensource.unisim.co.uk/api/vies';
 
 /** VAT number shapes, without the country prefix, as VIES takes them. Greece is EL. */
 const SHAPES: Record<string, RegExp> = {

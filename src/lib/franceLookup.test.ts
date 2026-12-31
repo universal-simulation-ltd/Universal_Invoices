@@ -136,15 +136,16 @@ describe('Look up, from the French register', () => {
 });
 
 describe('EU VAT numbers, for VIES', () => {
-  it('is switched off until its route exists', async () => {
-    expect(VIES_URL).toBeNull();
-    expect(viesAvailable('DE')).toBe(false);
+  it('asks the suite\'s own route, and is off without one', async () => {
+    expect(VIES_URL).toBe('https://opensource.unisim.co.uk/api/vies');
+    expect(viesAvailable('DE')).toBe(true);
+    expect(viesAvailable('DE', null)).toBe(false);
     expect(viesAvailable('DE', 'https://example.test/api/vies')).toBe(true);
     expect(viesAvailable('GR', 'https://example.test/api/vies')).toBe(true);
     expect(viesAvailable('GB', 'https://example.test/api/vies')).toBe(false);
     expect(viesAvailable(undefined, 'https://example.test/api/vies')).toBe(false);
     const sent = vi.fn();
-    expect(await checkVat('DE', 'DE123456789', sent)).toEqual({ ok: false, reason: 'unavailable' });
+    expect(await checkVat('DE', 'DE123456789', sent, null)).toEqual({ ok: false, reason: 'unavailable' });
     expect(sent).not.toHaveBeenCalled();
   });
   it('takes a number as people type it, per country', () => {

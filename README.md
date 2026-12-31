@@ -251,6 +251,17 @@ account and nothing uploaded. Or the document is **sent to be signed** through
 Universal Signatures' service (`signRequest.ts`), the one place the app asks
 you to sign in; the app asks what became of it each time it comes to the front.
 
+Papers (`Papers.tsx`): what a job keeps beside its quote and invoice. **Scan**
+a contract from photos (corners found, then yours to move; colour, grey or
+black and white), or add a PDF. Then **compare** two versions word by word,
+**black out** what is private (the page leaves as a picture, so the words are
+gone from the file, not covered), or **lock** a copy with a password (AES-256).
+All four are Universal PDF's engine, copied into `src/native/pdfkit` (its
+README says how to keep it in step); `paperTools.ts` is the only door to it.
+Papers live on the phone in a database of their own (`paperStore.ts`), never in
+the Invoices store, so the website's data, backups and online copy are
+untouched.
+
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE), with an added permission for app-store

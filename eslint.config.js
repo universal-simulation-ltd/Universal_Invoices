@@ -9,7 +9,8 @@ import tseslint from 'typescript-eslint'
 // React plugins. No type-aware rules — they need a project service and buy
 // little here, and `tsc -b` in `npm run build` is the type gate.
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'playwright-report', 'test-results'] },
+  // src/native/pdfkit is Universal PDF's engine, copied as it is (its README): linted there, not here.
+  { ignores: ['dist', 'dev-dist', 'dist-native', 'playwright-report', 'test-results', 'src/native/pdfkit/!(*.test).ts'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

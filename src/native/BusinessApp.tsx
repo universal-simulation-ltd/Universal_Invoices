@@ -8,8 +8,9 @@
 //
 // So far: the job list, a job's page, Owed, the PDF of a document, "make the
 // next document", "mark as paid", and "+" with the editor (Editor.tsx), and signing
-// (Sign.tsx: on the glass, or sent to the client). Still to come, in plan
-// order: Documents, Tune, the welcome card and the native shell.
+// (Sign.tsx: on the glass, or sent to the client), and a job's papers
+// (Papers.tsx: scan, compare, black out, lock). Still to come, in plan order:
+// Tune, the welcome card and the native shell.
 
 import { useEffect, useMemo, useState } from 'react';
 import { PhonePage, SwipeGroup, SwipeRow, useUniversal, useUser } from '@unisim/sdk';
@@ -23,6 +24,8 @@ import { missingToSend } from './edit';
 import { hasBusiness, sendDocument } from './actions';
 import { BusinessPage, DocEditor, NewSheet } from './Editor';
 import { jobsOf, NEXT_WORDS, owedTotals, sectionsOf, STAGE_NAMES, STAGES, totalOf, type Job } from './jobs';
+import { PaperScreens, PapersSection } from './Papers';
+import { usePapers } from './paperStore';
 import { SendToSignPage, SignPage } from './Sign';
 import { checkSignRequests } from './signRequest';
 import { canBeSigned, signedBlob } from './signing';
@@ -95,6 +98,9 @@ export default function BusinessApp() {
   };
 
   const remove = (d: InvoiceDoc) => {
+    // Its papers stay with the job, on another of its documents.
+    const mate = jobs.find((j) => j.docs.some((x) => x.id === d.id))?.docs.find((x) => x.id !== d.id);
+    if (mate) void usePapers.getState().rehome(d.id, mate.id);
     void deleteMany('documents', [d.id]);
     setUndo(d);
   };
@@ -175,6 +181,7 @@ export default function BusinessApp() {
           onSendSign={setSendSign}
         />
       )}
+      <PaperScreens documents={documents} />
       {signing && <SignPage doc={signing} onBack={() => setSignDoc(null)} onView={() => setOpenDoc(signing.id)} />}
       {sending && <SendToSignPage doc={sending} onBack={() => setSendSign(null)} />}
       {editing && <DocEditor doc={editing} backLabel={tr('Job')} onBack={() => setEditDoc(null)} onPreview={() => setOpenDoc(editing.id)} />}
@@ -418,6 +425,7 @@ function JobPage({
           ))}
         </ul>
       </SwipeGroup>
+      {!job.example && <PapersSection job={job} />}
     </PhonePage>
   );
 }

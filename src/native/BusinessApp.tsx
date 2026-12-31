@@ -6,26 +6,29 @@
 // documents and, in thumb reach, the one thing to do next. No navbar, suite
 // switcher or website popups (store-listings §7): pages and bottom sheets.
 //
-// First slice (2026-12-31): the job list, a job's page, Owed, the PDF of a
-// document, "make the next document" and "mark as paid", all on the existing
-// store. Still to come, in plan order: the editor on phone screens, signing,
-// Documents, Tune, the welcome card and the native shell.
+// So far: the job list, a job's page, Owed, the PDF of a document, "make the
+// next document", "mark as paid", and "+" with the editor (Editor.tsx). Still
+// to come, in plan order: signing, Documents, Tune, the welcome card and the
+// native shell.
 
 import { useEffect, useMemo, useState } from 'react';
-import { PhonePage, useUser } from '@unisim/sdk';
+import { PhonePage, SwipeGroup, SwipeRow, useUser } from '@unisim/sdk';
 import PdfPreview from '../components/PdfPreview';
 import { isOverdue } from '../lib/owed';
 import { todayIso } from '../lib/numbering';
 import { KIND_NAMES, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
 import { showDate, tr } from '../i18n/tr';
+import { missingToSend } from './edit';
+import { hasBusiness, sendDocument } from './actions';
+import { BusinessPage, DocEditor, NewSheet } from './Editor';
 import { jobsOf, NEXT_WORDS, owedTotals, sectionsOf, STAGE_NAMES, STAGES, totalOf, type Job } from './jobs';
 import './business.css';
 
 type Tab = 'jobs' | 'owed';
 
 export default function BusinessApp() {
-  const { init, loaded, documents, loadExample } = useAppStore();
+  const { init, loaded, documents, companies, loadExample, createDocument, saveCompany, updateDocument, deleteMany } = useAppStore();
   const { user, loading } = useUser();
   const account = user && !(user as { is_anonymous?: boolean }).is_anonymous ? user.id : null;
   useEffect(() => {
@@ -36,11 +39,48 @@ export default function BusinessApp() {
   const [tab, setTab] = useState<Tab>('jobs');
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openDoc, setOpenDoc] = useState<string | null>(null);
+  const [editDoc, setEditDoc] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  /** "+" was pressed with no business yet: its page first, then this kind. */
+  const [askBusiness, setAskBusiness] = useState<BusinessDocKind | null>(null);
+  const [undo, setUndo] = useState<InvoiceDoc | null>(null);
 
   const jobs = useMemo(() => jobsOf(documents), [documents]);
   const sections = useMemo(() => sectionsOf(jobs), [jobs]);
   const job = openJob ? jobs.find((j) => j.docs.some((d) => d.id === openJob)) : undefined;
   const doc = openDoc ? documents.find((d) => d.id === openDoc) : undefined;
+  const editing = editDoc ? documents.find((d) => d.id === editDoc) : undefined;
+
+  // A new document opens in the editor, on its job's page.
+  const create = async (kind: BusinessDocKind, companyId?: string) => {
+    await createDocument(kind, companyId);
+    const made = useAppStore.getState().openId;
+    if (!made) return;
+    setOpenJob(made);
+    setEditDoc(made);
+  };
+  const pick = (kind: BusinessDocKind) => {
+    setAdding(false);
+    if (hasBusiness(companies)) void create(kind);
+    else setAskBusiness(kind);
+  };
+
+  // A draft opens to be edited; anything already sent opens as its PDF.
+  const openDocument = (id: string) => {
+    const d = documents.find((x) => x.id === id);
+    if (d?.status === 'draft') setEditDoc(id);
+    else setOpenDoc(id);
+  };
+
+  const remove = (d: InvoiceDoc) => {
+    void deleteMany('documents', [d.id]);
+    setUndo(d);
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
 
   return (
     <div className="ub">
@@ -81,11 +121,75 @@ export default function BusinessApp() {
         </button>
       </nav>
 
-      {job && <JobPage job={job} backLabel={tab === 'jobs' ? tr('Jobs') : tr('Owed')} onBack={() => setOpenJob(null)} onOpenDoc={setOpenDoc} onFollow={setOpenJob} />}
+      {tab === 'jobs' && loaded && (
+        <button type="button" className="ub-fab" aria-label={tr('New')} onClick={() => setAdding(true)}>
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      )}
+      {adding && <NewSheet onPick={pick} onClose={() => setAdding(false)} />}
+      {askBusiness && (
+        <BusinessPage
+          onBack={() => setAskBusiness(null)}
+          onSaved={(company) => {
+            const kind = askBusiness;
+            setAskBusiness(null);
+            void saveCompany(company).then(() => create(kind, company.id));
+          }}
+        />
+      )}
+
+      {job && (
+        <JobPage
+          job={job}
+          backLabel={tab === 'jobs' ? tr('Jobs') : tr('Owed')}
+          onBack={() => setOpenJob(null)}
+          onOpenDoc={openDocument}
+          onEdit={setEditDoc}
+          onFollow={setOpenJob}
+          onRemove={remove}
+        />
+      )}
+      {editing && <DocEditor doc={editing} backLabel={tr('Job')} onBack={() => setEditDoc(null)} onPreview={() => setOpenDoc(editing.id)} />}
       {doc && (
-        <PhonePage title={`${tr(KIND_NAMES[doc.kind])} ${doc.number}`} onBack={() => setOpenDoc(null)} backLabel={tr('Job')} className="ub-page" bodyClassName="ub-pdf">
+        <PhonePage
+          title={`${tr(KIND_NAMES[doc.kind])} ${doc.number}`}
+          onBack={() => setOpenDoc(null)}
+          backLabel={tr('Back')}
+          className="ub-page"
+          bodyClassName="ub-pdf"
+          actions={
+            editDoc !== doc.id && (
+              <button
+                type="button"
+                className="ub-link"
+                onClick={() => {
+                  setEditDoc(doc.id);
+                  setOpenDoc(null);
+                }}
+              >
+                {tr('Edit')}
+              </button>
+            )
+          }
+        >
           <PdfPreview doc={doc} highlight={null} />
         </PhonePage>
+      )}
+      {undo && (
+        <div className="ub-undo" role="status">
+          <span>{tr('Deleted')}</span>
+          <button
+            type="button"
+            onClick={() => {
+              updateDocument(undo);
+              setUndo(null);
+            }}
+          >
+            {tr('Undo')}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -157,7 +261,23 @@ function Track({ job, labels = false }: { job: Job; labels?: boolean }) {
   );
 }
 
-function JobPage({ job, backLabel, onBack, onOpenDoc, onFollow }: { job: Job; backLabel: string; onBack: () => void; onOpenDoc: (id: string) => void; onFollow: (id: string) => void }) {
+function JobPage({
+  job,
+  backLabel,
+  onBack,
+  onOpenDoc,
+  onEdit,
+  onFollow,
+  onRemove,
+}: {
+  job: Job;
+  backLabel: string;
+  onBack: () => void;
+  onOpenDoc: (id: string) => void;
+  onEdit: (id: string) => void;
+  onFollow: (id: string) => void;
+  onRemove: (doc: InvoiceDoc) => void;
+}) {
   const { convert, updateDocument, documents } = useAppStore();
   const today = todayIso();
   const last = (kinds: BusinessDocKind[]) => [...job.docs].reverse().find((d) => kinds.includes(d.kind) && d.status !== 'cancelled');
@@ -176,7 +296,11 @@ function JobPage({ job, backLabel, onBack, onOpenDoc, onFollow }: { job: Job; ba
   if (job.unpaid) {
     const invoice = job.unpaid;
     action = { label: tr('Mark as paid'), run: () => updateDocument({ ...invoice, paid: { date: today }, status: 'paid' }) };
-  } else if (job.next === 'make-invoice' || job.next === 'send-quote' || job.next === 'await-signature') {
+  } else if (job.next === 'send-quote') {
+    // Not ready to go (no client, no lines): open it to be finished.
+    const quote = last(['quote', 'estimate', 'proforma']) ?? source;
+    action = { label: tr('Send the quote'), run: () => (missingToSend(quote).length ? onEdit(quote.id) : sendDocument(quote)) };
+  } else if (job.next === 'make-invoice' || job.next === 'await-signature') {
     action = { label: tr('Make the invoice'), run: () => void make('invoice') };
   } else if (job.next === 'paid' && !job.delivered) {
     action = { label: tr('Make the delivery note'), run: () => void make('delivery-note') };
@@ -205,24 +329,34 @@ function JobPage({ job, backLabel, onBack, onOpenDoc, onFollow }: { job: Job; ba
       </div>
 
       <h2 className="ub-h2">{tr('Documents')}</h2>
-      <ul className="ub-docs">
-        {job.docs.map((d) => (
-          <li key={d.id}>
-            <button type="button" className="ub-doc" onClick={() => onOpenDoc(d.id)}>
-              <span className="ub-doc-main">
-                <b>{tr(KIND_NAMES[d.kind])}</b>
-                <span>
-                  {d.number} · {showDate(d.date)}
-                </span>
-              </span>
-              <span className="ub-doc-side">
-                {d.kind !== 'delivery-note' && <span className="ub-amount">{totalOf(d)}</span>}
-                <DocMarks doc={d} documents={documents} today={today} />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <SwipeGroup>
+        <ul className="ub-docs">
+          {job.docs.map((d) => (
+            <li key={d.id}>
+              <SwipeRow
+                id={d.id}
+                className="ub-swipe"
+                frontClassName="ub-swipe-front"
+                left={{ text: tr('Edit'), label: `${tr('Edit')} ${d.number}`, tone: 'neutral', onAction: () => onEdit(d.id) }}
+                right={{ text: tr('Delete'), label: `${tr('Delete')} ${d.number}`, tone: 'danger', onAction: () => onRemove(d) }}
+              >
+                <button type="button" className="ub-doc" onClick={() => onOpenDoc(d.id)}>
+                  <span className="ub-doc-main">
+                    <b>{tr(KIND_NAMES[d.kind])}</b>
+                    <span>
+                      {d.number} · {showDate(d.date)}
+                    </span>
+                  </span>
+                  <span className="ub-doc-side">
+                    {d.kind !== 'delivery-note' && <span className="ub-amount">{totalOf(d)}</span>}
+                    <DocMarks doc={d} documents={documents} today={today} />
+                  </span>
+                </button>
+              </SwipeRow>
+            </li>
+          ))}
+        </ul>
+      </SwipeGroup>
     </PhonePage>
   );
 }
@@ -231,6 +365,7 @@ function DocMarks({ doc, documents, today }: { doc: InvoiceDoc; documents: Invoi
   const paid = !!doc.paid || doc.status === 'paid';
   return (
     <span className="ub-marks">
+      {doc.status === 'draft' && <span className="ub-chip">{tr('Draft')}</span>}
       {doc.signed && <span className="ub-chip">{tr('Signed')}</span>}
       {paid && <span className="ub-chip is-good">{tr('Paid')}</span>}
       {!paid && isOverdue(doc, documents, today) && <span className="ub-chip is-late">{tr('Overdue')}</span>}

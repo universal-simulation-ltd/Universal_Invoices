@@ -240,8 +240,10 @@ two can never disagree. The website never downloads this folder.
   service worker), ready for a Capacitor shell.
 
 It is being built in steps. So far: the job list, a job's page with its track
-and documents, the PDF of a document, "make the next document", "mark as paid"
-and what is owed.
+and documents, the PDF of a document, "make the next document", "mark as paid",
+what is owed, and "+" with an editor made for a phone (`Editor.tsx`, its rules
+in `edit.ts`): a quote, invoice or delivery note as short cards and bottom
+sheets, saved as you type, sent through the share sheet.
 
 ## Licence
 

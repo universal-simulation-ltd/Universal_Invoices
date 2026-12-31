@@ -237,7 +237,11 @@ two can never disagree. The website never downloads this folder.
 - `npm run dev`, then add `?app` to the address to see the phone screens in a
   browser (`?app=0` turns it off again).
 - `npm run build:native` builds it into `dist-native/` (relative paths, no
-  service worker), ready for a Capacitor shell.
+  service worker).
+- `npm run cap:sync` builds it, copies it into the iPhone and Android projects
+  (`ios/`, `android/`, bundle `uk.co.unisim.business`) and checks the result.
+  Always this script, never a plain build and sync. Capacitor is pinned to the
+  version the other suite apps use.
 
 It is being built in steps. So far: the job list, a job's page with its track
 and documents, the PDF of a document, "make the next document", "mark as paid",
@@ -260,7 +264,16 @@ All four are Universal PDF's engine, copied into `src/native/pdfkit` (its
 README says how to keep it in step); `paperTools.ts` is the only door to it.
 Papers live on the phone in a database of their own (`paperStore.ts`), never in
 the Invoices store, so the website's data, backups and online copy are
-untouched.
+untouched. In the phone app "Scan a paper" opens the phone's own document
+camera (`documentScanner.ts`; `DocumentScanner.swift` on iPhone, Google's ML Kit
+scanner in `DocumentScannerPlugin.java` on Android, both copied from Universal
+PDF); in a browser and the Simulator it stays the photo picker.
+
+Tune this app (`Tune.tsx`) is the last tab: the account (sign in, sign out,
+delete my account), your business, the language, a backup file, and Reset to
+defaults. The phone keeps **one** set of documents whether signed in or not
+(the website keeps one per account), and has no online copy: signing in is only
+for "Send to be signed". The suite's welcome card shows once.
 
 ## Licence
 

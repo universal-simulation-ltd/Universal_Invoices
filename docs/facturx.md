@@ -2,7 +2,11 @@
 
 French firms that charge VAT will have to send each other invoices as data, through an approved platform (plateforme agréée): larger firms from 1 September 2026, small firms and sole traders from 1 September 2027. Factur-X is one of the accepted formats: an ordinary PDF with an XML file inside it that says the same thing in a form software can read. The same format is called ZUGFeRD 2.x in Germany.
 
-This is the first step only: the XML. Nothing on screen has changed.
+Two steps are built: the XML, and a way to download it. The app makes the file. It does not send it to a platform, and it does not call the file compliant or certified.
+
+**What ships:** "Download the XML" in Export, and the screen that says what to change when a document cannot make a file.
+
+**What is held:** "Download Factur-X", the invoice's PDF with the XML inside it (James, 2026-12-31). The code and its tests are in the repository, and nothing on screen offers it (`FACTURX_PDF_READY` in `src/lib/facturxFile.ts`, false). Factur-X is a PDF/A-3 file and ours is not one yet: the fonts are not embedded, there is no output intent, and so the file does not carry the PDF/A identification (`pdfaid`). A platform that checks the container would refuse it. See "The PDF" below.
 
 ## What is built
 
@@ -11,6 +15,10 @@ This is the first step only: the XML. Nothing on screen has changed.
 | `src/lib/facturx.ts` | `toFacturX(doc, options?)` turns an invoice or credit note into the XML. Pure: no network, no DOM. |
 | `src/lib/facturxCheck.ts` | `checkFacturX(xml)` checks a file against the EN 16931 rules that can be worked out from the file alone. |
 | `src/lib/facturx.test.ts` | Tests for both, and an optional run against the official schema. |
+| `src/lib/facturxFile.ts` | The gate both downloads go through (`facturXGate`), the XML put inside the PDF (`embedFacturX`), the XMP metadata, and the two files with their names. |
+| `src/lib/facturxWords.ts` | Each problem and warning in the app's own words, for the eight languages. |
+| `src/components/FacturXDialog.tsx` | What the user sees after asking: what to change, or what was downloaded and what it is. |
+| `src/lib/facturxFile.test.ts` | Tests for the gate, the PDF read back, the metadata and the words. |
 
 `toFacturX` returns `{ xml, profile, guideline, problems, warnings }`.
 
@@ -18,7 +26,47 @@ This is the first step only: the XML. Nothing on screen has changed.
 - `warnings` is what was left out of a file that is still valid (bank details with no IBAN, a delivery address with no country).
 - Each has a stable `code` for a later screen to translate from, the EN 16931 rule when there is one, and a message in plain English.
 
-Not built, on purpose: no button, no download, and the XML is not put inside the PDF.
+## On screen
+
+Export, on an invoice or a credit note of a French company (`facturXOffered`: the company's country is France or an overseas department, or, with no country chosen, its address or footer says France). The client can be anywhere.
+
+- **Download the XML**: the XML on its own, named `<number> - <client> factur-x.xml`.
+- **Download Factur-X** (held, not on screen): the invoice's PDF with the XML inside it, named `<number> - <client> factur-x.pdf`.
+
+It saves the document first, like Download PDF, then runs the gate:
+
+1. `toFacturX` has a problem (no country for the client, no VAT number, a line with no description): nothing downloads, and a dialog lists each problem with what to change. The sentence comes from the issue's `code` (`facturxWords.ts`); a line number or the name of a tax travels in the issue's `vars`.
+2. The XML is made and `checkFacturX` finds a broken rule: nothing downloads, and the dialog says it is a fault in the app, with the rule numbers. This should not happen; it is there so a wrong file never leaves.
+3. Both pass: the file downloads, and the dialog says what it is. The data follows the Factur-X EN 16931 profile and passed this app's checks, which are its own and not an official validator. The app sends the file nowhere, and an invoice between French businesses has to go through an approved platform. Then what was left out (`warnings`). The dialog does not mention the PDF while it is held.
+
+`embedFacturX` checks the XML again and throws if it fails, so no other caller can make a PDF from a file that failed.
+
+The held PDF is made from the document as it stands, never from a signed copy: a signed copy is a different file, and adding to it would break its signature.
+
+## The PDF (held: built and tested, not offered)
+
+The page is the app's own (`renderPdf`, `@unisim/doc`). `pdf-lib`, already in the app for the phone's PDF tools, opens it and adds:
+
+| What | How |
+| --- | --- |
+| The XML | An embedded file `factur-x.xml`, MIME type `text/xml`, with its dates, in the catalog's `/Names /EmbeddedFiles`. |
+| The relationship | `/AFRelationship /Alternative` on the file, and the file listed in the catalog's `/AF`. `Alternative` is what Factur-X asks of every profile from BASIC up. |
+| The metadata | An XMP packet in the catalog's `/Metadata`, not compressed: `fx:DocumentType` INVOICE, `fx:DocumentFileName` factur-x.xml, `fx:Version` 1.0, `fx:ConformanceLevel` EN 16931, under the namespace `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`, with the extension schema that describes those four fields, and the title, author, producer and dates. |
+| The Info dictionary | The same title, author, producer and dates as the XMP. |
+| A file identifier | `/ID` in the trailer. |
+
+### It is not PDF/A-3, and does not say it is
+
+Factur-X is a PDF/A-3 file. This one is an ordinary PDF 1.7 with the XML attached and the Factur-X metadata. A PDF/A validator such as veraPDF would report:
+
+- **Fonts are not embedded.** `@unisim/doc` draws with the standard Helvetica and names the standard Times and Courier too, none of them embedded. PDF/A requires every font to be in the file. This is a change to the PDF writer in `@unisim/doc`, and it means shipping font files (four weights of a face with Helvetica's widths, or a new layout).
+- **No output intent.** The page uses device RGB with no colour profile. PDF/A wants an output intent with an ICC profile (sRGB). There is no ICC profile in the suite today.
+- **No PDF/A identification.** The XMP leaves out `pdfaid:part` 3 and `pdfaid:conformance` B on purpose (`DECLARES_PDFA` in `facturxFile.ts`, false). A file that says it is PDF/A-3 and is not is worse than one that does not say. Turn it on in the same change as the fonts and the output intent, and only when a validator passes.
+- Likely smaller things, not looked at one by one because the two above block first: the link annotations' print flag, and whatever else the validator lists once the fonts are in.
+
+What this means in practice: software that looks for `factur-x.xml` among the attachments finds it and can read it. A platform or a validator that checks the PDF/A-3 container will refuse the file. The XML on its own has no such limit, which is why it alone ships.
+
+Read back with an independent reader (pdf.js, in `pdfjs-dist`): one attachment, `factur-x.xml`, the same bytes as the XML download; the four `fx:` fields in the metadata.
 
 ## The format
 
@@ -103,6 +151,7 @@ A negative unit price is written as a positive price with a negative quantity, b
 
 ## Validation
 
+0. **Before every download.** The gate above: `toFacturX`, then `checkFacturX`.
 1. **In the tests, always.** Every file the tests make goes through `checkFacturX`, which checks the shape (well formed, the four namespaces, every element in schema order), the code lists (type code, currency, country, VAT category, date format 102) and the business rules that are arithmetic or presence: BR-01 to BR-16, BR-21 to BR-28, BR-CO-09 to BR-CO-18, BR-CO-25, BR-CO-26, the 02, 05, 08, 09 and 10 rules of each VAT category, and at most two decimals on amounts. Other tests break a good file in one place and check that the right rule fires.
 2. **Against the official schema, on request.** The Factur-X 1.09 EN 16931 XSD is not in this repository: its licence was not checked for redistribution, and it is 850 KB. With a copy on disk (it is in the Factur-X package from fnfe-mpe.org and in the ZUGFeRD package from ferd-net.de) and `xmllint` installed, this runs eight kinds of document through it:
 
@@ -111,7 +160,8 @@ A negative unit price is written as a positive price with a negative quantity, b
    ```
 
    All eight validated when this was written. The XSD checks structure and order only. It does not check code lists or arithmetic: a file with an invented type code passes it.
-3. **Not done: the official Schematron.** The business rules proper are published as a Schematron (an XSLT 2.0 file in the same packages). Running it needs an XSLT 2.0 processor such as Saxon. It has not been run. Until it has, `checkFacturX` is our own reading of the rules, not proof.
+3. **Not done: a PDF/A validator.** veraPDF is not installed and not in the repository. It would fail today, for the reasons under "The PDF". No online validator was used: an invoice is not sent to someone else's server to be checked.
+4. **Not done: the official Schematron.** The business rules proper are published as a Schematron (an XSLT 2.0 file in the same packages). Running it needs an XSLT 2.0 processor such as Saxon. It has not been run. Until it has, `checkFacturX` is our own reading of the rules, not proof.
 
 ## What the model is missing
 
@@ -138,7 +188,7 @@ Would make a better file, and absent:
 ## Next steps
 
 1. Run the official Schematron over the test files (needs Saxon or a hosted validator, and a decision to allow it).
-2. Put the XML inside the PDF: PDF/A-3 with `factur-x.xml` attached, the XMP metadata Factur-X asks for, embedded fonts and an output intent. `@unisim/doc` does not embed fonts today, and PDF/A requires it, so this is a change to the PDF writer and not only to this app.
+2. Make the PDF a real PDF/A-3: embedded fonts and an output intent in `@unisim/doc`, then `DECLARES_PDFA` on, then veraPDF over the result, then `FACTURX_PDF_READY` on to put Download Factur-X in the menu. The attachment, the relationship and the XMP are done.
 3. Add the missing fields above, starting with the buyer's SIREN, the delivery date and the kind of sale.
-4. A screen: show `problems` and `warnings` in the app's own words, in each language, before a file is offered.
+4. Done: the screen that shows `problems` and `warnings` before a file is made.
 5. The approved platform. A file alone does not meet the duty: the invoice has to go through a plateforme agréée, which also reports to the tax office. That means choosing one (or more), an account for the user there, and its API. This app has no server, so that step needs a design of its own.

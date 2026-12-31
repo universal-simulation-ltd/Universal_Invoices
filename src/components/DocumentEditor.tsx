@@ -12,6 +12,7 @@ import { canSendToExports, EXPORTS_PATH, hasNegativeLine, leaveForExports } from
 import { CURRENCY_CHOICES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
+import { FACTURX_PDF_READY, facturXGate, facturXOffered, facturXPdfFile, facturXXmlFile } from '../lib/facturxFile';
 import { clientCountry, taxForClient, taxQuestion } from '../lib/business';
 import { isDefaultTaxNote } from '../lib/legal';
 import { OVERSEAS_RATE } from '../lib/overseas';
@@ -25,6 +26,7 @@ import CurrencyConvert from './CurrencyConvert';
 import CustomsCopy from './CustomsCopy';
 import DocumentJourney, { UploadStep, confirmMakeFrom } from './DocumentJourney';
 import DocumentVersions from './DocumentVersions';
+import FacturXDialog, { type FacturXOutcome, type FacturXWant } from './FacturXDialog';
 import LineFields from './LineFields';
 import LinesSummary, { TotalsFields } from './LinesSummary';
 import MoreMenu, { menuItem } from './MoreMenu';
@@ -288,6 +290,28 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     if (signedCurrent && signedBlob && !dirty.size) await saveBlob(signedBlob, doc.signed!.file.name);
     else await saveBlob(renderPdf(saved).blob, pdfFileName(saved));
     setAskSignal((n) => n + 1);
+  };
+  // Export → Download the XML (docs/facturx.md). Saved first, like Download
+  // PDF; then the checks, and only a document that passes them gives a file.
+  // Download Factur-X, the PDF with the XML inside, is held back behind
+  // FACTURX_PDF_READY until the PDF is a real PDF/A-3; it would be made from
+  // the document as it stands, never the signed copy.
+  const [facturX, setFacturX] = useState<FacturXOutcome | null>(null);
+  const downloadFacturX = async (want: FacturXWant) => {
+    const saved = save(dirty);
+    if (want === 'pdf' && !FACTURX_PDF_READY) return;
+    const gate = facturXGate(saved);
+    const signed = !!saved.signed;
+    if (!gate.ok) return setFacturX({ gate, signed });
+    try {
+      const file = want === 'pdf' ? await facturXPdfFile(saved, gate.xml) : facturXXmlFile(saved, gate.xml);
+      updateDocument(withVersion(savedNow(), 'download'));
+      await saveBlob(file.blob, file.name);
+      setFacturX({ gate, signed, done: { want, name: file.name } });
+    } catch {
+      setFacturX(null);
+      useAppStore.setState({ notice: tr('The Factur-X file could not be made.') });
+    }
   };
   // Export → Share document, and Share under PDF preview: what is about to be
   // shared is saved as a version, then the link's panel opens (ShareLink).
@@ -861,6 +885,10 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             {(close) => (
               <>
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void download(); }}>{tr('Download PDF')}</button>
+                {facturXOffered(doc) && (<>
+                    {FACTURX_PDF_READY && (<button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void downloadFacturX('pdf'); }}>{tr('Download Factur-X')}</button>)}
+                    <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void downloadFacturX('xml'); }}>{tr('Download the XML')}</button>
+                  </>)}
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); share(); }}>{tr('Share document')}</button>
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); sign(); }}>{tr('Sign document')}</button>
                 {canSendToExports(doc, location.hostname) && (<button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void sendToExports(); }}>{tr('Send to Universal Exports')}</button>)}
@@ -937,6 +965,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           >{tr('Remove')}</button>
         </div>)}
 
+      {facturX && <FacturXDialog outcome={facturX} onDownload={(want) => void downloadFacturX(want)} onClose={() => setFacturX(null)} />}
       {doc.imported && <ImportedCheck doc={doc} onChecked={() => updateDocument({ ...doc, imported: { ...doc.imported!, checked: true } })} />}
       {asked && company && (<TaxQuestion
           question={asked}

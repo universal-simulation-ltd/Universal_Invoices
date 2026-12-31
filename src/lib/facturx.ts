@@ -6,7 +6,8 @@
 // 1 September 2026, small ones from 1 September 2027 (lib/france.ts).
 //
 // This file is the data format only. It draws no button, puts nothing in the
-// PDF and sends nothing anywhere: see docs/facturx.md for what comes next.
+// PDF and sends nothing anywhere: lib/facturxFile.ts makes the files to
+// download, and docs/facturx.md says what comes next.
 // Pure: no DOM, no network, and the same totals as the printed PDF
 // (`computeTotals` from @unisim/doc), so the two cannot disagree.
 //
@@ -54,6 +55,8 @@ export interface FacturXIssue {
   rule?: string;
   /** Plain English. */
   message: string;
+  /** What the message names (a line number, the name of a tax), for a screen that says it in another language. */
+  vars?: Record<string, string | number>;
 }
 
 export interface FacturXOptions {
@@ -281,8 +284,9 @@ const TYPE_CODES = { invoice: '380', 'credit-note': '381' } as const;
 export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): FacturXResult {
   const problems: FacturXIssue[] = [];
   const warnings: FacturXIssue[] = [];
-  const problem = (code: string, message: string, rule?: string) => problems.push({ code, message, ...(rule ? { rule } : {}) });
-  const warn = (code: string, message: string) => warnings.push({ code, message });
+  type Vars = Record<string, string | number>;
+  const problem = (code: string, message: string, rule?: string, vars?: Vars) => problems.push({ code, message, ...(rule ? { rule } : {}), ...(vars ? { vars } : {}) });
+  const warn = (code: string, message: string, vars?: Vars) => warnings.push({ code, message, ...(vars ? { vars } : {}) });
   const done = (xml: string | null): FacturXResult => ({ xml: problems.length ? null : xml, profile: FACTURX_PROFILE, guideline: FACTURX_GUIDELINE, problems, warnings });
 
   if (doc.kind !== 'invoice' && doc.kind !== 'credit-note') {
@@ -301,7 +305,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
   const standard = doc.taxMode === 'standard';
   const vat = facturXVat(doc, options);
   if (standard && doc.taxName?.trim() && !/^(vat|tva)$/i.test(doc.taxName.trim())) {
-    warn('tax-name', `The tax is called ${doc.taxName.trim()} on the document. An e-invoice can only call it VAT.`);
+    warn('tax-name', `The tax is called ${doc.taxName.trim()} on the document. An e-invoice can only call it VAT.`, { name: doc.taxName.trim() });
   }
 
   type Group = { category: FacturXCategory; rate: number; lines: number; base: number; tax: number };
@@ -320,7 +324,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
     if (!first && !code && net === 0) return;
     lineNo++;
     const name = first || code;
-    if (!name) problem('line-name', `Line ${lineNo} has no description.`, 'BR-25');
+    if (!name) problem('line-name', `Line ${lineNo} has no description.`, 'BR-25', { n: lineNo });
 
     // BR-27, BR-28: a price is never negative, so a negative one puts its sign on the quantity.
     const flip = line.unitPrice < 0 ? -1 : 1;
@@ -328,7 +332,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
     const unitNet = Math.abs(unitNetOf(line));
     const off = gross - unitNet;
     const rate = rateOf(line.taxRate);
-    if (rate < 0) problem('line-rate', `Line ${lineNo} has a negative tax rate.`);
+    if (rate < 0) problem('line-rate', `Line ${lineNo} has a negative tax rate.`, undefined, { n: lineNo });
     const category = categoryOf(rate);
     const group = groups.get(rate) ?? { category, rate, lines: 0, base: 0, tax: 0 };
     group.lines += net;

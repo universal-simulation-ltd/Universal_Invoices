@@ -5,6 +5,7 @@ import ReactDOM from 'react-dom/client';
 import { UniversalProvider, UsageTracker, installBoxStyles, installButtonStyles, installTabStyles } from '@unisim/sdk';
 import App from './App';
 import I18nRoot from './i18n/I18nRoot';
+import { phoneScreens } from './native/shell';
 import './index.css';
 
 // `product` exists in all three places a product code must (migration 0317,
@@ -27,8 +28,13 @@ const universalConfig = {
   // The SDK's free Universal ID card after two minutes: not for a client who was sent an
   // invoice or a company link.
   guestPrompt: () => !/[?&](share|company)=/.test(window.location.search),
-  cookieDomain: import.meta.env.PROD ? '.unisim.co.uk' : undefined,
+  // The phone app is served from its own local origin: no shared cookie there.
+  cookieDomain: import.meta.env.PROD && import.meta.env.MODE !== 'native' ? '.unisim.co.uk' : undefined,
 };
+
+// Universal Business, the phone app built on this code base (src/native/,
+// Docs_UNI_SIM/plan-business.md): its own screens, downloaded only there.
+const BusinessApp = React.lazy(() => import('./native/BusinessApp'));
 
 // The suite's key buttons and tray tabs, used as class strings (ui.tsx, TabBar).
 installButtonStyles();
@@ -41,7 +47,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <UniversalProvider config={universalConfig}>
       <UsageTracker />
-      <I18nRoot>{() => <App />}</I18nRoot>
+      <I18nRoot>
+        {() =>
+          phoneScreens() ? (
+            <React.Suspense fallback={null}>
+              <BusinessApp />
+            </React.Suspense>
+          ) : (
+            <App />
+          )
+        }
+      </I18nRoot>
     </UniversalProvider>
   </React.StrictMode>,
 );

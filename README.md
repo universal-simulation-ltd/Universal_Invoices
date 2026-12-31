@@ -226,6 +226,23 @@ npm test           # Vitest: numbering, money input, conversion, backups, spread
 npm run build
 ```
 
+## The phone app: Universal Business
+
+`src/native/` holds the screens of **Universal Business**, a phone app built on
+this code base. It opens on a list of **jobs** and what each one needs next
+(send the quote, waiting for a signature, make the invoice, waiting to be
+paid), worked out from the same documents the website keeps (`jobs.ts`), so the
+two can never disagree. The website never downloads this folder.
+
+- `npm run dev`, then add `?app` to the address to see the phone screens in a
+  browser (`?app=0` turns it off again).
+- `npm run build:native` builds it into `dist-native/` (relative paths, no
+  service worker), ready for a Capacitor shell.
+
+It is being built in steps. So far: the job list, a job's page with its track
+and documents, the PDF of a document, "make the next document", "mark as paid"
+and what is owed.
+
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE), with an added permission for app-store

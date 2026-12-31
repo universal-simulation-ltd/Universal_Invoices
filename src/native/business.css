@@ -1,0 +1,139 @@
+/* Universal Business: the phone app's own look (store-listings §7: not the
+   suite's orange and not the website's slate). Letterhead paper, ledger ink,
+   and one green for money that has arrived. Red only for late. */
+.ub {
+  --paper: #f6f4ee;
+  --card: #fffdf8;
+  --ink: #14213a;
+  --soft: #5b6477;
+  --line: #e2ddd0;
+  --accent: #0b6b58;
+  --late: #b3261e;
+  --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.ub button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+.ub ul { list-style: none; margin: 0; padding: 0; }
+.ub p, .ub h1, .ub h2 { margin: 0; }
+
+.ub-top {
+  position: fixed; inset: 0 0 auto 0; z-index: 30;
+  padding: calc(env(safe-area-inset-top) + 14px) 20px 10px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.ub-top h1 { font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+
+.ub-main {
+  padding: calc(env(safe-area-inset-top) + 76px) 16px calc(env(safe-area-inset-bottom) + 92px);
+  max-width: 640px; margin: 0 auto;
+}
+
+.ub-tabs {
+  position: fixed; inset: auto 0 0 0; z-index: 30;
+  display: flex; justify-content: center; gap: 8px;
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 8px);
+  background: var(--card); border-top: 1px solid var(--line);
+}
+.ub .ub-tabs button {
+  flex: 1; max-width: 180px; min-height: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 12px; font-weight: 600; color: var(--soft); border-radius: 12px;
+}
+.ub .ub-tabs button[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+.ub-section { margin-bottom: 22px; }
+.ub-section h2, .ub-h2 {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft);
+  padding: 0 4px 8px;
+}
+.ub-section h2 span { font-weight: 600; opacity: 0.7; margin-left: 4px; }
+.ub-section li + li { margin-top: 10px; }
+
+.ub .ub-card {
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  padding: 14px 16px; background: var(--card);
+  border: 1px solid var(--line); border-left: 4px solid var(--soft); border-radius: 12px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.ub-card[data-turn='you'] { border-left-color: var(--ink); }
+.ub-card[data-turn='late'] { border-left-color: var(--late); }
+.ub-card[data-turn='waiting'] { border-left-color: #b9b29f; }
+.ub-card[data-turn='done'] { border-left-color: var(--accent); }
+.ub-card.is-example { border-style: dashed; border-left-style: solid; }
+.ub-card:active { background: #f3efe4; }
+
+.ub-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ub-client { font-family: var(--serif); font-size: 19px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ub-amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.ub-subject { font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ub-next { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+[data-turn='late'] .ub-next { color: var(--late); }
+[data-turn='waiting'] .ub-next { color: var(--soft); }
+[data-turn='done'] .ub-next { color: var(--accent); }
+
+/* The track: four marks joined by a rule, filled once reached. */
+.ub-track { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
+.ub-track-line { display: flex; align-items: center; }
+.ub-stage { flex: 1; display: flex; align-items: center; }
+.ub-stage:last-child { flex: 0; }
+.ub-stage i { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #b9b29f; background: var(--card); }
+.ub-stage::after { content: ''; flex: 1; height: 2px; background: #d8d2c2; }
+.ub-stage:last-child::after { display: none; }
+.ub-stage[data-on] i { background: var(--ink); border-color: var(--ink); }
+.ub-stage[data-joined]::after { background: var(--ink); }
+[data-turn='done'] .ub-stage[data-on] i { background: var(--accent); border-color: var(--accent); }
+[data-turn='done'] .ub-stage[data-joined]::after { background: var(--accent); }
+.ub-track-labels { display: flex; justify-content: space-between; }
+.ub-track-labels b { font-size: 11px; font-weight: 600; color: var(--soft); }
+.ub-track-labels b[data-on] { color: var(--ink); }
+
+.ub-chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--soft); white-space: nowrap; }
+.ub-chip.is-good { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ub-chip.is-late { color: var(--late); border-color: color-mix(in srgb, var(--late) 35%, transparent); }
+
+.ub .ub-btn, .ub-page .ub-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px;
+  font: inherit; font-weight: 700; font-size: 16px; color: #fff; background: #14213a; border: 0; border-radius: 12px; cursor: pointer;
+}
+.ub-page .ub-btn-wide { width: 100%; }
+.ub-btn:active { opacity: 0.85; }
+
+.ub-empty { padding: 56px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--soft); }
+.ub-empty-title { font-family: var(--serif); font-size: 22px; font-weight: 600; color: var(--ink); }
+
+.ub-owed { padding: 6px 4px 22px; }
+.ub-owed > p:first-child { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+.ub-owed-sum { font-family: var(--serif); font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.ub-owed-sum[data-late] { color: var(--late); }
+
+/* Pages (the SDK's PhonePage is drawn outside .ub, so it carries the look itself). */
+.ub-page {
+  --paper: #f6f4ee; --card: #fffdf8; --ink: #14213a; --soft: #5b6477; --line: #e2ddd0; --accent: #0b6b58; --late: #b3261e;
+  --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  background: var(--paper); color: var(--ink);
+}
+.ub-page ul { list-style: none; margin: 0; padding: 0; }
+.ub-page p { margin: 0; }
+.ub-job { padding: 16px; }
+.ub-job-head { padding: 6px 4px 22px; display: flex; flex-direction: column; gap: 6px; }
+.ub-job-amount { font-family: var(--serif); font-size: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ub-job-head .ub-track { margin-top: 14px; }
+.ub-docs li + li { margin-top: 8px; }
+.ub-page .ub-doc {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 14px 16px; font: inherit; color: inherit; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+}
+.ub-doc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ub-doc-main b { font-size: 16px; }
+.ub-doc-main span { font-size: 13px; color: var(--soft); }
+.ub-doc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ub-marks { display: flex; gap: 4px; }
+.ub-pdf { padding: 8px; background: #e9e5da; }
+/* The SDK's back link is suite orange: this app's is its own ink. */
+.ub-page .unisim-phone-back { color: var(--accent); }

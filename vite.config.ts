@@ -9,9 +9,13 @@ import pkg from './package.json' with { type: 'json' };
 // clients, catalogue and documents, and the PDF itself — is made in the
 // browser, so the PWA shell is the whole app and it works offline.
 export default defineConfig(({ mode }) => {
-  const BASE_PATH = mode === 'production' ? '/invoices/' : '/';
+  // `--mode native` is Universal Business, the phone app (src/native/): served
+  // from the app's own local origin, so a relative base and no service worker.
+  const NATIVE = mode === 'native';
+  const BASE_PATH = NATIVE ? './' : mode === 'production' ? '/invoices/' : '/';
   return {
     base: BASE_PATH,
+    build: NATIVE ? { outDir: 'dist-native' } : undefined,
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     resolve: { dedupe: ['react', 'react-dom'] },
     // "Import PDF"'s pdf.js worker as a classic script: iOS Safari cannot
@@ -28,7 +32,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
+      !NATIVE && VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'unisim-icon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'],
         manifest: {

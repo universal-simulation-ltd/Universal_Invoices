@@ -3,6 +3,7 @@ import { DefaultViewSelect, UniversalAppsNavBar, UpdateNotice, useDefaultView, u
 import ProductLogo from './components/Header/ProductLogo';
 import AppMenu, { about } from './components/Header/AppMenu';
 import CatalogueView from './components/CatalogueView';
+import ReportsView from './components/ReportsView';
 import ClientsView from './components/ClientsView';
 import CompaniesView from './components/CompaniesView';
 import DraftCard from './components/DraftCard';
@@ -182,7 +183,7 @@ export default function App() {
         {loaded && draftHash && <DraftCard hash={draftHash} onDone={leaveDraft} />}
         {!openDoc && (<TabBar order={shown} onOrder={setTabOrder} tab={tab} onTab={setTab} homeTab={homeTab} />)}
 
-        {!loaded ? null : openDoc ? (<DocumentEditor key={openDoc.id} doc={openDoc} />) : tab === 'documents' ? (<DocumentsView />) : tab === 'clients' ? (<ClientsView />) : tab === 'catalogue' ? (<CatalogueView />) : (<CompaniesView />)}
+        {!loaded ? null : openDoc ? (<DocumentEditor key={openDoc.id} doc={openDoc} />) : tab === 'documents' ? (<DocumentsView />) : tab === 'clients' ? (<ClientsView />) : tab === 'catalogue' ? (<CatalogueView />) : tab === 'reports' ? (<ReportsView />) : (<CompaniesView />)}
           </>)}
       </main>
       <Toast message={notice} onDone={dismissNotice} />

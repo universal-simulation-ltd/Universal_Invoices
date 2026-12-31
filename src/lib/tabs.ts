@@ -20,6 +20,7 @@ export const TABS: { value: Tab; label: string }[] = [
   { value: 'documents', label: msg('Documents') },
   { value: 'clients', label: msg('Clients') },
   { value: 'catalogue', label: msg('Catalogue') },
+  { value: 'reports', label: msg('Reports') },
 ];
 export const TAB_VALUES = TABS.map((t) => t.value);
 export const tabLabel = (tab: Tab) => TABS.find((t) => t.value === tab)!.label;

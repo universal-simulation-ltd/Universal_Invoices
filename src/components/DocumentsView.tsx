@@ -1,7 +1,9 @@
 import { useId, useMemo, useState } from 'react';
 import { ChipToggle, SelectCheckbox, SelectionBar, useDefaultView, useScrollHint, useSelection, type ListSelection } from '@unisim/sdk';
 import { computeTotals, formatMoney, wantsDecimals } from '@unisim/doc';
-import { creditedState, isOverdue } from '../lib/owed';
+import { creditedState, isOverdue, isPartPaid } from '../lib/owed';
+import { dueRepeats } from '../lib/recurring';
+import { lastReminder } from '../lib/send';
 import { groupByJourney } from '../lib/journey';
 import { inRange, isSet, rangeLabel, type DateRange } from '../lib/dateRange';
 import { DateFilterButton, DateFilterChip } from './DateFilter';
@@ -49,8 +51,11 @@ function DocRow({ d, sel, open, inJourney, latest }: { d: InvoiceDoc; sel: ListS
   const tags = (
     <>
       {paid}
+      {(d.kind === 'invoice' || d.kind === 'proforma') && isPartPaid(d) && <RowTag>{tr('Part paid')}</RowTag>}
+      {d.recurring && <RowTag>{tr('Repeats')}</RowTag>}
       {credited !== 'none' && <RowTag>{credited === 'full' ? tr('Credited') : tr('Part credited')}</RowTag>}
       {isOverdue(d, documents) && <RowTag tone="late">{tr('Overdue')}</RowTag>}
+      {lastReminder(d) !== undefined && !d.paid && <RowTag>{tr('Reminded {date}', { date: showDate(new Date(lastReminder(d)!).toISOString().slice(0, 10)) })}</RowTag>}
     </>
   );
   return (
@@ -160,7 +165,7 @@ function JourneyGroup({ docs, sel, open, folded, onToggle }: { docs: InvoiceDoc[
 }
 
 export default function DocumentsView() {
-  const { companies, documents, createDocument, open, setTab, loadExample, deleteMany, duplicateMany } = useAppStore();
+  const { companies, documents, createDocument, open, setTab, loadExample, deleteMany, duplicateMany, makeDueRepeats } = useAppStore();
   // The sidebar's kind. A double tap makes it what Documents opens on.
   const shows = useDefaultView<DocumentsViewKind>('documents-kind', 'all', { views: DOCUMENTS_VIEW_VALUES });
   const { hideInvoices } = useShownKinds();
@@ -204,6 +209,7 @@ export default function DocumentsView() {
     return c;
   }, [scoped]);
 
+  const repeats = useMemo(() => dueRepeats(scoped), [scoped]);
   const overdue = useMemo(() => new Set(scoped.filter((d) => isOverdue(d, documents)).map((d) => d.id)), [scoped, documents]);
   const canBeLate = kind === 'all' || kind === 'invoice';
   const onlyLate = late && canBeLate;
@@ -343,6 +349,13 @@ export default function DocumentsView() {
             />
           </div>
         </div>
+        {/* Invoices set to be made again, with a copy due (lib/recurring.ts): said here, made on a press. */}
+        {repeats.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-slate-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-slate-200">
+            <span>{trn(repeats.length, '{n} invoice is due to be made again.', '{n} invoices are due to be made again.')}</span>
+            <button type="button" className={btnGhost} onClick={() => void makeDueRepeats(repeats.map((d) => d.id))}>{trn(repeats.length, 'Make it', 'Make them')}</button>
+          </div>
+        )}
         <div>
           <ul className="space-y-2">
             {groups.map((g) =>

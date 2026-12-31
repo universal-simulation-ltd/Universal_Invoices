@@ -6,7 +6,7 @@ import { uid } from '../lib/convert';
 import { applyHub } from '../lib/fromOrg';
 import { defaultTaxNote } from '../lib/legal';
 import { catchUpCounters, defaultNumbering, formatNumber, todayIso, wordyPattern } from '../lib/numbering';
-import { CURRENCY_CHOICES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
+import { CURRENCY_CHOICES, DOC_LANGUAGES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
 import { useActiveCompany } from './activeCompany';
 import { AddressFields, BankRowsInput, CompanyLookup, FieldBox, LegalIdFields } from './BusinessFields';
@@ -242,6 +242,14 @@ export default function CompaniesView() {
                 {lf.has('logo') ? (<div className="flex h-24 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/80 p-2 dark:border-sky-900/70 dark:bg-sky-950/30">
                     {c.logo ? <img src={c.logo.dataUrl} alt={tr('Logo')} className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-500 dark:text-slate-400">{tr('Loading the hub’s logo…')}</span>}
                   </div>) : (<ImagePicker value={c.logo} onChange={(logo) => set({ logo })} maxEdge={1200} label="logo" />)}
+                {/* One colour for the title, the table's headings and the total due on its documents. */}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="color" className="h-8 w-10 shrink-0 cursor-pointer rounded border border-slate-300 bg-transparent p-0.5 dark:border-slate-700" value={c.accent ?? '#000000'} onChange={(e) => set({ accent: e.target.value === '#000000' ? undefined : e.target.value })} />
+                    {tr('Colour on documents')}
+                  </label>
+                  {c.accent && (<button type="button" className={btnGhost} onClick={() => set({ accent: undefined })}>{tr('Back to black')}</button>)}
+                </div>
               </div>
               <div className="sm:col-span-2">
                 {/* Keyed by country: the More list starts closed again for a new one. */}
@@ -368,8 +376,7 @@ export default function CompaniesView() {
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <Field label={tr('Language')}>
                   <select className={selectCls} value={d.language} onChange={(e) => setDefaults({ language: e.target.value as Company['defaults']['language'] })}>
-                    <option value="en">English</option>
-                    <option value="fr">Français</option>
+                    {DOC_LANGUAGES.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
                   </select>
                 </Field>
                 <Field label={tr('Numbers look like')}>

@@ -15,7 +15,7 @@ import { fromB64url } from './companyShare';
 import { countryFromText, isCountry } from './countries';
 import { blankLine, lineFromProduct, newDocument, newLineRate, uid, withTaxMode } from './convert';
 import { soldBy } from './soldBy';
-import { CURRENCY_CHOICES, KIND_NAMES, KIND_ORDER, type BusinessDocKind, type Client, type Company, type CurrencyCode, type Discount, type DocLine, type Folder, type InvoiceDoc, type Product, type TaxMode } from './types';
+import { CURRENCY_CHOICES, DOC_LANGUAGES, isDocLanguage, KIND_NAMES, KIND_ORDER, type BusinessDocKind, type Client, type Company, type CurrencyCode, type Discount, type DocLine, type Folder, type InvoiceDoc, type Product, type TaxMode } from './types';
 
 /** Longer than this and some browsers and chat apps cut a link short: said, not refused. */
 export const LONG_LINK = 30_000;
@@ -46,7 +46,7 @@ export interface Draft {
   subject?: string;
   reference?: string;
   creditOf?: { number: string; date?: string };
-  language?: 'en' | 'fr';
+  language?: InvoiceDoc['language'];
   currency?: CurrencyCode;
   taxMode?: TaxMode;
   discount?: Discount;
@@ -235,7 +235,7 @@ export function readDraft(hash: string): Draft | DraftProblem {
   const taxMode = (['standard', 'export-exempt', 'reverse-charge'] as const).find((m) => m === modeText);
   if (modeText && !taxMode) r.no('taxMode');
   const languageText = r.text('language', 10);
-  const language = languageText === 'en' || languageText === 'fr' ? languageText : undefined;
+  const language = isDocLanguage(languageText) ? languageText : undefined;
   if (languageText && !language) r.no('language');
 
   let creditOf: Draft['creditOf'];
@@ -408,7 +408,7 @@ Fields (only "kind" is required):
 - client: { name, address: [lines], contact: { name, role }, email, vatNumber, country, reference }. A name from the list uses my saved client; any other is added as a new client.
 - date, validUntil, dueDate: YYYY-MM-DD
 - subject, reference (their order number), notes, paymentTerms
-- language: en or fr. currency: ${CURRENCY_CHOICES.map((c) => c.code).join(', ')}
+- language: ${DOC_LANGUAGES.map((l) => l.code).join(', ')}. currency: ${CURRENCY_CHOICES.map((c) => c.code).join(', ')}
 - taxMode: standard, export-exempt or reverse-charge. Left out: worked out from my company and the client.
 - lines: [{ code, description, quantity, unit, unitPrice, taxRate, discount, origin }]. A code from the catalogue below fills in the rest; anything you give replaces it. unitPrice is in whole currency units, such as 1250.50.
 - discount, on a line or the whole document: 10 for 10%, or { "amount": 50 }

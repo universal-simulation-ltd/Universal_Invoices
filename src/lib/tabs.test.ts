@@ -3,10 +3,10 @@ import { homeFallback, moveTab, normaliseHidden, normaliseOrder, shownTabs, TAB_
 
 describe('tab order', () => {
   it('starts with Your companies', () => {
-    expect(normaliseOrder(null)).toEqual(['companies', 'documents', 'clients', 'catalogue']);
+    expect(normaliseOrder(null)).toEqual(['companies', 'documents', 'clients', 'catalogue', 'reports']);
   });
   it('keeps a stored order, drops what it does not know and adds what is missing', () => {
-    expect(normaliseOrder(['catalogue', 'nope', 'clients', 'clients'])).toEqual(['catalogue', 'clients', 'companies', 'documents']);
+    expect(normaliseOrder(['catalogue', 'nope', 'clients', 'clients'])).toEqual(['catalogue', 'clients', 'companies', 'documents', 'reports']);
     expect(normaliseOrder('garbage')).toEqual(TAB_VALUES);
   });
   it('moves a tab to a place', () => {

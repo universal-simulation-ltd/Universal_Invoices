@@ -127,6 +127,11 @@ export interface Company {
    */
   moreBanks?: BankAccount[];
   footer: string[];
+  /**
+   * One colour for its documents' title, table headings and total due, as
+   * `#rrggbb` (@unisim/doc 0.27.0). Unset = black, as every document was before.
+   */
+  accent?: string;
   // ── Business details (2026-11-30; lib/business.ts). The printed `address`,
   // `bank` and `footer` above are MADE from these on save, so everything that
   // prints or compares those lines is unchanged. Each is optional: a company
@@ -251,6 +256,16 @@ export interface DocLine {
   origin?: string;
 }
 
+/** One payment received: minor units, the day it came in, and a word on how ("Bank transfer"). */
+export interface Payment {
+  id: string;
+  date?: string;
+  amount: number;
+  note?: string;
+}
+
+export type RepeatEvery = 'week' | 'month' | 'quarter' | 'year';
+
 /** A document's copy of the client's contact person. */
 export interface ClientContact {
   name: string;
@@ -333,6 +348,21 @@ export interface InvoiceDoc {
    * 0.25.0). Invoices and proformas. `status` is 'paid' while it is set.
    */
   paid?: { date?: string };
+  /**
+   * Money that has come in so far, when it is not all of it: each prints as a
+   * "Paid on" row under the total, then "Balance due" (@unisim/doc 0.27.0).
+   * Invoices and proformas. Kept when the last one settles it and `paid` is set.
+   */
+  payments?: Payment[];
+  /** When it was last sent to the client from here (lib/send.ts). Not printed. */
+  sentAt?: number;
+  /** When each reminder went, oldest first (lib/send.ts). Not printed. */
+  reminders?: number[];
+  /**
+   * An invoice made again on a rhythm (lib/recurring.ts): `next` is the date
+   * of the next copy. Nothing runs by itself: the app says when one is due.
+   */
+  recurring?: { every: RepeatEvery; next: string };
   language: BusinessDocLanguage;
   numberStyle: NumberStyle;
   currency: CurrencyCode;
@@ -415,7 +445,39 @@ export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
   { code: 'GBP', name: msg('Pound sterling (£)') },
   { code: 'USD', name: msg('US dollar ($)') },
   { code: 'INR', name: msg('Indian rupee (INR)') },
+  // @unisim/doc 0.27.0: currencies of two decimals. The yen has none, so it is not here.
+  { code: 'CHF', name: msg('Swiss franc (CHF)') },
+  { code: 'CAD', name: msg('Canadian dollar (CA$)') },
+  { code: 'AUD', name: msg('Australian dollar (A$)') },
+  { code: 'NZD', name: msg('New Zealand dollar (NZ$)') },
+  { code: 'SEK', name: msg('Swedish krona (SEK)') },
+  { code: 'NOK', name: msg('Norwegian krone (NOK)') },
+  { code: 'DKK', name: msg('Danish krone (DKK)') },
+  { code: 'PLN', name: msg('Polish zloty (PLN)') },
+  { code: 'CZK', name: msg('Czech koruna (CZK)') },
+  { code: 'TRY', name: msg('Turkish lira (TRY)') },
+  { code: 'AED', name: msg('UAE dirham (AED)') },
+  { code: 'SGD', name: msg('Singapore dollar (S$)') },
+  { code: 'HKD', name: msg('Hong Kong dollar (HK$)') },
+  { code: 'ZAR', name: msg('South African rand (ZAR)') },
+  { code: 'MXN', name: msg('Mexican peso (MX$)') },
+  { code: 'BRL', name: msg('Brazilian real (R$)') },
 ];
+
+/**
+ * The languages a document prints in, under their own names. Not Turkish: the
+ * PDF's built-in font cannot spell it. Legal wording the app writes (the tax
+ * note, the automatic footer) is French for 'fr' and English for the rest.
+ */
+export const DOC_LANGUAGES: { code: BusinessDocLanguage; name: string }[] = [
+  { code: 'en', name: 'English' },
+  { code: 'fr', name: 'Français' },
+  { code: 'es', name: 'Español' },
+  { code: 'it', name: 'Italiano' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'pt', name: 'Português' },
+];
+export const isDocLanguage = (v: unknown): v is BusinessDocLanguage => DOC_LANGUAGES.some((l) => l.code === v);
 
 export type VersionReason = 'download' | 'share' | 'sign' | 'manual' | 'convert' | 'restore';
 
@@ -428,7 +490,7 @@ export type VersionData = Omit<Pick<InvoiceDoc, VersionedField>, 'lines'> & { li
 export const VERSIONED_FIELDS = [
   'issuer', 'number', 'date', 'validUntil', 'dueDate', 'subject', 'clientId', 'client',
   'lines', 'discount', 'paymentTerms', 'notes', 'taxMode', 'currency', 'taxNote', 'language', 'numberStyle', 'signature',
-  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'taxSupply', 'creditOf',
+  'showUnits', 'showOrigin', 'taxName', 'notesMarkup', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'taxSupply', 'creditOf', 'payments',
 ] as const satisfies readonly (keyof InvoiceDoc)[];
 export type VersionedField = (typeof VERSIONED_FIELDS)[number];
 

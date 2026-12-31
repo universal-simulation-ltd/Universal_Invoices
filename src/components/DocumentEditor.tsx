@@ -9,7 +9,7 @@ import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
 import { getScope } from '../lib/store';
 import { canSendToExports, EXPORTS_PATH, hasNegativeLine, leaveForExports } from '../lib/toExports';
-import { CURRENCY_CHOICES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
+import { CURRENCY_CHOICES, DOC_LANGUAGES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
 import { FACTURX_PDF_READY, facturXGate, facturXOffered, facturXPdfFile, facturXXmlFile } from '../lib/facturxFile';
@@ -30,6 +30,10 @@ import FacturXDialog, { type FacturXOutcome, type FacturXWant } from './FacturXD
 import LineFields from './LineFields';
 import LinesSummary, { TotalsFields } from './LinesSummary';
 import MoreMenu, { menuItem } from './MoreMenu';
+import { LateWording, PaymentsField, RepeatField } from './PaymentExtras';
+import { handToMail } from './sendDoc';
+import { reminderMail, sendMail } from '../lib/send';
+import { balanceOf } from '../lib/owed';
 import NotesEditor from './NotesEditor';
 import PdfPreview from './PdfPreview';
 import ShareLink from './ShareLink';
@@ -65,7 +69,7 @@ const FIELDS: Record<SectionId, (keyof InvoiceDoc)[]> = {
   // (James: "Include totals with notes and more as that is where VAT etc is
   // defined").
   terms: ['discount', 'deposit', 'taxMode', 'currency', 'taxNote', 'taxSupply', 'taxName', 'signature', 'notes', 'notesMarkup', 'language', 'numberStyle'],
-  payment: ['paymentTerms', 'paid', 'status'],
+  payment: ['paymentTerms', 'paid', 'status', 'payments', 'recurring'],
 };
 const PDF_PARTS: Record<SectionId, BusinessSection[]> = {
   from: ['issuer'],
@@ -327,6 +331,24 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     if (!leaveForExports(saved, clients.find((c) => c.id === saved.clientId), getScope())) return notify(tr('This browser would not pass the document on. Its storage may be full or blocked.'));
     location.assign(EXPORTS_PATH);
   };
+  // Export → Send by email, and Send a reminder: the message is written here
+  // and the device's own mail sends it (lib/send.ts). Saved first, like
+  // Download; a current signed copy is what goes.
+  const sendOut = async (reminder: boolean) => {
+    const saved = save(dirty);
+    const pdf = signedCurrent && signedBlob && !dirty.size ? signedBlob : renderPdf(saved).blob;
+    const mail = reminder ? reminderMail(saved, useAppStore.getState().documents) : sendMail(saved);
+    const said = await handToMail(pdf, pdfFileName(saved), mail);
+    if (said === null) return;
+    const now = useAppStore.getState().documents.find((x) => x.id === saved.id) ?? saved;
+    updateDocument(
+      reminder
+        ? { ...now, reminders: [...(now.reminders ?? []), Date.now()] }
+        : { ...withVersion(now, 'share'), sentAt: Date.now(), status: now.status === 'draft' ? 'sent' : now.status },
+    );
+    notify(said);
+  };
+  const owing = doc.kind === 'invoice' && !doc.paid && doc.status !== 'cancelled' && balanceOf(doc, useAppStore.getState().documents) > 0;
   const sign = () => setSigning(renderPdf(save(dirty)).blob);
   const print = () => {
     const saved = save(dirty);
@@ -681,6 +703,9 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           {d.paid && (<label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700 dark:text-slate-300">{tr('Paid on')}<input type="date" className={`${inputCls} w-auto`} value={d.paid.date ?? ''} onChange={(e) => edit('payment', { paid: { date: e.target.value || undefined } })} />
             </label>)}
         </div>)}
+      {(d.kind === 'invoice' || d.kind === 'proforma') && (!d.paid || !!d.payments?.length) && (<PaymentsField doc={d} onChange={(patch) => edit('payment', patch)} />)}
+      <LateWording doc={d} onTerms={(paymentTerms) => edit('payment', { paymentTerms })} />
+      {d.kind === 'invoice' && <RepeatField doc={d} onChange={(patch) => edit('payment', patch)} />}
       {/* The bank this document is paid into (James, 2026-11-03: "select
           between multiple banks / make edits directly"): one of the
           company's accounts, or edited here for this document alone.
@@ -779,8 +804,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr('Document language')}>
           <select className={selectCls} value={d.language} onChange={(e) => edit('terms', { language: e.target.value as InvoiceDoc['language'] })}>
-            <option value="en">English</option>
-            <option value="fr">Français</option>
+            {DOC_LANGUAGES.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
           </select>
         </Field>
         <Field label={tr('Numbers look like')}>
@@ -889,6 +913,8 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
                     {FACTURX_PDF_READY && (<button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void downloadFacturX('pdf'); }}>{tr('Download Factur-X')}</button>)}
                     <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void downloadFacturX('xml'); }}>{tr('Download the XML')}</button>
                   </>)}
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void sendOut(false); }}>{tr('Send by email')}</button>
+                {owing && (<button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void sendOut(true); }}>{tr('Send a reminder')}</button>)}
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); share(); }}>{tr('Share document')}</button>
                 <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); sign(); }}>{tr('Sign document')}</button>
                 {canSendToExports(doc, location.hostname) && (<button type="button" role="menuitem" className={menuItem} onClick={() => { close(); void sendToExports(); }}>{tr('Send to Universal Exports')}</button>)}

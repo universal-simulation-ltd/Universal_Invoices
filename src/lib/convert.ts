@@ -25,7 +25,7 @@ function imageOf(stored: StoredImage | undefined): PdfImage | null {
 }
 
 /** "Origin: France" / "Origine : France", in the document's language. */
-const ORIGIN_LABEL: Record<InvoiceDoc['language'], string> = { en: 'Origin: ', fr: 'Origine : ' };
+const ORIGIN_LABEL: Record<InvoiceDoc['language'], string> = { en: 'Origin: ', fr: 'Origine : ', es: 'Origen: ', it: 'Origine: ', de: 'Ursprung: ', pt: 'Origem: ' };
 
 /**
  * A line's description as printed: with its country of origin on a line of
@@ -36,7 +36,7 @@ const ORIGIN_LABEL: Record<InvoiceDoc['language'], string> = { en: 'Origin: ', f
 export function printedDescription(line: Pick<DocLine, 'description' | 'origin'>, doc: Pick<InvoiceDoc, 'showOrigin' | 'language'>): string {
   const origin = doc.showOrigin ? line.origin?.trim() : '';
   if (!origin) return line.description;
-  return [line.description.replace(/\s+$/, ''), `${ORIGIN_LABEL[doc.language]}${origin}`].filter(Boolean).join('\n');
+  return [line.description.replace(/\s+$/, ''), `${ORIGIN_LABEL[doc.language] ?? ORIGIN_LABEL.en}${origin}`].filter(Boolean).join('\n');
 }
 
 /** The legal footer prints without its blank lines. */
@@ -71,6 +71,11 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
     // Not on a delivery note, and not at 0% or 100% (nothing to split).
     deposit: !credit && doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100 ? { percent: doc.deposit.percent } : undefined,
     paid: doc.paid && (doc.kind === 'invoice' || doc.kind === 'proforma') ? { date: doc.paid.date || undefined } : undefined,
+    // What has come in so far; paid in full prints its own rows instead.
+    ...(!doc.paid && (doc.kind === 'invoice' || doc.kind === 'proforma') && doc.payments?.some((p) => p.amount > 0)
+      ? { payments: doc.payments.filter((p) => p.amount > 0).map((p) => ({ date: p.date || undefined, amount: p.amount })) }
+      : {}),
+    ...(issuer.accent ? { accent: issuer.accent } : {}),
     issuer: {
       name: issuer.name,
       shortName: issuer.shortName?.trim() || undefined,
@@ -110,7 +115,7 @@ export function toBusinessDoc(doc: InvoiceDoc): BusinessDoc {
 }
 
 export function issuerSnapshot(company: Company): InvoiceDoc['issuer'] {
-  const { name, shortName, logo, address, contact, bank, footer, legalIds } = company;
+  const { name, shortName, logo, address, contact, bank, footer, legalIds, accent } = company;
   const country = company.registeredCountry ?? company.country;
   // The company number and VAT number print in the sender's column, so the
   // numbers come along, with the country that names them.
@@ -122,6 +127,7 @@ export function issuerSnapshot(company: Company): InvoiceDoc['issuer'] {
     contact: { ...contact },
     bank: [...bank],
     footer: [...footer],
+    ...(accent ? { accent } : {}),
     ...(legalIds ? { legalIds: { ...legalIds } } : {}),
     ...(country ? { registeredCountry: country } : {}),
   };
@@ -593,6 +599,8 @@ export function pdfFingerprint(doc: InvoiceDoc): string {
   if (Object.values(more).some((v) => v !== undefined)) printed.push(more);
   // Added 2026-12-25 (credit notes), likewise only when set.
   if (doc.creditOf) printed.push({ creditOf: doc.creditOf });
+  // Added 2026-12-31 (payments so far), likewise only when they print. The accent colour rides in `issuer`.
+  if (!doc.paid && doc.payments?.some((p) => p.amount > 0)) printed.push({ payments: doc.payments.filter((p) => p.amount > 0).map((p) => [p.date ?? '', p.amount]) });
   const text = JSON.stringify(printed);
   // FNV-1a, 32-bit, twice over (forwards and with a different basis) — plenty to spot a change.
   let a = 0x811c9dc5;

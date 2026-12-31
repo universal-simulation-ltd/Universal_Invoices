@@ -13,11 +13,12 @@ import type { CloudMerge } from '../lib/cloud';
 import { recordDeleted } from '../lib/deletions';
 import { documentFromDraft, type Draft } from '../lib/draft';
 import { catchUpCounters, maxCounters, todayIso } from '../lib/numbering';
+import { dueRepeats, makeRepeats } from '../lib/recurring';
 import { getOne, getScope, loadAll, put, putMany, remove, removeMany, setScope, type Rows, type Table } from '../lib/store';
 import type { Attachment, BusinessDocKind, Client, Company, Folder, InvoiceDoc, JourneyMark, Product } from '../lib/types';
 import { tr, trn } from '../i18n/tr';
 
-export type Tab = 'documents' | 'clients' | 'catalogue' | 'companies';
+export type Tab = 'documents' | 'clients' | 'catalogue' | 'companies' | 'reports';
 
 interface AppState {
   loaded: boolean;
@@ -132,6 +133,8 @@ interface AppState {
    * as one new project (`duplicateJourney`); the rest one by one.
    */
   duplicateMany: (ids: string[]) => Promise<void>;
+  /** The copies due for these invoices set to be made again (lib/recurring.ts): made, numbered, and each invoice's next date moved on. */
+  makeDueRepeats: (ids: string[]) => Promise<void>;
 
   /**
    * "See an example" — that list's ONE example. `documents` brings its company,
@@ -633,6 +636,28 @@ export const useAppStore = create<AppState>((set, get) => {
       });
       await putMany({ documents: made, companies: changed });
       await dropExample('documents');
+    },
+
+    makeDueRepeats: async (ids) => {
+      const today = todayIso();
+      const made: InvoiceDoc[] = [];
+      const moved: InvoiceDoc[] = [];
+      const changed = new Map<string, Company>();
+      for (const source of dueRepeats(get().documents, today).filter((d) => ids.includes(d.id))) {
+        const company = changed.get(source.companyId) ?? get().companies.find((c) => c.id === source.companyId);
+        if (!company) continue;
+        const out = makeRepeats(source, changed.has(company.id) ? company : await counted(company), today);
+        changed.set(company.id, out.company);
+        made.push(...out.docs);
+        moved.push({ ...out.source, updatedAt: Date.now() });
+      }
+      if (!moved.length) return;
+      set({
+        documents: [...get().documents.map((d) => moved.find((m) => m.id === d.id) ?? d), ...made],
+        companies: get().companies.map((c) => changed.get(c.id) ?? c),
+        notice: trn(made.length, '{n} invoice made. Check it, then send it.', '{n} invoices made. Check them, then send them.'),
+      });
+      await putMany({ documents: [...moved, ...made], companies: [...changed.values()] });
     },
 
     loadExample: async (table = 'documents') => {

@@ -107,6 +107,30 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   official rule. It never guesses.
 - **Overdue:** an invoice past its due date and not marked paid says so in the
   list, and one chip shows only those.
+- **Payments so far:** an invoice or proforma takes each payment as it comes
+  in (the day, the amount, a word on how). The PDF prints a row for each and
+  the balance due, the list marks it Part paid, and the payment that settles
+  it marks it paid in full.
+- **Send by email, and reminders:** Export ▸ Send by email writes the message
+  in the document's language and hands it, with the PDF, to your own mail. On
+  a phone the share sheet takes both; on a computer the PDF is saved and your
+  mail app opens with the message, for you to attach the file. An invoice with
+  money still owed has Send a reminder, and the list shows when you last
+  reminded. The app sends nothing itself: there is no mail server.
+- **Invoices made again:** an invoice can repeat every week, month, 3 months
+  or year. Nothing is made while the app is closed: when a copy is due, the
+  Documents list says so and one press makes it, as a draft with a new number.
+- **Reports:** a tab with what you invoiced before tax, the tax per rate, what
+  you marked as received and who owes you what, per currency, with how late it
+  is. Statement makes a client's statement as a PDF. It is a summary of the
+  documents made here, not accounts.
+- **Your colour on documents:** a company can have one colour for the title,
+  the table's headings and the total due.
+- **French late-payment wording:** on an invoice from a French company, Payment
+  details offers the late-payment penalty, the early-payment discount and, for
+  a business client, the fixed 40 € recovery charge, with a link to the
+  official rule. It is added only when you press the button, never by itself, and stays
+  editable.
 - **Credit notes:** made from an invoice (⋯ ▸ Make a credit note), for all or
   part of it. It prints the invoice's number and date, takes a number of its
   own (`CN-…`, `AV-…` in French), and an invoice credited in full stops being
@@ -126,8 +150,13 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   Portugal) and Turkish.** Choose it in Tune this app. The words are in
   `src/i18n`: the English sentence is the key, and a test fails when a language
   lacks one.
-- **English or French documents**, whatever the app's own language, independent of how numbers are written
-  (`163 000 €` or `€163,000`). Euro, pound and dollar.
+- **Documents in English, French, Spanish, Italian, German or Portuguese**,
+  whatever the app's own language, independent of how numbers are written
+  (`163 000 €` or `€163,000`). Not Turkish: the PDF's built-in font cannot
+  spell it. Wording the app writes for you (the tax note, the legal footer)
+  is in English or French only. Twenty currencies, all with two decimals:
+  euro, pound, US dollar, rupee, Swiss franc, and the Canadian, Australian,
+  New Zealand, Singapore and Hong Kong dollars among them.
 - **More than one company** if you trade under more than one name. One is
   **active** — new documents come from it, so there is no company to pick on
   each one. Documents shows one company's documents at a time: its Company

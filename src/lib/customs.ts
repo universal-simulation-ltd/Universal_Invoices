@@ -46,7 +46,7 @@ export function looksLikeDelivery(line: Pick<DocLine, 'code' | 'description'>): 
 }
 
 /** The single delivery line's description, in the document's language. */
-const DELIVERY_NAME: Record<InvoiceDoc['language'], string> = { en: 'Delivery', fr: 'Livraison' };
+const DELIVERY_NAME: Record<InvoiceDoc['language'], string> = { en: 'Delivery', fr: 'Livraison', es: 'Entrega', it: 'Consegna', de: 'Lieferung', pt: 'Entrega' };
 
 const scaleDiscount = (d: Discount | undefined, rate: number): Discount | undefined =>
   d && 'amount' in d ? { amount: Math.round(d.amount * rate) } : d;
@@ -71,7 +71,7 @@ export function customsCopy(doc: InvoiceDoc, opts: CustomsOptions): CustomsCopy 
       const one: DocLine = {
         id: uid(),
         code: '',
-        description: DELIVERY_NAME[doc.language],
+        description: DELIVERY_NAME[doc.language] ?? DELIVERY_NAME.en,
         quantity: 1,
         unit: '',
         unitPrice: deliveryNet,

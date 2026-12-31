@@ -239,6 +239,7 @@ export function followShared(mine: Company, payload: CompanySharePayload, update
     bank: [...c.bank],
     moreBanks: c.moreBanks ? structuredClone(c.moreBanks) : undefined,
     footer: [...c.footer],
+    accent: c.accent,
     // The business details behind those lines (lib/business.ts) follow too; absent on an owner's older copy.
     country: c.country,
     addressParts: c.addressParts ? { ...c.addressParts } : undefined,
@@ -264,7 +265,7 @@ export const forCopy = (products: Product[], copyId: string, mine: Product[] = [
 export function sharedDiffers(mine: Company, payload: CompanySharePayload): boolean {
   const c = payload.company;
   const pick = (x: Company) =>
-    JSON.stringify([x.name, x.logo?.dataUrl, x.address, x.contact.phone, x.contact.email, x.bank, x.moreBanks ?? [], x.footer, x.country, x.registeredCountry, x.legalIds ?? {}]);
+    JSON.stringify([x.name, x.logo?.dataUrl, x.address, x.contact.phone, x.contact.email, x.bank, x.moreBanks ?? [], x.footer, x.country, x.registeredCountry, x.legalIds ?? {}, x.accent ?? null]);
   return pick(mine) !== pick(c);
 }
 

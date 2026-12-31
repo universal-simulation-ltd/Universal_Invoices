@@ -172,7 +172,7 @@ const REASON_CODES: Partial<Record<FacturXVat['category'], string>> = {
   G: 'VATEX-EU-G',
   O: 'VATEX-EU-O',
 };
-const DEFAULT_REASONS: Record<FacturXVat['category'], Record<InvoiceDoc['language'], string>> = {
+const DEFAULT_REASONS: Record<FacturXVat['category'], { en: string; fr: string }> = {
   E: { en: 'Exempt from VAT', fr: 'Exonération de TVA' },
   AE: { en: 'Reverse charge', fr: 'Autoliquidation' },
   G: { en: 'Export outside the EU', fr: 'Exportation hors UE' },
@@ -202,7 +202,7 @@ export function facturXVat(doc: VatDoc, options: FacturXOptions = {}): FacturXVa
   const make = (category: FacturXVat['category'], reasonCode = REASON_CODES[category]): FacturXVat => ({
     category,
     ...(reasonCode ? { reasonCode } : {}),
-    reason: note || DEFAULT_REASONS[category][doc.language],
+    reason: note || DEFAULT_REASONS[category][doc.language === 'fr' ? 'fr' : 'en'],
   });
   // The small business scheme is its own code whatever the category asked for says about E.
   const franchise = /293\s*B/i.test(note);
@@ -458,7 +458,9 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
 
   // ── Payment ──
   const paid = !credit && !!doc.paid;
-  const due = paid ? 0 : totals.gross;
+  // Payments so far (2026-12-31): what has come in is prepaid, the rest is due.
+  const prepaid = credit ? 0 : paid ? totals.gross : Math.min(totals.gross, (doc.payments ?? []).reduce((sum, p) => sum + Math.max(0, Math.round(p.amount || 0)), 0));
+  const due = totals.gross - prepaid;
   let terms = credit ? '' : doc.paymentTerms.trim();
   const dueDate = !credit && isoDate(doc.dueDate) ? doc.dueDate : undefined;
   if (!credit && !paid && doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100) {
@@ -540,7 +542,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
       leaf('ram:TaxBasisTotalAmount', facturXAmount(totals.net)),
       leaf('ram:TaxTotalAmount', facturXAmount(taxTotal), { currencyID: doc.currency }),
       leaf('ram:GrandTotalAmount', facturXAmount(totals.gross)),
-      paid && leaf('ram:TotalPrepaidAmount', facturXAmount(totals.gross)),
+      prepaid > 0 && leaf('ram:TotalPrepaidAmount', facturXAmount(prepaid)),
       leaf('ram:DuePayableAmount', facturXAmount(due)),
     ]),
     credit &&

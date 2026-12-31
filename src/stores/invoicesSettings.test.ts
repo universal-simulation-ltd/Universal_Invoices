@@ -40,7 +40,7 @@ describe('normaliseInvoicesSettings', () => {
   });
   it('makes a stored order whole and keeps only a real true', () => {
     expect(normaliseInvoicesSettings({ tabOrder: ['clients', 'nope', 'clients'], hideInvoices: 'yes' })).toEqual({
-      tabOrder: ['clients', 'companies', 'documents', 'catalogue'],
+      tabOrder: ['clients', 'companies', 'documents', 'catalogue', 'reports'],
       hiddenTabs: [],
       hideInvoices: false,
     });
@@ -71,7 +71,7 @@ describe('migrateLegacyPrefs (the account’s old row, once)', () => {
   it('a brand-new device: adopts the old row and writes it to the new row, stamped', async () => {
     const { io, storage, writes } = fakeIo({ invoices: { tabOrder: ['catalogue', 'clients'], hideInvoices: true, activeCompany: 'c1' } });
     expect(await migrateLegacyPrefs('u1', io)).toBe('adopted');
-    expect(useInvoicesSettings.getState()).toEqual({ tabOrder: ['catalogue', 'clients', 'companies', 'documents'], hiddenTabs: [], hideInvoices: true });
+    expect(useInvoicesSettings.getState()).toEqual({ tabOrder: ['catalogue', 'clients', 'companies', 'documents', 'reports'], hiddenTabs: [], hideInvoices: true });
     // The values changed here, so the SDK's own change sends them; the stamp is this account's.
     expect(JSON.parse(storage.getItem(STAMP_KEY)!).uid).toBe('u1');
     expect(writes).toEqual([]);

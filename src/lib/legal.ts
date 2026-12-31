@@ -275,5 +275,37 @@ export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxNa
 const KNOWN_NOTES = new Set<string>([EXPORT_NOTE_FR, REVERSE_NOTE_FR, OVERSEAS_GOODS_NOTE_FR, OVERSEAS_SERVICE_NOTE_FR, NOT_APPLICABLE_NOTE_FR]);
 for (const c of [undefined, 'GB', 'DE', 'US']) for (const m of ['export-exempt', 'reverse-charge'] as const) for (const t of ['VAT', 'GST', 'Sales tax']) KNOWN_NOTES.add(defaultTaxNote(m, c, t));
 
+// ── French late-payment wording ──────────────────────────────────────────────
+// An invoice from a French company must state its late-payment penalty rate
+// and its early-payment discount terms, and, to a business client, the fixed
+// 40 € recovery charge. The rate is the one the Code de commerce recommends
+// (the ECB's rate plus 10 points), which is above the legal floor of three
+// times the legal interest rate; the sender can type another. Read on the
+// government's pages on 2026-12-31 (checked there 2026-08-11 and 2026-08-07).
+export const FR_INVOICE_RULES_URL = 'https://entreprendre.service-public.gouv.fr/vosdroits/F31808';
+export const FR_LATE_PAYMENT_URL = 'https://entreprendre.service-public.gouv.fr/vosdroits/F23211';
+const FR_LATE_PENALTY = 'Pénalités de retard : taux directeur de la BCE majoré de 10 points, exigibles sans rappel (art. L441-10 du Code de commerce).';
+const FR_LATE_INDEMNITY = 'Indemnité forfaitaire pour frais de recouvrement : 40 € (art. D441-5 du Code de commerce).';
+const FR_NO_DISCOUNT = 'Escompte pour paiement anticipé : néant.';
+
+/** The wording for a French invoice. The 40 € charge can only be asked of a business client. */
+export function frenchLateWording(business: boolean): string {
+  return [FR_LATE_PENALTY, business ? FR_LATE_INDEMNITY : '', FR_NO_DISCOUNT].filter(Boolean).join(' ');
+}
+
+/** Whether the payment terms already carry it (either form, or the sender's own penalty wording). */
+export const hasLateWording = (terms: string) => /p[ée]nalit[ée]s? de retard/i.test(terms);
+
+/** The terms with the wording added after what is there. */
+export function withLateWording(terms: string, business: boolean): string {
+  if (hasLateWording(terms)) return terms;
+  const own = terms.trim();
+  // The terms end as a sentence before the wording starts.
+  return [own && !/[.!?:;]$/.test(own) ? `${own}.` : own, frenchLateWording(business)].filter(Boolean).join(' ');
+}
+
+/** Where the company is registered is France or one of its overseas departments. */
+export const isFrenchCompany = (country: string | undefined) => !!country && ['FR', 'GP', 'MQ', 'RE', 'GF', 'YT'].includes(country);
+
 /** Whether the wording is one this app wrote (or none), so changing the mode or country may replace it. */
 export const isDefaultTaxNote = (note: string | undefined) => !note?.trim() || KNOWN_NOTES.has(note.trim());

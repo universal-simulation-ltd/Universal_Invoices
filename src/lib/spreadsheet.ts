@@ -27,8 +27,11 @@ import type { Dataset } from './backup';
 import {
   KIND_NAMES,
   KIND_ORDER,
+  CURRENCY_CHOICES,
   STATUS_NAMES,
   type BusinessDocKind,
+  type BusinessDocLanguage,
+  type NumberStyle,
   type Client,
   type Company,
   type CurrencyCode,
@@ -50,8 +53,11 @@ const TAX_NAMES: Record<TaxMode, string> = {
   'reverse-charge': 'No VAT — reverse charge',
   standard: 'VAT on each line',
 };
-const LANGUAGE_NAMES = { en: 'English', fr: 'French' } as const;
-const CURRENCY_SIGNS: Record<CurrencyCode, string> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
+const LANGUAGE_NAMES: Record<BusinessDocLanguage, string> = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', de: 'German', pt: 'Portuguese' };
+/** How numbers are written: only these two. */
+const NUMBER_STYLE_NAMES: Record<NumberStyle, string> = { en: 'English', fr: 'French' };
+/** A currency is read back by its code, or by its sign for the four that had one here first. */
+const CURRENCY_SIGNS = Object.fromEntries(CURRENCY_CHOICES.map((c) => [c.code, ({ EUR: '€', GBP: '£', USD: '$', INR: '₹' } as Record<string, string>)[c.code] ?? c.code])) as Record<CurrencyCode, string>;
 
 const lines = (xs: string[]) => xs.join('\n');
 const money = (minor: number | undefined) => (minor === undefined ? null : minor / 100);
@@ -436,7 +442,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       footer: toLines(r('Legal footer')),
       defaults: {
         language: lang,
-        numberStyle: oneOf(r('Numbers look like'), LANGUAGE_NAMES, old?.defaults.numberStyle ?? lang),
+        numberStyle: oneOf(r('Numbers look like'), NUMBER_STYLE_NAMES, old?.defaults.numberStyle ?? (lang === 'en' ? 'en' : 'fr')),
         currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.defaults.currency ?? 'EUR'),
         taxMode: oneOf(r('Tax'), TAX_NAMES, old?.defaults.taxMode ?? 'export-exempt'),
         taxRate: toNumber(r('VAT rate %')) ?? old?.defaults.taxRate ?? 20,
@@ -585,7 +591,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
           footer: toLines(r('From: legal footer')),
           defaults: {
             language: oneOf(r('Language'), LANGUAGE_NAMES, 'en'),
-            numberStyle: oneOf(r('Numbers look like'), LANGUAGE_NAMES, 'en'),
+            numberStyle: oneOf(r('Numbers look like'), NUMBER_STYLE_NAMES, 'en'),
             currency: oneOf(r('Currency'), CURRENCY_SIGNS, 'EUR'),
             taxMode: oneOf(r('Tax'), TAX_NAMES, 'export-exempt'),
             taxNote: str(r('Exemption wording')),
@@ -646,6 +652,8 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         name: str(r('From: name')) || company.name,
         // A document keeps the logo it was made with; a new one takes its company's.
         logo: old ? old.issuer.logo : company.logo,
+        // Its colour too.
+        accent: old ? old.issuer.accent : company.accent,
         address: r('From: address') !== undefined ? toBlock(r('From: address')) : company.address,
         contact: {
           name: str(r('From: contact name')),
@@ -668,7 +676,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       deliverTo: orderColumns.deliverTo ? (toBlock(r('Deliver to')).length ? toBlock(r('Deliver to')) : undefined) : old?.deliverTo,
       deposit: orderColumns.deposit ? (Number(r('Deposit %')) > 0 ? { percent: Number(r('Deposit %')) } : undefined) : old?.deposit,
       language: oneOf(r('Language'), LANGUAGE_NAMES, old?.language ?? company.defaults.language),
-      numberStyle: oneOf(r('Numbers look like'), LANGUAGE_NAMES, old?.numberStyle ?? company.defaults.numberStyle),
+      numberStyle: oneOf(r('Numbers look like'), NUMBER_STYLE_NAMES, old?.numberStyle ?? company.defaults.numberStyle),
       currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency),
       taxMode: oneOf(r('Tax'), TAX_NAMES, old?.taxMode ?? company.defaults.taxMode),
       taxNote: str(r('Exemption wording')),

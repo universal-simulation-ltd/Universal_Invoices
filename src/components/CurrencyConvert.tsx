@@ -25,7 +25,7 @@ export interface BankChoice {
   lines: string[];
 }
 
-const SYMBOL: Record<InvoiceDoc['currency'], string> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
+const SYMBOL: Partial<Record<InvoiceDoc['currency'], string>> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
 /** Rounding choices for the converted prices, in major units (0 = to the cent). */
 const ROUNDING = [0, 1, 10, 100, 1000] as const;
 const sameBank = (a: string[], b: string[]) => a.map((x) => x.trim()).filter(Boolean).join('\n') === b.map((x) => x.trim()).filter(Boolean).join('\n');
@@ -62,7 +62,7 @@ export default function CurrencyConvert({
   const target = others.some((c) => c.code === to) ? to : others[0].code;
   // The other accounts; the one that names the new currency is picked first.
   const otherBanks = banks.filter((b) => !sameBank(b.lines, doc.issuer.bank));
-  const named = otherBanks.find((b) => [b.label, ...b.lines].some((t) => t.toUpperCase().includes(target) || t.includes(SYMBOL[target])));
+  const named = otherBanks.find((b) => [b.label, ...b.lines].some((t) => t.toUpperCase().includes(target) || (!!SYMBOL[target] && t.includes(SYMBOL[target]!))));
   const [bankPick, setBankPick] = useState<string | null>(null);
   const bankId = bankPick ?? named?.id ?? 'keep';
   const bank = otherBanks.find((b) => b.id === bankId);

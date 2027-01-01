@@ -6,8 +6,11 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { DeleteAccountDialog, LANGUAGE_LABELS, offeredLanguages, resetWelcome, SignInDialog, signOut, useLanguage, useRateApp, useResetAppDefaults, useUniversal, useUser } from '@unisim/sdk';
 import { saveBlob } from '@unisim/media/save';
+import { useActiveCompany } from '../components/activeCompany';
 import { todayIso } from '../lib/numbering';
+import type { Company } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
+import { useThemeStore, type ThemePref } from '../stores/themeStore';
 import { rich, tr } from '../i18n/tr';
 import { BusinessPage } from './Editor';
 
@@ -21,13 +24,17 @@ export function TuneTab() {
   const { user } = useUser();
   const signedIn = !!user && !(user as { is_anonymous?: boolean }).is_anonymous;
   const { companies, saveCompany, backupJson, restore, notice, dismissNotice } = useAppStore();
-  const company = ownCompanies(companies)[0];
+  const mine = ownCompanies(companies);
+  const { active, setActive } = useActiveCompany();
+  const themePref = useThemeStore((s) => s.pref);
+  const setThemePref = useThemeStore((s) => s.setPref);
   const { language, setLanguage } = useLanguage();
   const rate = useRateApp();
   const reset = useResetAppDefaults();
   const [signIn, setSignIn] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [business, setBusiness] = useState(false);
+  /** The business page: one of yours, or 'new'. */
+  const [business, setBusiness] = useState<Company | 'new' | null>(null);
   const [said, setSaid] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
@@ -36,17 +43,39 @@ export function TuneTab() {
       <Group title={tr('Account')}>
         {signedIn ? (
           <>
-            <p className="ub-tune-line">{user?.email}</p>
+            <p className="ub-tune-line">
+              {user?.email}
+              <small>{tr('Your companies come from this account.')}</small>
+            </p>
             <Row label={tr('Sign out')} onClick={() => void signOut(supabase)} />
             <Row label={tr('Delete my account')} danger onClick={() => setDeleting(true)} />
           </>
         ) : (
-          <Row label={tr('Sign in')} note={tr('Only needed to send a document to be signed. Everything else stays on this phone.')} onClick={() => setSignIn(true)} />
+          <Row label={tr('Sign in')} note={tr('Brings in your companies from your account, and lets you send a document to be signed. Your documents stay on this phone.')} onClick={() => setSignIn(true)} />
         )}
       </Group>
 
       <Group title={tr('Your business')}>
-        <Row label={company?.name || tr('Add your business')} note={company ? tr('Name, address, bank and tax, as printed on every document.') : undefined} onClick={() => setBusiness(true)} />
+        {mine.length === 0 && <Row label={tr('Add your business')} onClick={() => setBusiness('new')} />}
+        {mine.map((c) => (
+          <Row
+            key={c.id}
+            label={c.name}
+            note={mine.length === 1 ? tr('Name, address, bank and tax, as printed on every document.') : c.id === active?.id ? tr('New documents come from this company') : undefined}
+            onClick={() => setBusiness(c)}
+          />
+        ))}
+      </Group>
+
+      <Group title={tr('Appearance')}>
+        <label className="ub-tune-select">
+          <select aria-label={tr('Appearance')} value={themePref} onChange={(e) => setThemePref(e.target.value as ThemePref)}>
+            <option value="light">{tr('Light')}</option>
+            <option value="dark">{tr('Dark')}</option>
+            <option value="system">{tr('Match the phone')}</option>
+          </select>
+          <Chevron down />
+        </label>
       </Group>
 
       <Group title={tr('Language')}>
@@ -136,12 +165,13 @@ export function TuneTab() {
       <DeleteAccountDialog open={deleting} onClose={() => setDeleting(false)} email={user?.email ?? undefined} />
       {business && (
         <BusinessPage
-          company={company}
-          onBack={() => setBusiness(false)}
+          company={business === 'new' ? undefined : business}
+          onBack={() => setBusiness(null)}
           onSaved={(c) => {
             void saveCompany(c);
-            setBusiness(false);
+            setBusiness(null);
           }}
+          onUse={business !== 'new' && mine.length > 1 && business.id !== active?.id ? () => (setActive(business.id), setBusiness(null)) : undefined}
         />
       )}
     </div>

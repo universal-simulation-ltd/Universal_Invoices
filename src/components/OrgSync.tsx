@@ -85,13 +85,15 @@ export function useLiveOrg(): { org: OrgDetails | null; liveFor: (c: Company) =>
  *
  * Documents are untouched: each keeps the snapshot it was made with.
  */
-export function OrgSync() {
+export function OrgSync({ phone = false, hold = false }: { phone?: boolean; hold?: boolean } = {}) {
   const { org } = useLiveOrg();
   const { hub, ready } = useHubBusiness(org);
   const { profile } = useProfile();
   const { user } = useUser();
   // The rows of the account signed in, not the last one's.
-  const loaded = useAppStore((s) => s.loaded && !!user && s.scope === user.id);
+  // The phone app (native/AccountCompanies.tsx) keeps one set of rows, signed
+  // in or not, so there the scope is not the account's.
+  const loaded = useAppStore((s) => s.loaded && !!user && (phone || s.scope === user.id));
   const companies = useAppStore((s) => s.companies);
   const syncCompany = useAppStore((s) => s.syncCompany);
   const mergeLiveCopies = useAppStore((s) => s.mergeLiveCopies);
@@ -100,7 +102,10 @@ export function OrgSync() {
   // Manager Abroad came to be listed twice (James, 2026-11-03). 'signed-out'
   // here means the backup has not started yet, and 'waiting' that it is
   // waiting for the two-step code before it may read.
-  const cloudBusy = useAppStore((s) => s.cloud.status === 'loading' || s.cloud.status === 'signed-out' || s.cloud.status === 'waiting');
+  // The phone has no online copy of its own: it reads the account's companies
+  // once itself, and says `hold` until it has.
+  const cloudWaiting = useAppStore((s) => s.cloud.status === 'loading' || s.cloud.status === 'signed-out' || s.cloud.status === 'waiting');
+  const cloudBusy = phone ? hold : cloudWaiting;
   const busy = useRef(false);
 
   useEffect(() => {
@@ -111,7 +116,11 @@ export function OrgSync() {
       void mergeLiveCopies(org.id).finally(() => (busy.current = false));
       return;
     }
-    const linked = companies.find((c) => c.orgId === org.id);
+    // On the phone, the one business typed there before signing in is the
+    // account's company when it has its name: it is linked, not listed twice.
+    const named = (c: Company) => [org.name, org.legal_name].some((n) => !!n?.trim() && n.trim().toLowerCase() === c.name.trim().toLowerCase());
+    const typed = phone ? companies.filter((c) => !c.example && !c.orgId && !c.sharedFrom) : [];
+    const linked = companies.find((c) => c.orgId === org.id) ?? (typed.length === 1 && named(typed[0]) ? typed[0] : undefined);
     const next = companyFromOrg(org, linked, profile?.display_name ?? '', uid, hub);
     const logoUrl = org.logo_url ?? undefined;
     const logoChanged = logoUrl !== linked?.orgLogoUrl;
@@ -127,7 +136,7 @@ export function OrgSync() {
         busy.current = false;
       }
     })();
-  }, [loaded, org, hub, ready, companies, profile?.display_name, syncCompany, mergeLiveCopies, cloudBusy]);
+  }, [loaded, org, hub, ready, companies, profile?.display_name, syncCompany, mergeLiveCopies, cloudBusy, phone]);
 
   return null;
 }

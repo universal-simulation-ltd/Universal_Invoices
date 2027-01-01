@@ -13,14 +13,18 @@
 // the native shell. Tune.tsx is the last tab; the welcome card shows once.
 
 import { useEffect, useMemo, useState } from 'react';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { PhonePage, SwipeGroup, SwipeRow, useLanguage, useUniversal, useUser, WelcomeCard } from '@unisim/sdk';
+import { useActiveCompany } from '../components/activeCompany';
 import PdfPreview from '../components/PdfPreview';
 import { isOverdue } from '../lib/owed';
 import { todayIso } from '../lib/numbering';
 import { KIND_NAMES, type BusinessDocKind, type InvoiceDoc } from '../lib/types';
 import { useAppStore } from '../stores/appStore';
+import { useThemeStore } from '../stores/themeStore';
 import { showDate, tr } from '../i18n/tr';
 import { missingToSend } from './edit';
+import { AccountCompanies } from './AccountCompanies';
 import { hasBusiness, sendDocument } from './actions';
 import { BusinessPage, DocEditor, NewSheet } from './Editor';
 import { jobsOf, NEXT_WORDS, owedTotals, sectionsOf, STAGE_NAMES, STAGES, totalOf, type Job } from './jobs';
@@ -57,6 +61,17 @@ export default function BusinessApp() {
     void init(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The phone's own bars follow the theme: dark glyphs on the paper, light ones
+  // once it is dark (Tune > Appearance, or the account's choice).
+  const theme = useThemeStore((s) => s.effective);
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f141d' : '#f6f4ee');
+    if (Capacitor.isNativePlatform()) void SystemBars.setStyle({ style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+  }, [theme]);
+
+  // New documents come from the company chosen in Tune (it follows the account).
+  const { active } = useActiveCompany();
 
   const [tab, setTab] = useState<Tab>('jobs');
   const [openJob, setOpenJob] = useState<string | null>(null);
@@ -102,7 +117,7 @@ export default function BusinessApp() {
   };
   const pick = (kind: BusinessDocKind) => {
     setAdding(false);
-    if (hasBusiness(companies)) void create(kind);
+    if (hasBusiness(companies)) void create(kind, active?.id);
     else setAskBusiness(kind);
   };
 
@@ -170,6 +185,7 @@ export default function BusinessApp() {
           {tr('Tune')}
         </button>
       </nav>
+      <AccountCompanies />
       <Welcome blocked={!!(openJob || adding || askBusiness)} />
 
       {tab === 'jobs' && loaded && (

@@ -1023,7 +1023,6 @@
   "Sign out": "Abmelden",
   "Delete my account": "Mein Konto löschen",
   "Sign in": "Anmelden",
-  "Only needed to send a document to be signed. Everything else stays on this phone.": "Nur nötig, um ein Dokument zur Unterschrift zu senden. Alles andere bleibt auf diesem Handy.",
   "Add your business": "Dein Unternehmen hinzufügen",
   "Name, address, bank and tax, as printed on every document.": "Name, Adresse, Bank und Steuer, wie auf jedem Dokument gedruckt.",
   "Backup": "Sicherung",
@@ -1153,5 +1152,13 @@
   "{n} invoices made. Check them, then send them.": [
     "{n} Rechnung erstellt. Prüfe sie, dann sende sie.",
     "{n} Rechnungen erstellt. Prüfe sie, dann sende sie."
-  ]
+  ],
+  "Appearance": "Darstellung",
+  "Light": "Hell",
+  "Dark": "Dunkel",
+  "Match the phone": "Wie das Telefon",
+  "Your companies come from this account.": "Ihre Firmen kommen aus diesem Konto.",
+  "Brings in your companies from your account, and lets you send a document to be signed. Your documents stay on this phone.": "Holt Ihre Firmen aus Ihrem Konto und lässt Sie ein Dokument zur Unterschrift senden. Ihre Dokumente bleiben auf diesem Telefon.",
+  "Use for new documents": "Für neue Dokumente verwenden",
+  "From your account. Change the name, address and bank details on the Hub and they update here.": "Aus Ihrem Konto. Ändern Sie Name, Adresse und Bankverbindung im Hub, dann werden sie hier aktualisiert."
 }

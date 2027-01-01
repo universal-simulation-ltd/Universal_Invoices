@@ -1023,7 +1023,6 @@
   "Sign out": "Sair",
   "Delete my account": "Excluir minha conta",
   "Sign in": "Entrar",
-  "Only needed to send a document to be signed. Everything else stays on this phone.": "Só é preciso para enviar um documento para assinatura. Todo o resto fica neste celular.",
   "Add your business": "Adicionar sua empresa",
   "Name, address, bank and tax, as printed on every document.": "Nome, endereço, banco e imposto, como impressos em cada documento.",
   "Backup": "Backup",
@@ -1153,5 +1152,13 @@
   "{n} invoices made. Check them, then send them.": [
     "{n} fatura criada. Confira e envie.",
     "{n} faturas criadas. Confira e envie."
-  ]
+  ],
+  "Appearance": "Aparência",
+  "Light": "Claro",
+  "Dark": "Escuro",
+  "Match the phone": "Igual ao celular",
+  "Your companies come from this account.": "Suas empresas vêm desta conta.",
+  "Brings in your companies from your account, and lets you send a document to be signed. Your documents stay on this phone.": "Traz suas empresas da sua conta e permite enviar um documento para assinatura. Seus documentos ficam neste celular.",
+  "Use for new documents": "Usar para novos documentos",
+  "From your account. Change the name, address and bank details on the Hub and they update here.": "Da sua conta. Altere o nome, o endereço e os dados bancários no Hub e eles são atualizados aqui."
 }

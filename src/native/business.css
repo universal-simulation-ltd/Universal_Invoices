@@ -1,7 +1,7 @@
 /* Universal Business: the phone app's own look (store-listings §7: not the
    suite's orange and not the website's slate). Letterhead paper, ledger ink,
    and one green for money that has arrived. Red only for late. */
-.ub {
+.ub, .ub-page, .ub-sheet {
   --paper: #f6f4ee;
   --card: #fffdf8;
   --ink: #14213a;
@@ -9,7 +9,52 @@
   --line: #e2ddd0;
   --accent: #0b6b58;
   --late: #b3261e;
+  /* Filled things (the main button, "+", a chosen option, the undo bar) and the words on them. */
+  --fill: #14213a;
+  --on-fill: #fff;
+  --fill-link: #9fe3cf;
+  /* Quiet marks: an unreached stage, the rule between stages, a pressed card, the ground under a PDF, a chevron. */
+  --mark: #b9b29f;
+  --rule: #d8d2c2;
+  --press: #f3efe4;
+  --well: #e9e5da;
+  --faint: #a39c88;
+  --del-bg: #fbe3e0; --del-ink: #8c1d18; --ins-bg: #dcf1ea; --ins-ink: #084c3f;
   --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+}
+/* Dark (the SDK theme store's html.dark: Tune > Appearance, or the account's
+   choice). The same ledger, lamp off: ink becomes the paper's cream, and a
+   filled button is cream with navy words. Ratios on --paper / --card:
+   ink 15.8 / 13.8, soft 8.4 / 7.4, accent 10.4 / 9.1, late 8.4 / 7.3; navy on
+   the cream fill 13.0. */
+html.dark .ub, html.dark .ub-page, html.dark .ub-sheet {
+  --paper: #0f141d;
+  --card: #19212f;
+  --ink: #f1ede2;
+  --soft: #a7b0c0;
+  --line: #2e394b;
+  --accent: #5fd6b6;
+  --late: #ff8f85;
+  --fill: #ece7d9;
+  --on-fill: #14213a;
+  --fill-link: #0b6b58;
+  --mark: #5d6a80;
+  --rule: #3a465a;
+  --press: #212b3c;
+  --well: #070a10;
+  --faint: #7d8799;
+  --del-bg: #4a1f1c; --del-ink: #ffc9c3; --ins-bg: #123d33; --ins-ink: #b5efdf;
+}
+/* The SDK's pages and sheets are drawn outside .ub and carry their own
+   colours (--uph-*), which go dark on their own: give them this app's, so a
+   page's bar, title, back link and footer always match what is inside it. */
+.ub-page, .ub-sheet {
+  --uph-bg: var(--paper); --uph-surface: var(--card); --uph-sheet: var(--paper);
+  --uph-text: var(--ink); --uph-muted: var(--soft); --uph-line: var(--line);
+  --uph-accent: var(--accent); --uph-primary: var(--fill); --uph-on-primary: var(--on-fill);
+  --uph-danger: var(--late); --uph-grip: var(--mark);
+}
+.ub {
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
@@ -62,10 +107,10 @@
 }
 .ub-card[data-turn='you'] { border-left-color: var(--ink); }
 .ub-card[data-turn='late'] { border-left-color: var(--late); }
-.ub-card[data-turn='waiting'] { border-left-color: #b9b29f; }
+.ub-card[data-turn='waiting'] { border-left-color: var(--mark); }
 .ub-card[data-turn='done'] { border-left-color: var(--accent); }
 .ub-card.is-example { border-style: dashed; border-left-style: solid; }
-.ub-card:active { background: #f3efe4; }
+.ub-card:active { background: var(--press); }
 
 .ub-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ub-client { font-family: var(--serif); font-size: 19px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -81,8 +126,8 @@
 .ub-track-line { display: flex; align-items: center; }
 .ub-stage { flex: 1; display: flex; align-items: center; }
 .ub-stage:last-child { flex: 0; }
-.ub-stage i { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #b9b29f; background: var(--card); }
-.ub-stage::after { content: ''; flex: 1; height: 2px; background: #d8d2c2; }
+.ub-stage i { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--mark); background: var(--card); }
+.ub-stage::after { content: ''; flex: 1; height: 2px; background: var(--rule); }
 .ub-stage:last-child::after { display: none; }
 .ub-stage[data-on] i { background: var(--ink); border-color: var(--ink); }
 .ub-stage[data-joined]::after { background: var(--ink); }
@@ -98,7 +143,7 @@
 
 .ub .ub-btn, .ub-page .ub-btn, .ub-sheet .ub-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px;
-  font: inherit; font-weight: 700; font-size: 16px; color: #fff; background: #14213a; border: 0; border-radius: 12px; cursor: pointer;
+  font: inherit; font-weight: 700; font-size: 16px; color: var(--on-fill); background: var(--fill); border: 0; border-radius: 12px; cursor: pointer;
 }
 .ub-page .ub-btn-wide, .ub-sheet .ub-btn-wide { width: 100%; }
 .ub-btn:active { opacity: 0.85; }
@@ -113,8 +158,6 @@
 
 /* Pages (the SDK's PhonePage is drawn outside .ub, so it carries the look itself). */
 .ub-page {
-  --paper: #f6f4ee; --card: #fffdf8; --ink: #14213a; --soft: #5b6477; --line: #e2ddd0; --accent: #0b6b58; --late: #b3261e;
-  --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   background: var(--paper); color: var(--ink);
 }
 .ub-page ul { list-style: none; margin: 0; padding: 0; }
@@ -134,14 +177,12 @@
 .ub-doc-main span { font-size: 13px; color: var(--soft); }
 .ub-doc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .ub-marks { display: flex; gap: 4px; }
-.ub-pdf { padding: 8px; background: #e9e5da; }
+.ub-pdf { padding: 8px; background: var(--well); }
 /* The SDK's back link is suite orange: this app's is its own ink. */
 .ub-page .unisim-phone-back { color: var(--accent); }
 
 /* ── The editor (Editor.tsx) ─────────────────────────────────────────────── */
 .ub-sheet {
-  --paper: #f6f4ee; --card: #fffdf8; --ink: #14213a; --soft: #5b6477; --line: #e2ddd0; --accent: #0b6b58; --late: #b3261e;
-  --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   background: var(--paper); color: var(--ink);
 }
 .ub-sheet ul { list-style: none; margin: 0; padding: 0; }
@@ -169,7 +210,7 @@
   min-height: 44px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
 }
-.ub-form .ub-choice[aria-checked='true'] { color: #fff; background: var(--ink); border-color: var(--ink); }
+.ub-form .ub-choice[aria-checked='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
 .ub-check { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px; font-size: 16px; }
 .ub-check input { width: 22px; height: 22px; accent-color: var(--accent); }
 
@@ -215,7 +256,7 @@
 /* "+": above the tab bar, in thumb reach. */
 .ub .ub-fab {
   position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 84px); z-index: 31;
-  width: 58px; height: 58px; display: grid; place-items: center; color: #fff; background: var(--ink);
+  width: 58px; height: 58px; display: grid; place-items: center; color: var(--on-fill); background: var(--fill);
   border-radius: 18px; box-shadow: 0 8px 22px rgba(20, 33, 58, 0.28);
 }
 .ub .ub-fab:active { transform: scale(0.96); }
@@ -223,9 +264,9 @@
 .ub-undo {
   position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 2000;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 18px;
-  color: #fff; background: #14213a; border-radius: 14px; box-shadow: 0 10px 28px rgba(20, 33, 58, 0.35); font-weight: 600;
+  color: var(--on-fill); background: var(--fill); border-radius: 14px; box-shadow: 0 10px 28px rgba(20, 33, 58, 0.35); font-weight: 600;
 }
-.ub .ub-undo button { min-height: 44px; padding: 0 14px; color: #9fe3cf; font-weight: 700; }
+.ub .ub-undo button { min-height: 44px; padding: 0 14px; color: var(--fill-link); font-weight: 700; }
 
 /* The website's caption under the PDF ("drawn in this browser"): not this app's words. */
 .ub-pdf p.text-xs { display: none; }
@@ -234,10 +275,11 @@
 .ub-sign-head { padding: 0 4px 4px; display: flex; flex-direction: column; gap: 4px; }
 .ub-sign-head > p:first-child { font-weight: 600; color: var(--soft); }
 .ub-sign-head .ub-lede { padding: 0; }
-.ub-pad-wrap { position: relative; height: 200px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+/* The pad is paper in both themes: what is drawn on it is what prints. */
+.ub-pad-wrap { position: relative; height: 200px; background: #fffdf8; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .ub-pad-wrap::after { content: ''; position: absolute; left: 20px; right: 20px; bottom: 52px; border-bottom: 1px solid #b9b29f; pointer-events: none; }
 .ub-pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.ub-pad-hint { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; font-size: 14px; color: var(--soft); pointer-events: none; }
+.ub-pad-hint { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; font-size: 14px; color: #5b6477; pointer-events: none; }
 .ub-also { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin-bottom: 8px; }
 .ub-page .ub-also button { min-height: 44px; padding: 0 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; border: 0; cursor: pointer; }
 
@@ -258,8 +300,8 @@
 .ub-page .ub-pager .ub-link:disabled { opacity: 0.3; }
 .ub-compare-names { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
 .ub-compare-names del, .ub-compare-names ins { align-self: flex-start; }
-.ub-page del { background: #fbe3e0; color: #8c1d18; text-decoration-color: rgba(140, 29, 24, 0.5); border-radius: 3px; padding: 0 2px; }
-.ub-page ins { background: #dcf1ea; color: #084c3f; text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.ub-page del { background: var(--del-bg); color: var(--del-ink); text-decoration-color: color-mix(in srgb, var(--del-ink) 50%, transparent); border-radius: 3px; padding: 0 2px; }
+.ub-page ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; border-radius: 3px; padding: 0 2px; }
 .ub-hunks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ub-hunks li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .ub-hunks p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -287,7 +329,7 @@
 .ub-tune-card > * + * { border-top: 1px solid var(--line); }
 .ub-tune-row > span { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ub-tune-row small { font-size: 13px; font-weight: 400; line-height: 1.35; color: var(--soft); }
-.ub-tune-row svg { flex: none; color: #a39c88; }
+.ub-tune-row svg { flex: none; color: var(--faint); }
 .ub-tune-row[data-danger] { color: var(--late); }
 .ub-tune-line { margin: 0; padding: 14px 16px; font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
 .ub-tune-select { position: relative; display: flex; align-items: center; }
@@ -295,10 +337,15 @@
   appearance: none; -webkit-appearance: none; width: 100%; min-height: 52px; padding: 0 40px 0 16px;
   font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); background: none; border: 0;
 }
-.ub-tune-select svg { position: absolute; right: 16px; color: #a39c88; pointer-events: none; }
+.ub-tune-select svg { position: absolute; right: 16px; color: var(--faint); pointer-events: none; }
 .ub-tune-said { margin: -8px 0 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 6px 10px 14px; font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 10px; }
 .ub .ub-tune-said button { flex: none; min-width: 36px; min-height: 36px; font: inherit; color: var(--soft); background: none; border: 0; cursor: pointer; }
 .ub .ub-tune-reset { align-self: center; min-height: 44px; padding: 0 16px; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; border: 0; cursor: pointer; }
 .ub-tune-note { margin: -16px 0 0; padding: 0 16px; text-align: center; font-size: 13px; color: var(--soft); }
 .ub-credit { margin: 0; text-align: center; font-size: 13px; color: var(--soft); }
 .ub-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* A detail that comes from the account: shown, not typed here. */
+.ub-form .ub-input[readonly] { color: var(--soft); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); border-style: dashed; }
+.ub-from-account { padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 12px; }
+.ub-tune-line small { display: block; margin-top: 3px; font-size: 13px; }

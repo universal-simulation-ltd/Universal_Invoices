@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { BottomSheet, GrowingTextarea, PhonePage, SwipeGroup, SwipeRow } from '@unisim/sdk';
 import { computeTotals } from '@unisim/doc';
+import { useLiveOrg } from '../components/OrgSync';
 import { DecimalInput, MoneyInput } from '../components/ui';
 import { blankLine, clientFromSnapshot, lineFromProduct, newLineRate } from '../lib/convert';
 import { browserCountry } from '../lib/countries';
@@ -39,8 +40,17 @@ export function NewSheet({ onPick, onClose }: { onPick: (kind: BusinessDocKind) 
 
 /** Asked once, before the first document: the few lines every document carries. */
 /** Asked once before the first document; opened again from Tune with the `company` to change. */
-export function BusinessPage({ company, onSaved, onBack }: { company?: Company; onSaved: (company: Company) => void; onBack: () => void }) {
+export function BusinessPage({ company, onSaved, onBack, onUse }: { company?: Company; onSaved: (company: Company) => void; onBack: () => void; onUse?: () => void }) {
   const country = browserCountry();
+  // The name, address, contact and bank of the account's company are the
+  // Hub's (lib/fromOrg.ts): shown here, changed there. Currency and tax are this app's.
+  const { liveFor } = useLiveOrg();
+  const fromAccount = !!company && liveFor(company).size > 0;
+  const save = () => {
+    if (!company) return onSaved(companyFromForm(form, country));
+    const next = companyWithForm(company, form);
+    onSaved(fromAccount ? { ...next, name: company.name, address: company.address, addressParts: company.addressParts, bank: company.bank, contact: company.contact } : next);
+  };
   const [form, setForm] = useState<BusinessForm>(() => (company ? formOfCompany(company) : blankBusiness(country)));
   const put = (patch: Partial<BusinessForm>) => setForm((f) => ({ ...f, ...patch }));
   const ready = form.name.trim().length > 0;
@@ -53,31 +63,37 @@ export function BusinessPage({ company, onSaved, onBack }: { company?: Company; 
       bodyClassName="ub-form"
       footerOverKeyboard
       footer={
-        <button type="button" className="ub-btn ub-btn-wide" disabled={!ready} onClick={() => onSaved(company ? companyWithForm(company, form) : companyFromForm(form, country))}>
+        <button type="button" className="ub-btn ub-btn-wide" disabled={!ready} onClick={save}>
           {tr('Save')}
         </button>
       }
     >
       {!company && <p className="ub-lede">{tr('These go on every document. You can add the rest later.')}</p>}
+      {onUse && (
+        <button type="button" className="ub-add" onClick={onUse}>
+          {tr('Use for new documents')}
+        </button>
+      )}
+      {fromAccount && <p className="ub-from-account">{tr('From your account. Change the name, address and bank details on the Hub and they update here.')}</p>}
       <label className="ub-field">
         <span>{tr('Company name')}</span>
-        <input className="ub-input" value={form.name} autoComplete="organization" onChange={(e) => put({ name: e.target.value })} />
+        <input className="ub-input" value={form.name} readOnly={fromAccount} autoComplete="organization" onChange={(e) => put({ name: e.target.value })} />
       </label>
       <label className="ub-field">
         <span>{tr('Address')}</span>
-        <GrowingTextarea className="ub-input" rows={3} value={form.address} autoComplete="street-address" onChange={(e) => put({ address: e.target.value })} />
+        <GrowingTextarea className="ub-input" rows={3} value={form.address} readOnly={fromAccount} autoComplete="street-address" onChange={(e) => put({ address: e.target.value })} />
       </label>
       <label className="ub-field">
         <span>{tr('Email')}</span>
-        <input className="ub-input" type="email" inputMode="email" autoComplete="email" value={form.email} onChange={(e) => put({ email: e.target.value })} />
+        <input className="ub-input" type="email" inputMode="email" autoComplete="email" value={form.email} readOnly={fromAccount} onChange={(e) => put({ email: e.target.value })} />
       </label>
       <label className="ub-field">
         <span>{tr('Phone')}</span>
-        <input className="ub-input" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => put({ phone: e.target.value })} />
+        <input className="ub-input" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} readOnly={fromAccount} onChange={(e) => put({ phone: e.target.value })} />
       </label>
       <label className="ub-field">
         <span>{tr('Bank details')}</span>
-        <GrowingTextarea className="ub-input" rows={2} value={form.bank} onChange={(e) => put({ bank: e.target.value })} />
+        <GrowingTextarea className="ub-input" rows={2} value={form.bank} readOnly={fromAccount} onChange={(e) => put({ bank: e.target.value })} />
       </label>
       <div className="ub-field">
         <span>{tr('Currency')}</span>

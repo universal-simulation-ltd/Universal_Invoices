@@ -1023,7 +1023,6 @@
   "Sign out": "Çıkış yap",
   "Delete my account": "Hesabımı sil",
   "Sign in": "Giriş yap",
-  "Only needed to send a document to be signed. Everything else stays on this phone.": "Yalnızca bir belgeyi imzaya göndermek için gerekir. Geri kalan her şey bu telefonda kalır.",
   "Add your business": "İşletmenizi ekleyin",
   "Name, address, bank and tax, as printed on every document.": "Her belgede basıldığı şekliyle ad, adres, banka ve vergi.",
   "Backup": "Yedek",
@@ -1153,5 +1152,13 @@
   "{n} invoices made. Check them, then send them.": [
     "{n} fatura oluşturuldu. Kontrol edip gönderin.",
     "{n} fatura oluşturuldu. Kontrol edip gönderin."
-  ]
+  ],
+  "Appearance": "Görünüm",
+  "Light": "Açık",
+  "Dark": "Koyu",
+  "Match the phone": "Telefonla aynı",
+  "Your companies come from this account.": "Şirketleriniz bu hesaptan gelir.",
+  "Brings in your companies from your account, and lets you send a document to be signed. Your documents stay on this phone.": "Şirketlerinizi hesabınızdan getirir ve imzalanmak üzere belge göndermenizi sağlar. Belgeleriniz bu telefonda kalır.",
+  "Use for new documents": "Yeni belgeler için kullan",
+  "From your account. Change the name, address and bank details on the Hub and they update here.": "Hesabınızdan. Adı, adresi ve banka bilgilerini Hub’da değiştirin; burada güncellenir."
 }

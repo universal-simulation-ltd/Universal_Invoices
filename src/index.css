@@ -65,9 +65,9 @@ body {
    out. Touch devices get a 16px floor on every control; the `!important` has
    to beat utilities on the element and the SDK chrome's inline styles. */
 @media (pointer: coarse) {
-  input:not([type='checkbox']):not([type='radio']):not([type='range'])
-       :not([type='color']):not([type='file']):not([type='button'])
-       :not([type='submit']):not([type='reset']),
+  /* One line on purpose: a line break inside the chain is a descendant
+     combinator, and the rule then matches no input at all. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']),
   textarea,
   select {
     font-size: max(16px, 1em) !important;

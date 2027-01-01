@@ -463,7 +463,7 @@ export default function PdfPreview({
                 </>)}
               {lineEdit && lineEdit.open === null && !partEdit?.open && !drag && addAt?.page === i && (<div
                   className="absolute z-10 flex flex-wrap items-center gap-2"
-                  style={{ left: addAt.x * k, top: addAt.top * k + 6 }}
+                  style={{ left: addAt.x * k, top: addAt.top * k + 12 }}
                   onClick={(e) => e.stopPropagation()}
                   onMouseMove={(e) => {
                     e.stopPropagation();

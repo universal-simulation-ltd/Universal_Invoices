@@ -16,7 +16,7 @@ import { useAppStore } from '../stores/appStore';
 import { tr } from '../i18n/tr';
 import { blankBusiness, companyFromForm, companyWithForm, formOfCompany, lineAmount, missingToSend, moved, withClient, type BusinessForm } from './edit';
 import { sendDocument } from './actions';
-import { totalOf } from './jobs';
+import { netOf, totalOf } from './jobs';
 
 /** The three things a job is made of, in the order they happen. */
 const NEW_KINDS: BusinessDocKind[] = ['quote', 'invoice', 'delivery-note'];
@@ -218,7 +218,7 @@ export function DocEditor({ doc, backLabel, onBack, onPreview }: { doc: InvoiceD
             <>
               <div>
                 <dt>{tr('Total excl. tax')}</dt>
-                <dd>{lineAmount({ ...doc, lines: [] }, { id: '', code: '', description: '', quantity: 1, unit: '', unitPrice: totals.net })}</dd>
+                <dd>{netOf(doc)}</dd>
               </div>
             </>
           )}

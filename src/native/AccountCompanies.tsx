@@ -42,15 +42,23 @@ export function AccountCompanies() {
   /** The account whose copy has been asked for once (whatever the answer). */
   const [asked, setAsked] = useState<string | null>(null);
   const running = useRef(false);
+  /** The copy's `rev` last read, so an unchanged copy is not downloaded again. */
+  const seen = useRef<{ uid: string; rev: unknown } | null>(null);
 
   useEffect(() => {
-    if (!uid || !loaded || twoStep !== 'clear') return;
+    if (!uid || !loaded || twoStep === 'checking') return;
+    // The two-step code is still owed: the copy cannot be read yet (it is read
+    // once the code is in), and the Hub company need not wait for it.
+    if (twoStep === 'due') return setAsked(uid);
     let live = true;
     const ask = async () => {
       if (document.visibilityState !== 'visible' || running.current) return;
       running.current = true;
       try {
-        const { data: row, error } = await supabase.from(CLOUD_TABLE).select('data').eq('product', CLOUD_PRODUCT).maybeSingle();
+        const head = await supabase.from(CLOUD_TABLE).select('rev').eq('product', CLOUD_PRODUCT).maybeSingle();
+        if (!live || head.error || !head.data) return;
+        if (seen.current?.uid === uid && seen.current.rev === head.data.rev) return;
+        const { data: row, error } = await supabase.from(CLOUD_TABLE).select('data, rev').eq('product', CLOUD_PRODUCT).maybeSingle();
         if (!live || error || !row?.data) return;
         const incoming = companiesFromAccount(useAppStore.getState().companies, unpack(row.data as string));
         if (incoming.length) {
@@ -61,6 +69,7 @@ export function AccountCompanies() {
             localAhead: false,
           });
         }
+        seen.current = { uid, rev: row.rev };
       } catch {
         /* offline, or a copy from a newer version: the Hub company still comes */
       } finally {

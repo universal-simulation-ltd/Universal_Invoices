@@ -89,6 +89,8 @@ interface AppState {
    * without forgetting the hub company the way a Delete does.
    */
   mergeLiveCopies: (orgId: string) => Promise<void>;
+  /** One company into another: its documents move across and it is removed (the phone's typed twin of the account's company). */
+  foldCompany: (fromId: string, intoId: string) => Promise<void>;
   /** "Duplicate" on a company, client or catalogue item: a copy you own — never live, never an example. Returns it. */
   duplicateRow: <K extends 'companies' | 'clients' | 'products'>(table: K, id: string) => Promise<Rows[K] | undefined>;
   /** A new folder (at the top of the catalogue) or a renamed one. */
@@ -411,6 +413,16 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ companies: companies.filter((c) => !gone.has(c.id)), documents: moved.reduce(upsert, documents) });
       await putMany({ documents: moved });
       await removeMany('companies', [...gone]);
+    },
+    foldCompany: async (fromId, intoId) => {
+      const { companies, documents } = get();
+      if (fromId === intoId || !companies.some((c) => c.id === fromId) || !companies.some((c) => c.id === intoId)) return;
+      const now = Date.now();
+      const moved = documents.filter((d) => d.companyId === fromId).map((d) => ({ ...d, companyId: intoId, updatedAt: now }));
+      recordDeleted('companies', [fromId]);
+      set({ companies: companies.filter((c) => c.id !== fromId), documents: moved.reduce(upsert, documents) });
+      await putMany({ documents: moved });
+      await removeMany('companies', [fromId]);
     },
     duplicateRow: async (table, id) => {
       const rows = get()[table] as Rows[typeof table][];

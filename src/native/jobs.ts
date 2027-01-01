@@ -133,6 +133,11 @@ export function totalOf(doc: InvoiceDoc): string {
   return formatMoney(computeTotals(doc).gross, doc.currency, doc.numberStyle, wantsDecimals({ ...doc, decimals: undefined }));
 }
 
+/** The total before tax, written the way the lines and the total are (its pence shown when theirs are). */
+export function netOf(doc: InvoiceDoc): string {
+  return formatMoney(computeTotals(doc).net, doc.currency, doc.numberStyle, wantsDecimals({ ...doc, decimals: undefined }));
+}
+
 /** What is owed, per currency (never added across currencies), largest first. */
 export function owedTotals(jobs: Job[]): { currency: string; text: string; late: boolean }[] {
   const sums = new Map<string, { gross: number; sample: InvoiceDoc; late: boolean }>();

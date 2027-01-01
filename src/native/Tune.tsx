@@ -30,7 +30,8 @@ export function TuneTab() {
   const setThemePref = useThemeStore((s) => s.setPref);
   const { language, setLanguage } = useLanguage();
   const rate = useRateApp();
-  const reset = useResetAppDefaults();
+  // Appearance goes back with the rest.
+  const reset = useResetAppDefaults(undefined, useThemeStore);
   const [signIn, setSignIn] = useState(false);
   const [deleting, setDeleting] = useState(false);
   /** The business page: one of yours, or 'new'. */

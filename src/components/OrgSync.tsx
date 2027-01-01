@@ -97,6 +97,7 @@ export function OrgSync({ phone = false, hold = false }: { phone?: boolean; hold
   const companies = useAppStore((s) => s.companies);
   const syncCompany = useAppStore((s) => s.syncCompany);
   const mergeLiveCopies = useAppStore((s) => s.mergeLiveCopies);
+  const foldCompany = useAppStore((s) => s.foldCompany);
   // Signed in, the online copy is read first: it may already hold this
   // company from another device, and making a second one here is how The
   // Manager Abroad came to be listed twice (James, 2026-11-03). 'signed-out'
@@ -120,7 +121,15 @@ export function OrgSync({ phone = false, hold = false }: { phone?: boolean; hold
     // account's company when it has its name: it is linked, not listed twice.
     const named = (c: Company) => [org.name, org.legal_name].some((n) => !!n?.trim() && n.trim().toLowerCase() === c.name.trim().toLowerCase());
     const typed = phone ? companies.filter((c) => !c.example && !c.orgId && !c.sharedFrom) : [];
-    const linked = companies.find((c) => c.orgId === org.id) ?? (typed.length === 1 && named(typed[0]) ? typed[0] : undefined);
+    const twin = typed.length === 1 && named(typed[0]) ? typed[0] : undefined;
+    const byOrg = companies.find((c) => c.orgId === org.id);
+    if (byOrg && twin) {
+      // The account's copy already had it: the typed one's documents move to it.
+      busy.current = true;
+      void foldCompany(twin.id, byOrg.id).finally(() => (busy.current = false));
+      return;
+    }
+    const linked = byOrg ?? twin;
     const next = companyFromOrg(org, linked, profile?.display_name ?? '', uid, hub);
     const logoUrl = org.logo_url ?? undefined;
     const logoChanged = logoUrl !== linked?.orgLogoUrl;
@@ -136,7 +145,7 @@ export function OrgSync({ phone = false, hold = false }: { phone?: boolean; hold
         busy.current = false;
       }
     })();
-  }, [loaded, org, hub, ready, companies, profile?.display_name, syncCompany, mergeLiveCopies, cloudBusy, phone]);
+  }, [loaded, org, hub, ready, companies, profile?.display_name, syncCompany, mergeLiveCopies, foldCompany, cloudBusy, phone]);
 
   return null;
 }

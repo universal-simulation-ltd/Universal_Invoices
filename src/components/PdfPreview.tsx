@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BUSINESS_PAGE, businessLineRows, businessSections, type BusinessSection, type LayoutPage, type LineRowBox, type SectionBox } from '@unisim/doc';
+import { useBackCloses } from '@unisim/sdk';
 import { changedBoxes } from '../lib/changes';
 
 const PAD = 4; // points around a part's box
@@ -549,6 +550,7 @@ function EditCard({
   onOver: () => void;
   children: ReactNode;
 }) {
+  useBackCloses(onClose, !!sheet);
   // Opened: the cursor goes in, so typing and Escape work straight away.
   useEffect(() => {
     const el = cardRef.current;

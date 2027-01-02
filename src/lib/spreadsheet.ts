@@ -23,7 +23,7 @@ import { arrange, flatten } from './arrange';
 import { alpha3, countryFromText } from './countries';
 import { uid } from './convert';
 import { blockLines } from './lines';
-import { minorPerUnit } from './money';
+import { amountsIn, minorPerUnit } from './money';
 import { defaultNumbering } from './numbering';
 import { REPEATS, stepDate } from './recurring';
 import type { Dataset } from './backup';
@@ -680,9 +680,11 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
 
     // First: how many decimals the amounts below have.
     const currency = oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency);
+    // What the sheet leaves as it was is in the currency it was in.
+    const kept = old && old.currency !== currency ? { ...old, ...amountsIn(old, currency) } : old;
     const lineRows = linesByKey.get(givenId) ?? linesByKey.get(`#${number}`) ?? [];
     const oldLines = new Map((old?.lines ?? []).map((l) => [l.id, l]));
-    const docLines: DocLine[] = lineRows.length || !old
+    const docLines: DocLine[] = lineRows.length || !kept
       ? lineRows.map((lr) => {
           const lineId = str(lr('Line ID')) || makeId();
           const was = oldLines.get(lineId);
@@ -707,10 +709,10 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
           for (const k of ['productId', 'image', 'discount', 'taxRate', 'origin'] as const) if (line[k] === undefined) delete line[k];
           return line;
         })
-      : old.lines;
+      : kept.lines;
 
     const payments = !paymentsSheet
-      ? old?.payments
+      ? kept?.payments
       : (paymentsByKey.get(givenId) ?? paymentsByKey.get(`#${number}`) ?? []).map((pr): Payment => {
           const on = toIsoDate(pr('Date'));
           const note = str(pr('How'));
@@ -720,7 +722,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     const date = toIsoDate(r('Date')) ?? old?.date ?? today;
     const clientId = optional(str(r('Client ID')));
     const next: InvoiceDoc = {
-      ...old,
+      ...kept,
       id,
       kind: oneOf<BusinessDocKind>(r('Kind'), KIND_NAMES, old?.kind ?? 'quote'),
       status: oneOf<DocStatus>(r('Status'), STATUS_NAMES, old?.status ?? 'draft'),

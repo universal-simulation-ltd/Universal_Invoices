@@ -13,6 +13,7 @@ import { renderPdf } from './pdf';
 import { textPages } from './pdfText';
 import { readBusinessPdf, type ReadDocument, type ReadPurchaseOrder } from './readPdf';
 import { exportXlsx, planImport, toWorkbook } from './spreadsheet';
+import { writeXlsx } from './xlsx';
 import { canSendToExports } from './toExports';
 import { CURRENCY_CHOICES, type CurrencyCode, type InvoiceDoc } from './types';
 
@@ -127,6 +128,17 @@ describe('yen', () => {
     expect(back.discount).toEqual(doc.discount);
     expect(back.payments).toEqual(doc.payments);
     expect(plan.write.products[0].unitPrice).toBe(product.unitPrice);
+  });
+
+  it('a sheet that changes the currency but not the lines leaves the same numbers', () => {
+    const doc = invoice('GBP');
+    const sheets = toWorkbook(dataOf(doc)).filter((x) => x.name !== 'Lines' && x.name !== 'Payments');
+    const docs = sheets.find((x) => x.name === 'Documents')!;
+    docs.rows[1][docs.rows[0].indexOf('Currency')] = 'JPY';
+    const next = planImport(dataOf(doc), writeXlsx(sheets)).write.documents[0];
+    expect(next.currency).toBe('JPY');
+    expect(next.lines.map((l) => l.unitPrice)).toEqual([150, 20]);
+    expect(next.payments![0].amount).toBe(123);
   });
 
   it('writes Factur-X amounts without decimals, and the check agrees with them', () => {

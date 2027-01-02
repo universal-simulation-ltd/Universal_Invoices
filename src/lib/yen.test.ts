@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { computeTotals, formatMoney } from '@unisim/doc';
+import { computeTotals, depositDue, formatMoney } from '@unisim/doc';
 import type { Dataset } from './backup';
 import { blankLine, documentFromPurchaseOrder, importedDocument, lineFromProduct, newDocument } from './convert';
 import { convertPrices } from './currencyConvert';
@@ -108,6 +108,15 @@ describe('yen', () => {
     expect([t.subtotal, t.net, t.gross]).toEqual([47460, 47000, 51700]);
     expect(formatMoney(t.gross, 'JPY', 'en', true)).toContain('51,700');
     expect(formatMoney(t.gross, 'JPY', 'en', true)).not.toContain('.');
+  });
+
+  it('asks for a deposit in whole yen', () => {
+    // 33% of 51,700 is 17,061.
+    expect(depositDue(computeTotals(invoice('JPY')).gross, 33)).toBe(17061);
+    const xml = toFacturX(invoice('JPY', { deposit: { percent: 33 }, payments: undefined })).xml!;
+    expect(xml).toMatch(/17.061/);
+    expect(xml).toMatch(/34.639/);
+    expect(checkFacturX(xml)).toEqual([]);
   });
 
   it('takes a catalogue price, kept in hundredths, as whole yen and back', () => {

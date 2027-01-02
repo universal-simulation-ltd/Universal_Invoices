@@ -162,8 +162,8 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   whatever the app's own language, independent of how numbers are written
   (`163 000 €` or `€163,000`). Not Turkish: the PDF's built-in font cannot
   spell it. Wording the app writes for you (the tax note, the legal footer)
-  follows the language; a French company's tax note stays the French one. Twenty currencies, all with two decimals:
-  euro, pound, US dollar, rupee, Swiss franc, and the Canadian, Australian,
+  follows the language; a French company's tax note stays the French one. Twenty-one currencies:
+  euro, pound, US dollar, rupee, Swiss franc, yen (whole yen, no decimals), and the Canadian, Australian,
   New Zealand, Singapore and Hong Kong dollars among them.
 - **More than one company** if you trade under more than one name. One is
   **active** — new documents come from it, so there is no company to pick on

@@ -14,6 +14,7 @@ import { Gunzip, strFromU8 } from 'fflate';
 import { fromB64url } from './companyShare';
 import { countryFromText, isCountry } from './countries';
 import { blankLine, lineFromProduct, newDocument, newLineRate, uid, withLanguage, withTaxMode } from './convert';
+import { discountFromHundredths, fromHundredths } from './money';
 import { soldBy } from './soldBy';
 import { CURRENCY_CHOICES, DOC_LANGUAGES, isDocLanguage, KIND_NAMES, KIND_ORDER, type BusinessDocKind, type Client, type Company, type CurrencyCode, type Discount, type DocLine, type Folder, type InvoiceDoc, type Product, type TaxMode } from './types';
 
@@ -28,7 +29,7 @@ export interface DraftLine {
   description?: string;
   quantity?: number;
   unit?: string;
-  /** Minor units. */
+  /** Hundredths, as the discounts here, whatever the currency (lib/money.ts). */
   unitPrice?: number;
   taxRate?: number;
   discount?: Discount;
@@ -334,7 +335,7 @@ export function documentFromDraft(draft: Draft, company: Company, client: Client
   if (draft.subject) doc.subject = draft.subject;
   if (draft.reference) doc.reference = draft.reference;
   if (draft.creditOf && draft.kind === 'credit-note') doc.creditOf = draft.creditOf;
-  if (draft.discount) doc.discount = draft.discount;
+  if (draft.discount) doc.discount = discountFromHundredths(draft.discount, doc.currency);
   if (draft.notes) {
     doc.notes = draft.notes;
     delete doc.notesMarkup;
@@ -342,7 +343,7 @@ export function documentFromDraft(draft: Draft, company: Company, client: Client
   if (draft.paymentTerms) doc.paymentTerms = draft.paymentTerms;
   doc.lines = draft.lines.map((l, i): DocLine => {
     const p = products[i];
-    const line = p ? lineFromProduct(p) : blankLine();
+    const line = p ? lineFromProduct(p, doc.currency) : blankLine();
     const rate = l.taxRate ?? newLineRate(doc, company, p?.taxRate, client);
     return {
       ...line,
@@ -350,9 +351,9 @@ export function documentFromDraft(draft: Draft, company: Company, client: Client
       description: l.description ?? line.description,
       quantity: l.quantity ?? 1,
       unit: l.unit ?? line.unit,
-      unitPrice: l.unitPrice ?? line.unitPrice,
+      unitPrice: l.unitPrice === undefined ? line.unitPrice : fromHundredths(l.unitPrice, doc.currency),
       taxRate: rate,
-      ...(l.discount ? { discount: l.discount } : {}),
+      ...(l.discount ? { discount: discountFromHundredths(l.discount, doc.currency) } : {}),
       ...(l.origin ? { origin: l.origin } : {}),
     };
   });

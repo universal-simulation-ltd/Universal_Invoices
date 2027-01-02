@@ -38,7 +38,7 @@ export function PaymentsField({ doc, onChange }: { doc: InvoiceDoc; onChange: (p
           {payments.map((p) => (
             <li key={p.id} className="grid grid-cols-[auto_minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-2">
               <input type="date" className={`${inputCls} w-auto`} aria-label={tr('Paid on')} value={p.date ?? ''} onChange={(e) => set(p.id, { date: e.target.value || undefined })} />
-              <MoneyInput value={p.amount || undefined} onChange={(v) => set(p.id, { amount: v ?? 0 })} style={doc.numberStyle} ariaLabel={tr('Amount')} />
+              <MoneyInput value={p.amount || undefined} onChange={(v) => set(p.id, { amount: v ?? 0 })} style={doc.numberStyle} currency={doc.currency} ariaLabel={tr('Amount')} />
               <input className={inputCls} aria-label={tr('How it was paid')} placeholder={tr('How it was paid')} value={p.note ?? ''} onChange={(e) => set(p.id, { note: e.target.value || undefined })} />
               <button type="button" className={btnIcon} aria-label={tr('Remove this payment')} title={tr('Remove this payment')} onClick={() => put(payments.filter((x) => x.id !== p.id))}>
                 <BinIcon />

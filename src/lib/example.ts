@@ -60,7 +60,7 @@ export function exampleData(today = todayIso()): { company: Company; client: Cli
     subject: 'Training programme, spring term',
     lines: [
       // A discount, so the example shows the catalogue price struck through.
-      { ...lineFromProduct(product), quantity: 10, discount: { percent: 20 } },
+      { ...lineFromProduct(product, 'GBP'), quantity: 10, discount: { percent: 20 } },
       { ...blankLine(20), code: 'WS-DAY', description: 'Workshop, one day on site', quantity: 2, unit: 'day', unitPrice: 95000 },
       { ...blankLine(20), description: 'Course materials, printed and bound', quantity: 12, unit: 'set', unitPrice: 1850 },
     ],

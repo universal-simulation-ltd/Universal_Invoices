@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { buttonClass, GrowingTextarea } from '@unisim/sdk';
 import { discountInputValue, moneyInputValue, parseDecimal, parseDiscount, parseMoney } from '../lib/money';
-import type { Discount, NumberStyle } from '../lib/types';
+import type { CurrencyCode, Discount, NumberStyle } from '../lib/types';
 import { tr } from '../i18n/tr';
 
 // Shared class strings — one visual language across the app (PalsPayIn's).
@@ -90,6 +90,7 @@ export function MoneyInput({
   value,
   onChange,
   style,
+  currency,
   placeholder,
   ariaLabel,
   className = '',
@@ -97,16 +98,18 @@ export function MoneyInput({
   value: number | undefined;
   onChange: (minor: number | undefined) => void;
   style: NumberStyle;
+  /** What the amount is in: yen are typed whole. */
+  currency: CurrencyCode;
   placeholder?: string;
   ariaLabel?: string;
   className?: string;
 }) {
-  const [text, setText] = useState(moneyInputValue(value, style));
+  const [text, setText] = useState(moneyInputValue(value, style, currency));
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    if (!editing) setText(moneyInputValue(value, style));
-  }, [value, style, editing]);
-  const invalid = text.trim() !== '' && parseMoney(text, style) === null;
+    if (!editing) setText(moneyInputValue(value, style, currency));
+  }, [value, style, currency, editing]);
+  const invalid = text.trim() !== '' && parseMoney(text, style, currency) === null;
   return (
     <input
       className={`${inputCls} tabular text-right ${invalid ? 'ring-2 ring-red-400' : ''} ${className}`}
@@ -119,7 +122,7 @@ export function MoneyInput({
       onBlur={() => setEditing(false)}
       onChange={(e) => {
         setText(e.target.value);
-        const parsed = parseMoney(e.target.value, style);
+        const parsed = parseMoney(e.target.value, style, currency);
         if (e.target.value.trim() === '') onChange(undefined);
         else if (parsed !== null) onChange(parsed);
       }}
@@ -135,21 +138,23 @@ export function DiscountInput({
   value,
   onChange,
   style,
+  currency,
   ariaLabel,
   className = '',
 }: {
   value: Discount | undefined;
   onChange: (v: Discount | undefined) => void;
   style: NumberStyle;
+  currency: CurrencyCode;
   ariaLabel?: string;
   className?: string;
 }) {
-  const [text, setText] = useState(discountInputValue(value, style));
+  const [text, setText] = useState(discountInputValue(value, style, currency));
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    if (!editing) setText(discountInputValue(value, style));
-  }, [value, style, editing]);
-  const invalid = text.trim() !== '' && parseDiscount(text, style) === null;
+    if (!editing) setText(discountInputValue(value, style, currency));
+  }, [value, style, currency, editing]);
+  const invalid = text.trim() !== '' && parseDiscount(text, style, currency) === null;
   return (
     <input
       className={`${inputCls} tabular text-right ${invalid ? 'ring-2 ring-red-400' : ''} ${className}`}
@@ -163,7 +168,7 @@ export function DiscountInput({
       onBlur={() => setEditing(false)}
       onChange={(e) => {
         setText(e.target.value);
-        const parsed = parseDiscount(e.target.value, style);
+        const parsed = parseDiscount(e.target.value, style, currency);
         if (e.target.value.trim() === '') onChange(undefined);
         else if (parsed !== null) onChange(('percent' in parsed ? parsed.percent : parsed.amount) ? parsed : undefined);
       }}

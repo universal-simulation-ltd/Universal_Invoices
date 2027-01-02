@@ -297,13 +297,13 @@ export function DocEditor({ doc, backLabel, onBack, onPreview }: { doc: InvoiceD
                   type="button"
                   className="ub-pick ub-pick-two"
                   onClick={() => {
-                    const line = lineFromProduct(p);
+                    const line = lineFromProduct(p, doc.currency);
                     set({ lines: [...doc.lines, { ...line, taxRate: newLineRate(doc, company, line.taxRate, doc.client) }] });
                     setSheet(null);
                   }}
                 >
                   <span>{p.description || p.code}</span>
-                  {priced && <span className="ub-amount">{lineAmount(doc, { ...lineFromProduct(p), quantity: 1 })}</span>}
+                  {priced && <span className="ub-amount">{lineAmount(doc, { ...lineFromProduct(p, doc.currency), quantity: 1 })}</span>}
                 </button>
               </li>
             ))}
@@ -352,7 +352,7 @@ function LineSheet({
           {priced && (
             <label className="ub-field">
               <span>{tr('Unit price')}</span>
-              <MoneyInput className="ub-input" value={line.unitPrice || undefined} onChange={(v) => onSet({ unitPrice: v ?? 0 })} style={doc.numberStyle} ariaLabel={tr('Unit price')} placeholder="0" />
+              <MoneyInput className="ub-input" value={line.unitPrice || undefined} onChange={(v) => onSet({ unitPrice: v ?? 0 })} style={doc.numberStyle} currency={doc.currency} ariaLabel={tr('Unit price')} placeholder="0" />
             </label>
           )}
         </div>

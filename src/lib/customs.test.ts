@@ -120,7 +120,7 @@ describe('units and origin on the PDF', () => {
   });
 
   it('a catalogue item brings its origin onto the line', () => {
-    const l = lineFromProduct({ id: 'p1', code: 'X', description: 'Thing', unit: '', unitPrice: 1, origin: 'China' });
+    const l = lineFromProduct({ id: 'p1', code: 'X', description: 'Thing', unit: '', unitPrice: 1, origin: 'China' }, 'EUR');
     expect(l.origin).toBe('China');
   });
 

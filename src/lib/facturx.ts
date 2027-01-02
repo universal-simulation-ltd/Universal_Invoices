@@ -16,14 +16,14 @@
 // tax mode, the tax note and where the two parties are. `facturXVat` is that
 // judgement in one place, and `options.category` overrides it.
 
-import { computeTotals, depositDue, notesPlainText, unitNet as unitNetOf } from '@unisim/doc';
+import { computeTotals, currencyDecimals, depositDue, notesPlainText, unitNet as unitNetOf } from '@unisim/doc';
 
 import { splitAddress, type AddressParts } from './address';
 import { clientCountry, clientPlace, companyPlace } from './business';
 import { EU, countryFromText } from './countries';
 import { blockLines } from './lines';
 import { unitOf } from './units';
-import type { InvoiceDoc } from './types';
+import type { CurrencyCode, InvoiceDoc } from './types';
 
 /** The profile this file writes. */
 export const FACTURX_PROFILE = 'EN 16931';
@@ -77,9 +77,10 @@ export interface FacturXResult {
 
 // ── Numbers, dates, text ─────────────────────────────────────────────────────
 
-/** Minor units as a decimal with two places: 123456 is "1234.56". */
-export function facturXAmount(minor: number): string {
+/** Minor units as a decimal with the currency's places: 123456 is "1234.56", and "123456" in yen. */
+export function facturXAmount(minor: number, currency?: CurrencyCode): string {
   const v = Math.round(minor);
+  if (currencyDecimals(currency) === 0) return String(v);
   const abs = Math.abs(v);
   return `${v < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
@@ -282,6 +283,7 @@ const TYPE_CODES = { invoice: '380', 'credit-note': '381' } as const;
  * what was left out of a file that is still valid.
  */
 export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): FacturXResult {
+  const amount = (minor: number) => facturXAmount(minor, doc.currency);
   const problems: FacturXIssue[] = [];
   const warnings: FacturXIssue[] = [];
   type Vars = Record<string, string | number>;
@@ -352,13 +354,13 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
         node('ram:SpecifiedLineTradeAgreement', [
           off > 0 &&
             node('ram:GrossPriceProductTradePrice', [
-              leaf('ram:ChargeAmount', facturXAmount(gross)),
+              leaf('ram:ChargeAmount', amount(gross)),
               node('ram:AppliedTradeAllowanceCharge', [
                 node('ram:ChargeIndicator', [leaf('udt:Indicator', 'false')]),
-                leaf('ram:ActualAmount', facturXAmount(off)),
+                leaf('ram:ActualAmount', amount(off)),
               ]),
             ]),
-          node('ram:NetPriceProductTradePrice', [leaf('ram:ChargeAmount', facturXAmount(unitNet))]),
+          node('ram:NetPriceProductTradePrice', [leaf('ram:ChargeAmount', amount(unitNet))]),
         ]),
         node('ram:SpecifiedLineTradeDelivery', [leaf('ram:BilledQuantity', decimal(line.quantity * flip, 0, 4), { unitCode })]),
         node('ram:SpecifiedLineTradeSettlement', [
@@ -367,7 +369,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
             leaf('ram:CategoryCode', category),
             leaf('ram:RateApplicablePercent', decimal(rate, 2, 4)),
           ]),
-          node('ram:SpecifiedTradeSettlementLineMonetarySummation', [leaf('ram:LineTotalAmount', facturXAmount(net))]),
+          node('ram:SpecifiedTradeSettlementLineMonetarySummation', [leaf('ram:LineTotalAmount', amount(net))]),
         ]),
       ]),
     );
@@ -397,7 +399,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
     else charges -= diff;
     return node('ram:SpecifiedTradeAllowanceCharge', [
       node('ram:ChargeIndicator', [leaf('udt:Indicator', diff > 0 ? 'false' : 'true')]),
-      leaf('ram:ActualAmount', facturXAmount(Math.abs(diff))),
+      leaf('ram:ActualAmount', amount(Math.abs(diff))),
       diff > 0 && leaf('ram:ReasonCode', '95'),
       leaf('ram:Reason', discountReason),
       node('ram:CategoryTradeTax', [
@@ -465,7 +467,7 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
   const dueDate = !credit && isoDate(doc.dueDate) ? doc.dueDate : undefined;
   if (!credit && !paid && doc.deposit && doc.deposit.percent > 0 && doc.deposit.percent < 100) {
     const now = depositDue(totals.gross, doc.deposit.percent);
-    const money = (v: number) => `${facturXAmount(v)} ${doc.currency}`;
+    const money = (v: number) => `${amount(v)} ${doc.currency}`;
     const sentence = fr
       ? `Acompte de ${doc.deposit.percent} % à régler maintenant : ${money(now)}. Solde : ${money(totals.gross - now)}.`
       : `Deposit of ${doc.deposit.percent}% due now: ${money(now)}. Balance: ${money(totals.gross - now)}.`;
@@ -524,10 +526,10 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
       ]),
     ...breakdown.map((g) =>
       node('ram:ApplicableTradeTax', [
-        leaf('ram:CalculatedAmount', facturXAmount(g.tax)),
+        leaf('ram:CalculatedAmount', amount(g.tax)),
         leaf('ram:TypeCode', 'VAT'),
         vat && leaf('ram:ExemptionReason', vat.reason),
-        leaf('ram:BasisAmount', facturXAmount(g.base)),
+        leaf('ram:BasisAmount', amount(g.base)),
         leaf('ram:CategoryCode', g.category),
         vat && leaf('ram:ExemptionReasonCode', vat.reasonCode),
         leaf('ram:RateApplicablePercent', decimal(g.rate, 2, 4)),
@@ -536,14 +538,14 @@ export function toFacturX(doc: InvoiceDoc, options: FacturXOptions = {}): Factur
     ...allowanceXml,
     node('ram:SpecifiedTradePaymentTerms', [leaf('ram:Description', terms), dueDate && dateTime('ram:DueDateDateTime', dueDate)]),
     node('ram:SpecifiedTradeSettlementHeaderMonetarySummation', [
-      leaf('ram:LineTotalAmount', facturXAmount(totals.subtotal)),
-      charges > 0 && leaf('ram:ChargeTotalAmount', facturXAmount(charges)),
-      allowances > 0 && leaf('ram:AllowanceTotalAmount', facturXAmount(allowances)),
-      leaf('ram:TaxBasisTotalAmount', facturXAmount(totals.net)),
-      leaf('ram:TaxTotalAmount', facturXAmount(taxTotal), { currencyID: doc.currency }),
-      leaf('ram:GrandTotalAmount', facturXAmount(totals.gross)),
-      prepaid > 0 && leaf('ram:TotalPrepaidAmount', facturXAmount(prepaid)),
-      leaf('ram:DuePayableAmount', facturXAmount(due)),
+      leaf('ram:LineTotalAmount', amount(totals.subtotal)),
+      charges > 0 && leaf('ram:ChargeTotalAmount', amount(charges)),
+      allowances > 0 && leaf('ram:AllowanceTotalAmount', amount(allowances)),
+      leaf('ram:TaxBasisTotalAmount', amount(totals.net)),
+      leaf('ram:TaxTotalAmount', amount(taxTotal), { currencyID: doc.currency }),
+      leaf('ram:GrandTotalAmount', amount(totals.gross)),
+      prepaid > 0 && leaf('ram:TotalPrepaidAmount', amount(prepaid)),
+      leaf('ram:DuePayableAmount', amount(due)),
     ]),
     credit &&
       doc.creditOf?.number.trim() &&

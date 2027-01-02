@@ -1137,6 +1137,9 @@
   "South African rand (ZAR)": "Güney Afrika randı (ZAR)",
   "Mexican peso (MX$)": "Meksika pesosu (MX$)",
   "Brazilian real (R$)": "Brezilya reali (R$)",
+  "Japanese yen (¥)": "Japon yeni (¥)",
+  "No, to the yen": "Hayır, yenine kadar",
+  "The nearest prices in whole yen can reach: with these quantities and VAT, the total moves a few yen at a time.": "Tam yenli fiyatların ulaşabildiği en yakın değer: bu miktarlar ve KDV ile toplam birkaç yen birden değişir.",
   "{n} invoices are due to be made again.": [
     "{n} faturanın yeniden oluşturulma zamanı geldi.",
     "{n} faturanın yeniden oluşturulma zamanı geldi."

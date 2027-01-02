@@ -13,6 +13,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMoney } from '@unisim/doc';
 import { arrange, type Entry } from '../lib/arrange';
+import { fromHundredths } from '../lib/money';
 import { shownUnit } from '../lib/units';
 import type { Folder, InvoiceDoc, Product } from '../lib/types';
 import { btnGhost, btnPrimary, inputCls } from './ui';
@@ -108,7 +109,7 @@ function Picker({ catalogue, folders, doc, onAdd, onClose }: Props & { onClose: 
           {p.code && <span className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{p.code}</span>}
           <span className="line-clamp-2 text-xs text-slate-800 dark:text-slate-100">{firstLine(p) || tr('No description')}</span>
           <span className="mt-auto pt-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-            {formatMoney(p.unitPrice, doc.currency, doc.numberStyle, true)}
+            {formatMoney(fromHundredths(p.unitPrice, doc.currency), doc.currency, doc.numberStyle, true)}
             {p.unit && <span className="font-normal text-slate-500 dark:text-slate-400"> / {shownUnit(p.unit)}</span>}
           </span>
         </span>

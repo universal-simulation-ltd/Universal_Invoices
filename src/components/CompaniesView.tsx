@@ -31,7 +31,7 @@ import { kindName } from '../i18n/names';
  */
 type Draft = Company & { _addressWas?: string[]; _editedKinds?: BusinessDocKind[] };
 
-const CURRENCY_FOR: Record<string, CurrencyCode> = { GB: 'GBP', US: 'USD', IN: 'INR' };
+const CURRENCY_FOR: Record<string, CurrencyCode> = { GB: 'GBP', US: 'USD', IN: 'INR', JP: 'JPY' };
 
 function blankCompany(): Draft {
   // Where this browser is, as a start: the country, its currency and its wording.

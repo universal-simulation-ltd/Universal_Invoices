@@ -9,6 +9,7 @@ import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
 import { getScope } from '../lib/store';
 import { canSendToExports, EXPORTS_PATH, hasNegativeLine, leaveForExports } from '../lib/toExports';
+import { amountsIn, minorPerUnit } from '../lib/money';
 import { CURRENCY_CHOICES, DOC_LANGUAGES, taxNameOf, type DocLine, type InvoiceDoc, type VersionReason } from '../lib/types';
 import { removeVersion, restoreVersion, withVersion } from '../lib/versions';
 import { frenchEInvoicing } from '../lib/france';
@@ -431,6 +432,23 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
     save(dirty);
     updateDocument(withVersion(savedNow(), reason, name));
   };
+  // The currency picked by hand keeps the numbers: £15.00 is $15.00. Yen have
+  // no hundredths, so to or from them every stored amount is rewritten (¥15),
+  // in one save and with a version kept first. Straight back again, with no
+  // amount touched since, the pence the yen dropped come back too.
+  const beforeYen = useRef<{ now: string; was: Partial<InvoiceDoc> } | null>(null);
+  const amounts = (x: InvoiceDoc) => ({ lines: x.lines, discount: x.discount, payments: x.payments, imported: x.imported });
+  const setCurrency = (currency: InvoiceDoc['currency'], converted: Partial<InvoiceDoc> = {}) => {
+    if (minorPerUnit(currency) === minorPerUnit(draft.currency)) return edit('terms', { currency });
+    snapshot('convert');
+    const from = savedNow();
+    const back = beforeYen.current;
+    const next = back && back.now === JSON.stringify(amounts(from)) ? { ...from, ...back.was, currency } : { ...from, ...amountsIn(from, currency) };
+    const done = { ...next, ...converted };
+    beforeYen.current = minorPerUnit(currency) === 1 ? { now: JSON.stringify(amounts(done)), was: amounts(from) } : null;
+    setRemoved(null);
+    updateDocument(done);
+  };
 
   const d = draft;
   // A line's fields: in the card on the preview, or under its row in the Lines section.
@@ -751,7 +769,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           </select>
         </Field>
         <Field label={tr('Currency')} hint={tr('Changes the symbol only. To change the amounts too, convert the prices in Advanced options.')}>
-          <select className={selectCls} value={d.currency} onChange={(e) => edit('terms', { currency: e.target.value as InvoiceDoc['currency'] })}>
+          <select className={selectCls} value={d.currency} onChange={(e) => setCurrency(e.target.value as InvoiceDoc['currency'])}>
             {CURRENCY_CHOICES.map((c) => (
               <option key={c.code} value={c.code}>{tr(c.name)}</option>
             ))}
@@ -1153,9 +1171,12 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
                         void duplicate(doc.id, { currency: r.currency, lines: r.lines, discount: r.discount, ...(bank ? { issuer: { ...d.issuer, bank: [...bank] } } : {}) }, true);
                         return;
                       }
-                      snapshot('convert');
-                      edit('terms', { currency: r.currency, discount: r.discount });
-                      edit('lines', { lines: r.lines });
+                      if (minorPerUnit(r.currency) !== minorPerUnit(d.currency)) setCurrency(r.currency, { lines: r.lines, discount: r.discount });
+                      else {
+                        snapshot('convert');
+                        edit('terms', { currency: r.currency, discount: r.discount });
+                        edit('lines', { lines: r.lines });
+                      }
                       if (bank) edit('payment', { issuer: { ...d.issuer, bank: [...bank] } });
                     }}
                   />)}
@@ -1186,7 +1207,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
           folders={folders}
           doc={d}
           onAdd={(p) => {
-            const line = lineFromProduct(p);
+            const line = lineFromProduct(p, d.currency);
             // An item with no rate of its own takes the company's on a document that charges VAT, not a silent 0%.
             const taxRate = newLineRate(d, company, p.taxRate, placed(d));
             if (taxRate !== undefined) line.taxRate = taxRate;

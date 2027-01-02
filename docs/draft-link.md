@@ -46,7 +46,7 @@ Only `kind` is required.
 | `date`, `validUntil`, `dueDate` | `YYYY-MM-DD` |
 | `subject`, `reference`, `notes`, `paymentTerms` | Text. `reference` is the client's order number |
 | `language` | `en` or `fr` |
-| `currency` | `EUR`, `GBP`, `USD` or `INR` |
+| `currency` | The code of any currency the app offers: `EUR`, `GBP`, `USD`, `INR`, `JPY`… |
 | `taxMode` | `standard`, `export-exempt` or `reverse-charge`. Left out: worked out from the company and the client |
 | `discount` | `10` for 10%, or `{ "amount": 50 }` |
 | `lines` | `[{ code, description, quantity, unit, unitPrice, taxRate, discount, origin }]` |

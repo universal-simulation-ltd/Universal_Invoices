@@ -6,10 +6,11 @@ import { companyPlace, companyRate, nextTaxNote, taxForClient, taxQuestion } fro
 import type { OverseasAnswer } from './overseas';
 import { isDefaultTaxNote, registrationLine, taxNoteInLanguage } from './legal';
 import { blockLines } from './lines';
+import { discountFromHundredths, fromHundredths } from './money';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
-import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
+import type { ReadDocument, ReadLine, ReadPurchaseOrder } from './readPdf';
 import { printedUnit, unitOf } from './units';
-import type { Attachment, BusinessDocKind, Client, Company, DocLine, InvoiceDoc, Product, StoredImage } from './types';
+import type { Attachment, BusinessDocKind, Client, Company, CurrencyCode, DocLine, InvoiceDoc, Product, StoredImage } from './types';
 
 export function uid(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -408,7 +409,8 @@ export function duplicateJourney(
   return { docs, companies: [...byCompany.values()].filter((c) => touched.has(c.id)) };
 }
 
-export function lineFromProduct(p: { id: string } & Omit<DocLine, 'id' | 'quantity' | 'productId' | 'discount'>): DocLine {
+/** A catalogue item as a line, its price in the document's currency (a catalogue price is in hundredths: lib/money.ts). */
+export function lineFromProduct(p: { id: string } & Omit<DocLine, 'id' | 'quantity' | 'productId' | 'discount'>, currency: CurrencyCode): DocLine {
   return {
     id: uid(),
     productId: p.id,
@@ -417,7 +419,7 @@ export function lineFromProduct(p: { id: string } & Omit<DocLine, 'id' | 'quanti
     description: p.description,
     quantity: 1,
     unit: p.unit,
-    unitPrice: p.unitPrice,
+    unitPrice: fromHundredths(p.unitPrice, currency),
     taxRate: p.taxRate,
     ...(p.origin?.trim() ? { origin: p.origin.trim() } : {}),
   };
@@ -468,6 +470,12 @@ export function companyFromRead(read: ReadDocument, now = Date.now()): Company {
   };
 }
 
+/** What a PDF's amounts are on a document in `currency`: the reader gives hundredths (lib/money.ts). */
+const readIn = (currency: CurrencyCode) => ({
+  priced: (l: ReadLine) => ({ unitPrice: fromHundredths(l.unitPrice, currency), ...(l.discount ? { discount: discountFromHundredths(l.discount, currency) } : {}) }),
+  stated: (total: number | undefined) => (total === undefined ? undefined : fromHundredths(total, currency)),
+});
+
 /**
  * "Import PDF": a document from what readPdf found. It keeps the PDF's own
  * number — and moves the company's counter past it when it fits the
@@ -487,6 +495,8 @@ export function importedDocument(
   const taxMode = read.taxRate ? 'standard' : company.defaults.taxMode === 'standard' ? 'export-exempt' : company.defaults.taxMode;
   const number = read.number || fresh.doc.number;
   const now = Date.now();
+  const currency = read.currency ?? fresh.doc.currency;
+  const { priced, stated } = readIn(currency);
   const doc: InvoiceDoc = {
     ...fresh.doc,
     status: 'sent',
@@ -507,15 +517,15 @@ export function importedDocument(
     subject: read.subject,
     language: read.language,
     numberStyle: read.numberStyle,
-    currency: read.currency ?? fresh.doc.currency,
+    currency,
     taxMode,
     taxNote: taxMode === 'standard' ? '' : taxForClient(company, read.client) ? withTaxMode(fresh.doc, taxMode, company).taxNote : fresh.doc.taxNote,
     // A printed "3 jours" comes back as the list's unit, so it prints right in either language.
-    lines: read.lines.map((l) => ({ id: uid(), ...l, unit: unitOf(l.unit)?.key ?? l.unit, ...(read.taxRate ? { taxRate: read.taxRate } : {}) })),
-    ...(read.discount ? { discount: read.discount } : {}),
+    lines: read.lines.map((l) => ({ id: uid(), ...l, ...priced(l), unit: unitOf(l.unit)?.key ?? l.unit, ...(read.taxRate ? { taxRate: read.taxRate } : {}) })),
+    ...(read.discount ? { discount: discountFromHundredths(read.discount, currency) } : {}),
     notes: read.notes,
     paymentTerms: read.paymentTerms || fresh.doc.paymentTerms,
-    ...(file ? { imported: { file, statedTotal: read.statedTotal, checked: false } } : {}),
+    ...(file ? { imported: { file, statedTotal: stated(read.statedTotal), checked: false } } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -555,19 +565,22 @@ export function documentFromPurchaseOrder(
   const placedTax = taxForClient(company, client);
   const taxMode = po.taxRate !== undefined ? 'standard' : saved ? fresh.doc.taxMode : (placedTax ?? fresh.doc.taxMode);
   const reference = po.number ? (/[a-z]/i.test(po.number) ? po.number : `PO ${po.number}`) : undefined;
+  const currency = po.currency ?? fresh.doc.currency;
+  const { priced, stated } = readIn(currency);
   const doc: InvoiceDoc = {
     ...fresh.doc,
     client,
     ...(reference ? { reference } : {}),
-    currency: po.currency ?? fresh.doc.currency,
+    currency,
     taxMode,
     taxNote: taxMode === 'standard' ? '' : placedTax ? withTaxMode(fresh.doc, taxMode, company).taxNote : fresh.doc.taxNote,
     lines: po.lines.map((l) => ({
       id: uid(),
       ...l,
+      ...priced(l),
       ...(taxMode === 'standard' ? { taxRate: po.taxRate ?? companyRate(company) } : {}),
     })),
-    ...(file ? { imported: { file, statedTotal: po.statedTotal, checked: false } } : {}),
+    ...(file ? { imported: { file, statedTotal: stated(po.statedTotal), checked: false } } : {}),
   };
   return { doc, company: fresh.company };
 }

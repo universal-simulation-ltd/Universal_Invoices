@@ -445,7 +445,6 @@ export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
   { code: 'GBP', name: msg('Pound sterling (£)') },
   { code: 'USD', name: msg('US dollar ($)') },
   { code: 'INR', name: msg('Indian rupee (INR)') },
-  // @unisim/doc 0.27.0: currencies of two decimals. The yen has none, so it is not here.
   { code: 'CHF', name: msg('Swiss franc (CHF)') },
   { code: 'CAD', name: msg('Canadian dollar (CA$)') },
   { code: 'AUD', name: msg('Australian dollar (A$)') },
@@ -462,6 +461,8 @@ export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
   { code: 'ZAR', name: msg('South African rand (ZAR)') },
   { code: 'MXN', name: msg('Mexican peso (MX$)') },
   { code: 'BRL', name: msg('Brazilian real (R$)') },
+  // No decimals: amounts in yen are whole yen, not hundredths (lib/money.ts).
+  { code: 'JPY', name: msg('Japanese yen (¥)') },
 ];
 
 /**

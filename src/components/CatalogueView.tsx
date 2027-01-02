@@ -3,6 +3,7 @@ import { formatMoney } from '@unisim/doc';
 import { GrowingTextarea, useScrollHint } from '@unisim/sdk';
 import { arrange, flatten, step } from '../lib/arrange';
 import { uid } from '../lib/convert';
+import { fromHundredths, toHundredths } from '../lib/money';
 import { codeFromFileName, isPicture, toStored } from '../lib/picture';
 import type { CurrencyCode, Folder, NumberStyle, Product } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
@@ -84,7 +85,7 @@ function useNewSoldBy(): string[] {
  * form: the last row filling in adds a blank one under it, and Save keeps the
  * filled ones. Pictures dropped on the rows become rows of their own.
  */
-function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void }) {
+function NewProducts({ style, currency, onDone }: { style: NumberStyle; currency: CurrencyCode; onDone: () => void }) {
   const addProducts = useAppStore((s) => s.addProducts);
   const [rows, setRows] = useState<Product[]>(() => [blankProduct()]);
   const [soldBy, setSoldBy] = useState<string[]>(useNewSoldBy());
@@ -160,7 +161,7 @@ function NewProducts({ style, onDone }: { style: NumberStyle; onDone: () => void
           {/* Their own row on a phone; the table's columns from sm up (`contents`). */}
           <div className="col-span-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:contents">
             <UnitSelect value={p.unit} onChange={(unit) => update(p.id, { unit })} />
-            <MoneyInput value={p.unitPrice || undefined} onChange={(v) => update(p.id, { unitPrice: v ?? 0 })} style={style} placeholder={tr('Price')} ariaLabel={tr('Price')} />
+            <MoneyInput value={fromHundredths(p.unitPrice, currency) || undefined} onChange={(v) => update(p.id, { unitPrice: toHundredths(v ?? 0, currency) })} style={style} currency={currency} placeholder={tr('Price')} ariaLabel={tr('Price')} />
             <DecimalInput value={p.taxRate} onChange={(taxRate) => update(p.id, { taxRate })} placeholder={tr('Tax %')} ariaLabel={tr('Tax %')} />
           </div>
         </div>
@@ -247,7 +248,7 @@ function FolderThumbs({ items, onOpen, currency, style }: { items: Product[]; on
           <div className="truncate font-medium text-slate-900 dark:text-slate-100">{glimpse.p.code || tr('No code')}</div>
           {glimpse.p.description.trim() && (<div className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{glimpse.p.description.trim()}</div>)}
           <div className="tabular mt-1 text-sm">
-            <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(glimpse.p.unitPrice, currency, style, true)}</span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(fromHundredths(glimpse.p.unitPrice, currency), currency, style, true)}</span>
             {glimpse.p.unit && <span className="text-xs italic text-slate-500 dark:text-slate-400"> · {shownUnit(glimpse.p.unit)}</span>}
           </div>
         </div>)}
@@ -431,7 +432,7 @@ export default function CatalogueView() {
         onExport={(ids) => saveSpreadsheet('products', ids)}
         onDuplicate={(p) => duplicateRow('products', p.id)}
         onAdd={() => setAdding(true)}
-        adding={adding ? <NewProducts style={style} onDone={() => setAdding(false)} /> : undefined}
+        adding={adding ? <NewProducts style={style} currency={currency} onDone={() => setAdding(false)} /> : undefined}
         onDropFiles={async (p, files) => {
           const file = files.find(isPicture);
           if (!file) return;
@@ -462,12 +463,12 @@ export default function CatalogueView() {
                   and description keep the row's width instead of squeezing
                   beside a wide price. */}
               <div className="tabular mt-0.5 truncate text-sm sm:hidden">
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(p.unitPrice, currency, style, true)}</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(fromHundredths(p.unitPrice, currency), currency, style, true)}</span>
                 {p.unit && <span className="text-xs italic text-slate-500 dark:text-slate-400"> · {shownUnit(p.unit)}</span>}
               </div>
             </div>
             <div className="tabular hidden shrink-0 text-right text-sm sm:block">
-              <div className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(p.unitPrice, currency, style, true)}</div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(fromHundredths(p.unitPrice, currency), currency, style, true)}</div>
               {p.unit && <div className="text-xs italic text-slate-500 dark:text-slate-400">{shownUnit(p.unit)}</div>}
             </div>
           </div>
@@ -490,7 +491,7 @@ export default function CatalogueView() {
                 <UnitSelect value={p.unit} onChange={(unit) => set({ unit })} />
               </Field>
               <Field label={tr('Catalogue price')} hint={tr('Give a discount on the document.')}>
-                <MoneyInput value={p.unitPrice} onChange={(v) => set({ unitPrice: v ?? 0 })} style={style} />
+                <MoneyInput value={fromHundredths(p.unitPrice, currency)} onChange={(v) => set({ unitPrice: toHundredths(v ?? 0, currency) })} style={style} currency={currency} />
               </Field>
               <Field label={tr('Tax %')}>
                 <DecimalInput value={p.taxRate} onChange={(taxRate) => set({ taxRate })} placeholder="-" />

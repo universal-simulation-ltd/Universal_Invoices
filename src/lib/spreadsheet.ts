@@ -23,6 +23,7 @@ import { arrange, flatten } from './arrange';
 import { alpha3, countryFromText } from './countries';
 import { uid } from './convert';
 import { blockLines } from './lines';
+import { minorPerUnit } from './money';
 import { defaultNumbering } from './numbering';
 import { REPEATS, stepDate } from './recurring';
 import type { Dataset } from './backup';
@@ -60,14 +61,15 @@ const TAX_NAMES: Record<TaxMode, string> = {
 const LANGUAGE_NAMES: Record<BusinessDocLanguage, string> = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', de: 'German', pt: 'Portuguese' };
 /** How numbers are written: only these two. */
 const NUMBER_STYLE_NAMES: Record<NumberStyle, string> = { en: 'English', fr: 'French' };
-/** A currency is read back by its code, or by its sign for the four that had one here first. */
-const CURRENCY_SIGNS = Object.fromEntries(CURRENCY_CHOICES.map((c) => [c.code, ({ EUR: '€', GBP: '£', USD: '$', INR: '₹' } as Record<string, string>)[c.code] ?? c.code])) as Record<CurrencyCode, string>;
+/** A currency is read back by its code, or by its sign for those that have one here. */
+const CURRENCY_SIGNS = Object.fromEntries(CURRENCY_CHOICES.map((c) => [c.code, ({ EUR: '€', GBP: '£', USD: '$', INR: '₹', JPY: '¥' } as Record<string, string>)[c.code] ?? c.code])) as Record<CurrencyCode, string>;
 
 /** How often an invoice is made again, in the words the editor uses. */
 const REPEAT_NAMES = Object.fromEntries(REPEATS.map((x) => [x.value, x.label])) as Record<RepeatEvery, string>;
 
 const lines = (xs: string[]) => xs.join('\n');
-const money = (minor: number | undefined) => (minor === undefined ? null : minor / 100);
+/** An amount in the currency's units. The catalogue's have no currency: always hundredths (lib/money.ts). */
+const money = (minor: number | undefined, currency?: CurrencyCode) => (minor === undefined ? null : minor / minorPerUnit(currency));
 const yesNo = (b: boolean | undefined) => (b === undefined ? null : b ? 'Yes' : 'No');
 
 const str = (v: Cell) => (v === null || v === undefined ? '' : String(v)).trim();
@@ -84,7 +86,7 @@ const toBlock = (v: Cell) => blockLines(str(v).split(/\r?\n/));
 /** A number as typed in any of the usual ways: 1234.5, "1 234,50", "€1,234.50". */
 export function toNumber(v: Cell): number | undefined {
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
-  let s = str(v).replace(/[\s\u00a0\u202f€£$%]/g, '');
+  let s = str(v).replace(/[\s\u00a0\u202f€£$¥￥%]/g, '');
   if (!s) return undefined;
   // Both separators: the last one is the decimal point. A comma alone is a
   // decimal comma, unless it groups thousands (1,234 or 1,234,567).
@@ -93,21 +95,21 @@ export function toNumber(v: Cell): number | undefined {
   const n = Number(s);
   return Number.isFinite(n) ? n : undefined;
 }
-const toMinor = (v: Cell) => {
+const toMinor = (v: Cell, currency?: CurrencyCode) => {
   const n = toNumber(v);
-  return n === undefined ? undefined : Math.round(n * 100);
+  return n === undefined ? undefined : Math.round(n * minorPerUnit(currency));
 };
 
 /** A discount in a cell: "10%" a percentage, a number an amount (in units, like the prices). */
-const discountCell = (d: Discount | undefined): Cell => (!d ? null : 'percent' in d ? `${d.percent}%` : d.amount / 100);
-function toDiscount(v: Cell): Discount | undefined {
+const discountCell = (d: Discount | undefined, currency: CurrencyCode): Cell => (!d ? null : 'percent' in d ? `${d.percent}%` : money(d.amount, currency));
+function toDiscount(v: Cell, currency: CurrencyCode): Discount | undefined {
   const t = str(v);
   if (!t) return undefined;
   if (t.endsWith('%')) {
     const percent = toNumber(t.slice(0, -1).trim());
     return percent ? { percent } : undefined;
   }
-  const amount = toMinor(v);
+  const amount = toMinor(v, currency);
   return amount ? { amount } : undefined;
 }
 
@@ -261,7 +263,7 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'Language', width: 10, get: (d) => LANGUAGE_NAMES[d.language] },
   { header: 'Numbers look like', width: 12, get: (d) => LANGUAGE_NAMES[d.numberStyle] },
   { header: 'Currency', width: 9, get: (d) => d.currency },
-  { header: 'Discount', width: 10, get: (d) => discountCell(d.discount) },
+  { header: 'Discount', width: 10, get: (d) => discountCell(d.discount, d.currency) },
   { header: 'Tax', width: 22, get: (d) => TAX_NAMES[d.taxMode] },
   { header: 'Tax name', width: 10, get: (d) => d.taxName ?? null },
   { header: 'Exemption wording', width: 30, get: (d) => d.taxNote },
@@ -296,8 +298,8 @@ const LINE_COLUMNS: Column<LineRow>[] = [
   { header: 'Description', width: 40, get: (r) => r.line.description },
   { header: 'Quantity', width: 9, get: (r) => r.line.quantity },
   { header: 'Unit', width: 8, get: (r) => r.line.unit },
-  { header: 'Unit price', width: 12, get: (r) => money(r.line.unitPrice) },
-  { header: 'Discount', width: 10, get: (r) => discountCell(r.line.discount) },
+  { header: 'Unit price', width: 12, get: (r) => money(r.line.unitPrice, r.doc.currency) },
+  { header: 'Discount', width: 10, get: (r) => discountCell(r.line.discount, r.doc.currency) },
   { header: 'VAT rate %', width: 9, get: (r) => r.line.taxRate ?? null },
   { header: 'Country of origin', width: 14, get: (r) => r.line.origin ?? null },
 ];
@@ -311,7 +313,7 @@ const PAYMENT_COLUMNS: Column<PaymentRow>[] = [
   { header: 'Document number', width: 20, get: (r) => r.doc.number },
   { header: 'Payment ID', width: 14, get: (r) => r.payment.id },
   { header: 'Date', width: 11, get: (r) => r.payment.date ?? null },
-  { header: 'Amount', width: 12, get: (r) => money(r.payment.amount) },
+  { header: 'Amount', width: 12, get: (r) => money(r.payment.amount, r.doc.currency) },
   { header: 'How', width: 24, get: (r) => r.payment.note ?? null },
 ];
 
@@ -676,6 +678,8 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       }
     }
 
+    // First: how many decimals the amounts below have.
+    const currency = oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency);
     const lineRows = linesByKey.get(givenId) ?? linesByKey.get(`#${number}`) ?? [];
     const oldLines = new Map((old?.lines ?? []).map((l) => [l.id, l]));
     const docLines: DocLine[] = lineRows.length || !old
@@ -692,13 +696,13 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
             description: str(lr('Description')),
             quantity: toNumber(lr('Quantity')) ?? 1,
             unit: str(lr('Unit')),
-            unitPrice: toMinor(lr('Unit price')) ?? 0,
-            discount: toDiscount(lr('Discount')),
+            unitPrice: toMinor(lr('Unit price'), currency) ?? 0,
+            discount: toDiscount(lr('Discount'), currency),
             taxRate: toNumber(lr('VAT rate %')),
             origin: lineOriginColumn ? optional(str(lr('Country of origin'))) : was?.origin,
           };
           // A sheet from before 2026-11-03: a list price above the price is that price less a discount.
-          const list = toMinor(lr('List price'));
+          const list = toMinor(lr('List price'), currency);
           if (list !== undefined && list > line.unitPrice && !line.discount) Object.assign(line, { unitPrice: list, discount: { amount: list - line.unitPrice } });
           for (const k of ['productId', 'image', 'discount', 'taxRate', 'origin'] as const) if (line[k] === undefined) delete line[k];
           return line;
@@ -710,7 +714,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       : (paymentsByKey.get(givenId) ?? paymentsByKey.get(`#${number}`) ?? []).map((pr): Payment => {
           const on = toIsoDate(pr('Date'));
           const note = str(pr('How'));
-          return { id: str(pr('Payment ID')) || makeId(), ...(on ? { date: on } : {}), amount: toMinor(pr('Amount')) ?? 0, ...(note ? { note } : {}) };
+          return { id: str(pr('Payment ID')) || makeId(), ...(on ? { date: on } : {}), amount: toMinor(pr('Amount'), currency) ?? 0, ...(note ? { note } : {}) };
         });
 
     const date = toIsoDate(r('Date')) ?? old?.date ?? today;
@@ -753,12 +757,12 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       deposit: orderColumns.deposit ? (Number(r('Deposit %')) > 0 ? { percent: Number(r('Deposit %')) } : undefined) : old?.deposit,
       language: oneOf(r('Language'), LANGUAGE_NAMES, old?.language ?? company.defaults.language),
       numberStyle: oneOf(r('Numbers look like'), NUMBER_STYLE_NAMES, old?.numberStyle ?? company.defaults.numberStyle),
-      currency: oneOf(r('Currency'), CURRENCY_SIGNS, old?.currency ?? company.defaults.currency),
+      currency,
       taxMode: oneOf(r('Tax'), TAX_NAMES, old?.taxMode ?? company.defaults.taxMode),
       taxNote: str(r('Exemption wording')),
       taxName: taxNameColumn ? optional(str(r('Tax name'))) : old?.taxName,
       lines: docLines,
-      discount: toDiscount(r('Discount')),
+      discount: toDiscount(r('Discount'), currency),
       notes: str(r('Notes')),
       paymentTerms: str(r('Payment terms')),
       signature: toYesNo(r('Signature box')),

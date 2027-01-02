@@ -8,6 +8,9 @@
 // run it in Node, and a later step can run it in the browser before a file
 // leaves the app.
 
+import { minorPerUnit } from './money';
+import type { CurrencyCode } from './types';
+
 export interface XmlNode {
   name: string;
   attrs: Record<string, string>;
@@ -120,8 +123,6 @@ const CATEGORIES = new Set(['S', 'Z', 'E', 'AE', 'K', 'G', 'O', 'L', 'M']);
 const TYPE_CODES = new Set(['380', '381', '384', '389', '386', '261', '751']);
 const GUIDELINES = new Set(['urn:cen.eu:en16931:2017']);
 const AMOUNT = /^-?\d+(\.\d{1,2})?$/;
-/** Money as whole cents, so sums are exact. */
-const cents = (s: string | undefined) => (s && AMOUNT.test(s) ? Math.round(Number(s) * 100) : NaN);
 
 /**
  * What is wrong with a Factur-X file in the EN 16931 profile. Empty when it
@@ -195,6 +196,9 @@ export function checkFacturX(xml: string): FacturXFinding[] {
   }
   const currency = need(settlement, 'ram:InvoiceCurrencyCode', 'BR-05', 'The currency');
   if (currency && !/^[A-Z]{3}$/.test(currency)) bad('code-list', `The currency ${currency} is not an ISO 4217 code`);
+  // Money in whole minor units (cents, or yen), so sums are exact.
+  const unit = minorPerUnit(currency as CurrencyCode);
+  const cents = (s: string | undefined) => (s && AMOUNT.test(s) ? Math.round(Number(s) * unit) : NaN);
   const seller = one(agreement, 'ram:SellerTradeParty');
   const buyer = one(agreement, 'ram:BuyerTradeParty');
   need(seller, 'ram:Name', 'BR-06', 'The seller’s name');
@@ -249,7 +253,7 @@ export function checkFacturX(xml: string): FacturXFinding[] {
       if (Math.abs(Number(gross) - off - price) > 0.00005) bad('BR-CO-price', `Line ${n}: the gross price less its discount is not the net price`);
     }
     // The net amount is the quantity times the net price, to the cent.
-    if (qty && !Number.isNaN(price) && !Number.isNaN(net) && Math.abs(Number(qty.text) * price * 100 - net) > 1) {
+    if (qty && !Number.isNaN(price) && !Number.isNaN(net) && Math.abs(Number(qty.text) * price * unit - net) > 1) {
       bad('BR-line-net', `Line ${n}: the net amount is not the quantity times the net price`);
     }
     const tax = one(line, 'ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax');

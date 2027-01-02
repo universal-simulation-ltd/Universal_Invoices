@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Radio } from '@unisim/sdk';
 import { computeTotals, formatMoney } from '@unisim/doc';
 import { convertPrices, type Converted } from '../lib/currencyConvert';
+import { minorPerUnit, rescale } from '../lib/money';
 import { CURRENCY_CHOICES, type InvoiceDoc } from '../lib/types';
 import { DecimalInput, MoneyInput, btnGhost, btnPrimary, labelCls, selectCls } from './ui';
 import { rich, tr } from '../i18n/tr';
@@ -25,7 +26,7 @@ export interface BankChoice {
   lines: string[];
 }
 
-const SYMBOL: Partial<Record<InvoiceDoc['currency'], string>> = { EUR: '€', GBP: '£', USD: '$', INR: '₹' };
+const SYMBOL: Partial<Record<InvoiceDoc['currency'], string>> = { EUR: '€', GBP: '£', USD: '$', INR: '₹', JPY: '¥' };
 /** Rounding choices for the converted prices, in major units (0 = to the cent). */
 const ROUNDING = [0, 1, 10, 100, 1000] as const;
 const sameBank = (a: string[], b: string[]) => a.map((x) => x.trim()).filter(Boolean).join('\n') === b.map((x) => x.trim()).filter(Boolean).join('\n');
@@ -54,12 +55,20 @@ export default function CurrencyConvert({
   const [where, setWhere] = useState<ConvertWhere>('copy');
   // Round each converted price (James, 2026-12-01: "convert to nearest 1XXX as
   // option"): 795 GBP at 120 makes INR 95,400, which reads better as 95,000.
-  const [round, setRound] = useState<(typeof ROUNDING)[number]>(0);
+  const [roundPick, setRound] = useState<(typeof ROUNDING)[number]>(0);
   // Up by default (James, 2026-12-01: "Round up, we need a conversion margin
   // for bank charges"): prices up, amount discounts down.
   const [up, setUp] = useState(true);
 
   const target = others.some((c) => c.code === to) ? to : others[0].code;
+  // Yen are whole already: to 1 yen is no rounding at all.
+  const whole = minorPerUnit(target) === 1;
+  const round = whole && roundPick === 1 ? 0 : roundPick;
+  const pickTarget = (next: InvoiceDoc['currency']) => {
+    setTo(next);
+    // The total as typed: 95,000 stays 95,000 in yen.
+    setTotal((v) => (v === undefined ? undefined : rescale(v, target, next)));
+  };
   // The other accounts; the one that names the new currency is picked first.
   const otherBanks = banks.filter((b) => !sameBank(b.lines, doc.issuer.bank));
   const named = otherBanks.find((b) => [b.label, ...b.lines].some((t) => t.toUpperCase().includes(target) || (!!SYMBOL[target] && t.includes(SYMBOL[target]!))));
@@ -94,7 +103,7 @@ export default function CurrencyConvert({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block min-w-0">
               <span className={labelCls}>{tr('New currency')}</span>
-              <select className={selectCls} value={target} onChange={(e) => setTo(e.target.value as InvoiceDoc['currency'])}>
+              <select className={selectCls} value={target} onChange={(e) => pickTarget(e.target.value as InvoiceDoc['currency'])}>
                 {others.map((c) => (
                   <option key={c.code} value={c.code}>
                     {tr(c.name)}
@@ -114,7 +123,7 @@ export default function CurrencyConvert({
           </div>
           {by === 'total' ? (<label className="block min-w-0">
               <span className={labelCls}>{tr('New total in {target}', { target })}</span>
-              <MoneyInput value={total} onChange={setTotal} style={doc.numberStyle} placeholder={tr('Now {money}', { money: money(before, doc.currency) })} ariaLabel={tr('New total in {target}', { target })} />
+              <MoneyInput value={total} onChange={setTotal} style={doc.numberStyle} currency={target} placeholder={tr('Now {money}', { money: money(before, doc.currency) })} ariaLabel={tr('New total in {target}', { target })} />
             </label>) : (<label className="block min-w-0">
               <span className={labelCls}>
                 1 {doc.currency} = ? {target}
@@ -124,9 +133,9 @@ export default function CurrencyConvert({
           <label className="block min-w-0">
             <span className={labelCls}>{tr('Round each price')}</span>
             <select className={selectCls} value={round} onChange={(e) => setRound(Number(e.target.value) as (typeof ROUNDING)[number])}>
-              {ROUNDING.map((n) => (
+              {ROUNDING.filter((n) => !whole || n !== 1).map((n) => (
                 <option key={n} value={n}>
-                  {n === 0 ? tr('No, to the cent') : tr('To {step} {target}', { step: stepLabel(n), target })}
+                  {n === 0 ? whole ? tr('No, to the yen') : tr('No, to the cent') : tr('To {step} {target}', { step: stepLabel(n), target })}
                 </option>
               ))}
             </select>
@@ -150,7 +159,7 @@ export default function CurrencyConvert({
                 {money(before, doc.currency)} → <strong>{money(result.total, target)}</strong>
                 <span className="text-slate-500 dark:text-slate-400">{' '}{tr('(rate {rate})', { rate: Number(result.rate.toFixed(6)) })}</span>
                 {by === 'total' && total !== undefined && result.total !== total && (<span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    {round ? up ? tr('Each price is rounded up to {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : tr('Each price is rounded to the nearest {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : tr('The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.')}
+                    {round ? up ? tr('Each price is rounded up to {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : tr('Each price is rounded to the nearest {step}, so the total lands near {money}, not on it.', { step: stepLabel(round), money: money(total, target) }) : whole ? tr('The nearest prices in whole yen can reach: with these quantities and VAT, the total moves a few yen at a time.') : tr('The nearest whole-cent prices can reach: with these quantities and VAT, the total moves a few cents at a time.')}
                   </span>)}
               </>) : (<span className="text-slate-500 dark:text-slate-400">{tr('Now {money}.', { money: money(before, doc.currency) })}</span>)}
           </p>

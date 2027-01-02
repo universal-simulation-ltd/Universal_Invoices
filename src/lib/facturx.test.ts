@@ -331,7 +331,7 @@ describe('Factur-X: units and amounts', () => {
   });
 
   it('writes amounts with a point and two places', () => {
-    expect([0, 5, 123456, -1, -150].map(facturXAmount)).toEqual(['0.00', '0.05', '1234.56', '-0.01', '-1.50']);
+    expect([0, 5, 123456, -1, -150].map((v) => facturXAmount(v))).toEqual(['0.00', '0.05', '1234.56', '-0.01', '-1.50']);
   });
 });
 

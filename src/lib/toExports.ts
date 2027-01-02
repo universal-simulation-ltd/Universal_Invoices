@@ -4,13 +4,14 @@
 // action shows only there. The contract is Universal Exports' lib/invoicesHandoff.ts.
 
 import { clientPlace } from './business';
+import { minorPerUnit } from './money';
 import type { Client, InvoiceDoc } from './types';
 
 export const HANDOFF_KEY = 'universal:handoff:invoices-to-exports';
 export const EXPORTS_PATH = '/exports/app';
 
-/** Universal Exports is beside this app only on the suite's address, and has no credit note. */
-export const canSendToExports = (doc: Pick<InvoiceDoc, 'kind' | 'example'>, host: string) => host === 'opensource.unisim.co.uk' && doc.kind !== 'credit-note';
+/** Universal Exports is beside this app only on the suite's address, has no credit note, and reads every amount as hundredths, so no yen. */
+export const canSendToExports = (doc: Pick<InvoiceDoc, 'kind' | 'example' | 'currency'>, host: string) => host === 'opensource.unisim.co.uk' && doc.kind !== 'credit-note' && minorPerUnit(doc.currency) === 100;
 
 /** Exports takes no line below zero. */
 export const hasNegativeLine = (doc: Pick<InvoiceDoc, 'lines'>) => doc.lines.some((l) => l.quantity < 0 || l.unitPrice < 0);

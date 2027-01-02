@@ -26,7 +26,7 @@ export function TotalsFields({ doc, onDiscount }: { doc: InvoiceDoc; onDiscount:
           <label htmlFor={`doc-discount-${doc.id}`} title={tr('Off the whole document, before {tax}: 10% or an amount', { tax: tr(taxNameOf(doc)) })}>{tr('Overall discount')}</label>
         </dt>
         <dd className="w-28">
-          <DiscountInput value={doc.discount} onChange={onDiscount} style={doc.numberStyle} ariaLabel={tr('Overall discount')} />
+          <DiscountInput value={doc.discount} onChange={onDiscount} style={doc.numberStyle} currency={doc.currency} ariaLabel={tr('Overall discount')} />
         </dd>
       </div>
       {totals.discount > 0 && (<>

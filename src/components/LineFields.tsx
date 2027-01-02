@@ -78,11 +78,11 @@ export default function LineFields({
         {priced && (<>
             <label className="min-w-0">
               <span className={labelCls}>{tr('Price')}</span>
-              <MoneyInput value={line.unitPrice} onChange={(v) => onSet({ unitPrice: v ?? 0 })} style={doc.numberStyle} ariaLabel={tr('Unit price')} />
+              <MoneyInput value={line.unitPrice} onChange={(v) => onSet({ unitPrice: v ?? 0 })} style={doc.numberStyle} currency={doc.currency} ariaLabel={tr('Unit price')} />
             </label>
             <label className="min-w-0" title={tr('Off each unit: 10% or an amount. The PDF shows the price struck through above the discounted one.')}>
               <span className={labelCls}>{tr('Discount')}</span>
-              <DiscountInput value={line.discount} onChange={(discount) => onSet({ discount })} style={doc.numberStyle} ariaLabel={tr('Discount on this line')} />
+              <DiscountInput value={line.discount} onChange={(discount) => onSet({ discount })} style={doc.numberStyle} currency={doc.currency} ariaLabel={tr('Discount on this line')} />
             </label>
             {taxed && (<label className="min-w-0">
                 <span className={labelCls}>{tr(taxNameOf(doc))} %</span>

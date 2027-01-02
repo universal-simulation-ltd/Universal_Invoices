@@ -6,6 +6,7 @@
 // stay as they are, so the total moves by the same factor.
 
 import { computeTotals } from '@unisim/doc';
+import { minorPerUnit } from './money';
 import type { Discount, DocLine, InvoiceDoc } from './types';
 
 export type ConvertBy = { rate: number } | { total: number };
@@ -28,10 +29,10 @@ export type RoundDir = 'nearest' | 'up' | 'down';
  * INR 95,400 into INR 95,000 to the nearest, or INR 96,000 up (James,
  * 2026-12-01: "convert to nearest 1XXX as option", then "Round up, we need a
  * conversion margin for bank charges"). No step, or a step under one cent,
- * rounds to the cent.
+ * rounds to the cent. `perUnit`: minor units in one (100, or 1 for the yen).
  */
-export const roundTo = (minor: number, step?: number, dir: RoundDir = 'nearest'): number => {
-  const unit = step && step > 0 ? Math.round(step * 100) : 1;
+export const roundTo = (minor: number, step?: number, dir: RoundDir = 'nearest', perUnit = 100): number => {
+  const unit = step && step > 0 ? Math.round(step * perUnit) : 1;
   if (unit <= 1) return Math.round(minor);
   // The nudge keeps an amount already on the step (95,000.0000001) where it is.
   if (dir === 'up') return Math.ceil(minor / unit - 1e-9) * unit;
@@ -39,8 +40,8 @@ export const roundTo = (minor: number, step?: number, dir: RoundDir = 'nearest')
   return Math.round(minor / unit) * unit;
 };
 
-const scaleDiscount = (d: Discount | undefined, rate: number, step?: number, dir: RoundDir = 'nearest'): Discount | undefined =>
-  d && 'amount' in d ? { amount: roundTo(d.amount * rate, step, dir) } : d;
+const scaleDiscount = (d: Discount | undefined, rate: number, step?: number, dir: RoundDir = 'nearest', perUnit = 100): Discount | undefined =>
+  d && 'amount' in d ? { amount: roundTo(d.amount * rate, step, dir, perUnit) } : d;
 
 /**
  * Every amount on `doc` times the rate. With a target total, the rate is
@@ -63,18 +64,23 @@ export function convertPrices(
   up = false,
 ): Converted | null {
   const before = computeTotals(doc).gross;
-  const rate = 'rate' in by ? by.rate : before > 0 ? by.total / before : NaN;
+  // The rate is between whole units (1 EUR = 160 JPY). `times` is between minor
+  // units, which is the same number unless only one of the two has cents.
+  const perUnit = minorPerUnit(currency);
+  const scale = perUnit / minorPerUnit(doc.currency);
+  const times = 'rate' in by ? by.rate * scale : before > 0 ? by.total / before : NaN;
+  const rate = times / scale;
   if (!Number.isFinite(rate) || rate <= 0) return null;
 
-  const step = round && round > 0.01 ? round : undefined;
+  const step = round && round > 1 / perUnit ? round : undefined;
   const priceDir: RoundDir = up ? 'up' : 'nearest';
   const discountDir: RoundDir = up ? 'down' : 'nearest';
   let lines: DocLine[] = doc.lines.map((l) => ({
     ...l,
-    unitPrice: roundTo(l.unitPrice * rate, step, priceDir),
-    discount: scaleDiscount(l.discount, rate, step, discountDir),
+    unitPrice: roundTo(l.unitPrice * times, step, priceDir, perUnit),
+    discount: scaleDiscount(l.discount, times, step, discountDir, perUnit),
   }));
-  const discount = scaleDiscount(doc.discount, rate, step, discountDir);
+  const discount = scaleDiscount(doc.discount, times, step, discountDir, perUnit);
   const totalOf = (ls: DocLine[]) => computeTotals({ ...doc, lines: ls, discount }).gross;
 
   if ('total' in by && !step) lines = landOn(Math.round(by.total), lines, totalOf);

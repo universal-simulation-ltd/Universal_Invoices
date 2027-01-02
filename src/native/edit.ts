@@ -11,7 +11,7 @@ import { defaultTaxNote } from '../lib/legal';
 import { defaultNumbering } from '../lib/numbering';
 import type { Client, Company, CurrencyCode, DocLine, InvoiceDoc } from '../lib/types';
 
-const CURRENCY_FOR: Record<string, CurrencyCode> = { GB: 'GBP', US: 'USD', IN: 'INR' };
+const CURRENCY_FOR: Record<string, CurrencyCode> = { GB: 'GBP', US: 'USD', IN: 'INR', JP: 'JPY' };
 
 /** What the phone's "Your business" page asks. */
 export interface BusinessForm {

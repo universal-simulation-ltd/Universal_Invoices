@@ -32,7 +32,7 @@ export interface ReadLine {
   description: string;
   quantity: number;
   unit: string;
-  /** The catalogue price. Minor units. */
+  /** The catalogue price. Hundredths, like every amount read here, whatever the currency (lib/money.ts). */
   unitPrice: number;
   /** A struck-through price above the charged one: the difference, per unit. */
   discount?: Discount;
@@ -64,7 +64,7 @@ export interface ReadDocument {
   discount?: Discount;
   /** The VAT rate printed with the totals, if any. */
   taxRate?: number;
-  /** The total the PDF states — to check the lines against. Minor units. */
+  /** The total the PDF states — to check the lines against. Hundredths, in every currency. */
   statedTotal?: number;
 }
 
@@ -217,7 +217,7 @@ export function readDate(text: string): string | undefined {
   return undefined;
 }
 
-const AMOUNT = /^[-(]?\s*[€£$]?\s*-?\d[\d\s\u00a0\u202f.,]*\s*(?:[€£$]|eur|gbp|usd)?\s*\)?$/i;
+const AMOUNT = /^[-(]?\s*[€£$¥]?\s*-?\d[\d\s\u00a0\u202f.,]*\s*(?:[€£$¥]|eur|gbp|usd|jpy)?\s*\)?$/i;
 const isAmount = (t: string) => AMOUNT.test(t.trim()) && /\d/.test(t);
 
 /** Spaces between thousands or a decimal comma → French; a thousands comma or decimal point → English. */
@@ -232,9 +232,11 @@ function numberStyleOf(amounts: string[]): NumberStyle {
 }
 
 function currencyOf(text: string): CurrencyCode | undefined {
-  const hit = text.match(/€|£|\$|₹|\bEUR\b|\bGBP\b|\bUSD\b|\bINR\b/);
+  const hit = text.match(/€|£|\$|₹|¥|\bEUR\b|\bGBP\b|\bUSD\b|\bINR\b|\bJPY\b/);
   if (!hit) return undefined;
-  return ({ '€': 'EUR', '£': 'GBP', $: 'USD', '₹': 'INR', EUR: 'EUR', GBP: 'GBP', USD: 'USD', INR: 'INR' } as const)[hit[0] as '€'];
+  // The yuan's sign is the yen's.
+  if (hit[0] === '¥' && /\bCNY\b|\bRMB\b|CN¥/.test(text)) return undefined;
+  return ({ '€': 'EUR', '£': 'GBP', $: 'USD', '₹': 'INR', '¥': 'JPY', JPY: 'JPY', EUR: 'EUR', GBP: 'GBP', USD: 'USD', INR: 'INR' } as const)[hit[0] as '€'];
 }
 
 const FR_WORDS = /\b(devis|facture|bon de livraison|objet|désignation|qté|quantité|prix unitaire|total ht|net à payer|échéance|valable|votre contact|conditions de|banque)\b/gi;
@@ -540,7 +542,7 @@ export function readBusinessPdf(pages: PdfTextPage[]): ReadDocument {
   }
   out.numberStyle = numberStyleOf(amounts);
   out.currency = currencyOf(amounts.join(' ')) ?? currencyOf(all);
-  const money = (t: string | undefined) => (t === undefined ? undefined : parseMoney(t.replace(/eur|gbp|usd|[()]/gi, ''), out.numberStyle) ?? undefined);
+  const money = (t: string | undefined) => (t === undefined ? undefined : parseMoney(t.replace(/eur|gbp|usd|jpy|[()]/gi, ''), out.numberStyle) ?? undefined);
   out.statedTotal = money(statedTotal);
   if (discountText) {
     const [percent, amount] = discountText;
@@ -631,7 +633,7 @@ export interface ReadPurchaseOrder {
   lines: ReadLine[];
   /** One rate when every line (or the totals) says so. */
   taxRate?: number;
-  /** The order total, VAT included when the PO adds it. Minor units. */
+  /** The order total, VAT included when the PO adds it. Hundredths, in every currency. */
   statedTotal?: number;
   currency?: CurrencyCode;
   numberStyle: NumberStyle;

@@ -1137,6 +1137,9 @@
   "South African rand (ZAR)": "Rand sudafricano (ZAR)",
   "Mexican peso (MX$)": "Peso messicano (MX$)",
   "Brazilian real (R$)": "Real brasiliano (R$)",
+  "Japanese yen (¥)": "Yen giapponese (¥)",
+  "No, to the yen": "No, allo yen",
+  "The nearest prices in whole yen can reach: with these quantities and VAT, the total moves a few yen at a time.": "Il più vicino possibile con prezzi in yen interi: con queste quantità e l’IVA, il totale si sposta di qualche yen alla volta.",
   "{n} invoices are due to be made again.": [
     "{n} fattura è da rifare.",
     "{n} fatture sono da rifare."

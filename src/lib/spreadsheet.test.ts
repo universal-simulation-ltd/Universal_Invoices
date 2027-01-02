@@ -74,7 +74,7 @@ describe('spreadsheet values', () => {
 describe('spreadsheet export and import', () => {
   it('has a Read me and a sheet per kind, with words for headers and euros for prices', () => {
     const sheets = toWorkbook(realData());
-    expect(sheets.map((s) => s.name)).toEqual(['Read me', 'Companies', 'Clients', 'Catalogue', 'Documents', 'Lines']);
+    expect(sheets.map((s) => s.name)).toEqual(['Read me', 'Companies', 'Clients', 'Catalogue', 'Documents', 'Lines', 'Payments']);
     const cat = sheets[3];
     const price = cat.rows[1][cat.rows[0].indexOf('Catalogue price')];
     expect(price).toBe(realData().products[0].unitPrice / 100);
@@ -170,6 +170,75 @@ describe('spreadsheet export and import', () => {
     const here = planImport({ ...data, products: [product], folders: [folder] }, writeXlsx(sheets), 1, ids);
     expect(here.write.folders).toHaveLength(0);
     expect(here.write.products[0].folderId).toBeUndefined();
+  });
+  describe('payments, the repeat setting and the colour', () => {
+    const empty: Dataset = { companies: [], clients: [], products: [], folders: [], documents: [] };
+    const payments = [{ id: 'P1', date: '2026-11-02', amount: 50050, note: 'Bank transfer' }, { id: 'P2', amount: 1000 }];
+    const invoiceData = (): Dataset => {
+      const data = realData();
+      data.companies[0] = { ...data.companies[0], accent: '#1d4ed8' };
+      const d = data.documents[0];
+      data.documents[0] = { ...d, kind: 'invoice', status: 'sent', date: '2026-10-31', payments, recurring: { every: 'month', next: '2026-11-30' }, issuer: { ...d.issuer, accent: '#aa0000' } };
+      return data;
+    };
+    const cell = (sheets: ReturnType<typeof toWorkbook>, sheet: number, header: string, value: string | number | null) => {
+      sheets[sheet].rows[1][sheets[sheet].rows[0].indexOf(header)] = value;
+    };
+    it('go to another account whole, and come back unchanged', () => {
+      const data = invoiceData();
+      const plan = planImport(empty, exportXlsx(data), 1, ids);
+      const doc = plan.write.documents[0];
+      expect(plan.write.companies[0].accent).toBe('#1d4ed8');
+      expect(doc.payments).toEqual(payments);
+      expect(doc.recurring).toEqual({ every: 'month', next: '2026-11-30' });
+      expect(doc.issuer.accent).toBe('#aa0000');
+      expect(planImport(data, exportXlsx(data), 1, ids)).toMatchObject({ added: 0, updated: 0 });
+    });
+    it('carry when an invoice was paid in full, with a day or without one', () => {
+      for (const paid of [{ date: '2026-11-05' }, {}]) {
+        const data = invoiceData();
+        data.documents[0] = { ...data.documents[0], status: 'paid', paid };
+        expect(planImport(empty, exportXlsx(data), 1, ids).write.documents[0].paid).toEqual(paid);
+        expect(planImport(data, exportXlsx(data), 1, ids)).toMatchObject({ added: 0, updated: 0 });
+      }
+    });
+    it('stay as they are when the file is from before they were in it', () => {
+      const data = invoiceData();
+      data.documents[0].paid = { date: '2026-11-05' };
+      const gone = ['Colour', 'From: colour', 'Paid on', 'Repeats', 'Next copy'];
+      const sheets = toWorkbook(data).filter((s) => s.name !== 'Payments').map((s) => {
+        const keep = s.rows[0].map((h) => !gone.includes(String(h)));
+        return { ...s, rows: s.rows.map((r) => r.filter((_, i) => keep[i] ?? true)) };
+      });
+      expect(planImport(data, writeXlsx(sheets), 1, ids)).toMatchObject({ added: 0, updated: 0 });
+    });
+    it('follow an edit: a payment changed, added and taken off', () => {
+      const data = invoiceData();
+      const sheets = toWorkbook(data);
+      const id = data.documents[0].id;
+      sheets[6].rows = [sheets[6].rows[0], [id, '', 'P1', '2026-11-02', '600,00', 'Card'], ['', data.documents[0].number, '', '', 20, '']];
+      const only = planImport(data, writeXlsx(sheets), 1, ids).write.documents[0].payments;
+      expect(only).toEqual([{ id: 'P1', date: '2026-11-02', amount: 60000, note: 'Card' }]);
+      sheets[6].rows[2][0] = id;
+      expect(planImport(data, writeXlsx(sheets), 1, ids).write.documents[0].payments?.map((p) => p.amount)).toEqual([60000, 2000]);
+      sheets[6].rows = [sheets[6].rows[0]];
+      expect(planImport(data, writeXlsx(sheets), 1, ids).write.documents[0].payments).toBeUndefined();
+    });
+    it('a repeat typed with no day starts after today; an empty one stops it; a colour that is not one is ignored', () => {
+      const data = invoiceData();
+      const sheets = toWorkbook(data);
+      cell(sheets, 4, 'Repeats', 'every 3 months');
+      cell(sheets, 4, 'Next copy', null);
+      cell(sheets, 1, 'Colour', 'blue');
+      const plan = planImport(data, writeXlsx(sheets), Date.UTC(2027, 1, 1), ids);
+      expect(plan.write.documents[0].recurring).toEqual({ every: 'quarter', next: '2027-04-30' });
+      expect(plan.write.companies).toHaveLength(0);
+      cell(sheets, 4, 'Repeats', '');
+      cell(sheets, 1, 'Colour', '00AA00');
+      const off = planImport(data, writeXlsx(sheets), 1, ids);
+      expect(off.write.documents[0].recurring).toBeUndefined();
+      expect(off.write.companies[0].accent).toBe('#00aa00');
+    });
   });
   it('refuses a spreadsheet that is not one of ours', () => {
     expect(() => planImport(realData(), writeXlsx([{ name: 'Budget', rows: [['a']] }]), 1, ids)).toThrow(/none of the Companies/);

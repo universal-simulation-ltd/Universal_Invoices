@@ -184,9 +184,10 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
   always shows; Opens on offers only the tabs on the bar. It follows your
   account when signed in, and Reset to defaults shows every tab again.
 - **Spreadsheets in and out:** export one item, a selection or everything to an
-  `.xlsx` workbook (Companies, Clients, Catalogue, Documents, Lines, plus a Read
-  me sheet) — a company brings its documents, a document brings its company,
-  client and catalogue items. Pictures stay out; the backup has them.
+  `.xlsx` workbook (Companies, Clients, Catalogue, Documents, Lines, Payments,
+  plus a Read me sheet) — a company brings its documents, a document brings its
+  company, client and catalogue items. Payments received, the repeat setting and
+  the colour come with them. Pictures stay out; the backup has them.
 - **Back up everything** to one JSON file, and restore it on another device.
   One **Import…** takes either a backup or a spreadsheet, tells you what it
   will add and update, and asks first — importing merges, it never deletes.

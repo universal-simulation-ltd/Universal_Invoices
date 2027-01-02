@@ -3,7 +3,8 @@
 // imported to a different account").
 //
 // One sheet per kind of record — Companies, Clients, Catalogue, Documents —
-// plus Lines (a document's lines, one row each) and a Read me first. Headers
+// plus Lines (a document's lines, one row each), Payments (the money that has
+// come in, one row each) and a Read me first. Headers
 // are words, values are what you would type: prices in euros not cents,
 // "Quote" not "quote", dates as 2026-10-30. Columns are found by their
 // header, so reordering them in Excel is fine.
@@ -23,6 +24,7 @@ import { alpha3, countryFromText } from './countries';
 import { uid } from './convert';
 import { blockLines } from './lines';
 import { defaultNumbering } from './numbering';
+import { REPEATS, stepDate } from './recurring';
 import type { Dataset } from './backup';
 import {
   KIND_NAMES,
@@ -40,7 +42,9 @@ import {
   type DocStatus,
   type Folder,
   type InvoiceDoc,
+  type Payment,
   type Product,
+  type RepeatEvery,
   type TaxMode,
 } from './types';
 import { readXlsx, writeXlsx, type Cell, type Sheet } from './xlsx';
@@ -58,6 +62,9 @@ const LANGUAGE_NAMES: Record<BusinessDocLanguage, string> = { en: 'English', fr:
 const NUMBER_STYLE_NAMES: Record<NumberStyle, string> = { en: 'English', fr: 'French' };
 /** A currency is read back by its code, or by its sign for the four that had one here first. */
 const CURRENCY_SIGNS = Object.fromEntries(CURRENCY_CHOICES.map((c) => [c.code, ({ EUR: '€', GBP: '£', USD: '$', INR: '₹' } as Record<string, string>)[c.code] ?? c.code])) as Record<CurrencyCode, string>;
+
+/** How often an invoice is made again, in the words the editor uses. */
+const REPEAT_NAMES = Object.fromEntries(REPEATS.map((x) => [x.value, x.label])) as Record<RepeatEvery, string>;
 
 const lines = (xs: string[]) => xs.join('\n');
 const money = (minor: number | undefined) => (minor === undefined ? null : minor / 100);
@@ -136,6 +143,31 @@ const toYesNo = (v: Cell): boolean | undefined => {
   return undefined;
 };
 
+/** A colour as `#rrggbb`. What is not one leaves the colour as it was; an empty cell is black. */
+function toColour(v: Cell, was: string | undefined): string | undefined {
+  const s = str(v).toLowerCase();
+  if (!s) return undefined;
+  const hex = /^#?([0-9a-f]{6})$/.exec(s);
+  return hex ? `#${hex[1]}` : was;
+}
+
+/** Paid in full: the day it was, or "Yes" when no day was given. */
+const paidCell = (paid: InvoiceDoc['paid']): Cell => (!paid ? null : paid.date || 'Yes');
+function toPaid(v: Cell): InvoiceDoc['paid'] {
+  const date = toIsoDate(v);
+  return date ? { date } : toYesNo(v) ? {} : undefined;
+}
+
+/** The repeat setting. With no day for the next copy, it is the first one after today, as when it is set in the app. */
+function toRecurring(every: RepeatEvery | '', next: string | undefined, date: string, today: string): InvoiceDoc['recurring'] {
+  if (!every) return undefined;
+  if (next) return { every, next };
+  const anchor = Number(date.slice(8, 10)) || undefined;
+  let due = stepDate(date, every, anchor);
+  while (due <= today) due = stepDate(due, every, anchor);
+  return { every, next: due };
+}
+
 // ── Columns ──────────────────────────────────────────────────────────────────
 
 interface Column<T> {
@@ -159,6 +191,7 @@ const COMPANY_COLUMNS: Column<Company>[] = [
   { header: 'Registration number', width: 18, get: (c) => c.legalIds?.registration ?? null },
   { header: 'VAT number', width: 18, get: (c) => c.legalIds?.vat ?? null },
   { header: 'EORI number', width: 18, get: (c) => c.legalIds?.eori ?? null },
+  { header: 'Colour', width: 10, get: (c) => c.accent ?? null },
   { header: 'Language', width: 10, get: (c) => LANGUAGE_NAMES[c.defaults.language] },
   { header: 'Numbers look like', width: 12, get: (c) => LANGUAGE_NAMES[c.defaults.numberStyle] },
   { header: 'Currency', width: 9, get: (c) => c.defaults.currency },
@@ -208,6 +241,9 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'Date', width: 11, get: (d) => d.date },
   { header: 'Valid until', width: 11, get: (d) => d.validUntil ?? null },
   { header: 'Due', width: 11, get: (d) => d.dueDate ?? null },
+  { header: 'Paid on', width: 11, get: (d) => paidCell(d.paid) },
+  { header: 'Repeats', width: 14, get: (d) => (d.recurring ? REPEAT_NAMES[d.recurring.every] : null) },
+  { header: 'Next copy', width: 11, get: (d) => d.recurring?.next ?? null },
   { header: 'Company ID', width: 14, get: (d) => d.companyId },
   { header: 'Client ID', width: 14, get: (d) => d.clientId ?? null },
   { header: 'Client name', width: 24, get: (d) => d.client.name },
@@ -244,6 +280,7 @@ const DOCUMENT_COLUMNS: Column<InvoiceDoc>[] = [
   { header: 'From: email', width: 24, get: (d) => d.issuer.contact.email },
   { header: 'From: bank details', width: 30, get: (d) => lines(d.issuer.bank) },
   { header: 'From: legal footer', width: 40, get: (d) => lines(d.issuer.footer) },
+  { header: 'From: colour', width: 10, get: (d) => d.issuer.accent ?? null },
 ];
 
 interface LineRow {
@@ -265,7 +302,20 @@ const LINE_COLUMNS: Column<LineRow>[] = [
   { header: 'Country of origin', width: 14, get: (r) => r.line.origin ?? null },
 ];
 
-const SHEETS = { companies: 'Companies', clients: 'Clients', products: 'Catalogue', documents: 'Documents', lines: 'Lines' } as const;
+interface PaymentRow {
+  doc: InvoiceDoc;
+  payment: Payment;
+}
+const PAYMENT_COLUMNS: Column<PaymentRow>[] = [
+  { header: 'Document ID', width: 14, get: (r) => r.doc.id },
+  { header: 'Document number', width: 20, get: (r) => r.doc.number },
+  { header: 'Payment ID', width: 14, get: (r) => r.payment.id },
+  { header: 'Date', width: 11, get: (r) => r.payment.date ?? null },
+  { header: 'Amount', width: 12, get: (r) => money(r.payment.amount) },
+  { header: 'How', width: 24, get: (r) => r.payment.note ?? null },
+];
+
+const SHEETS = { companies: 'Companies', clients: 'Clients', products: 'Catalogue', documents: 'Documents', lines: 'Lines', payments: 'Payments' } as const;
 
 const README: Cell[][] = [
   ['Universal Invoices — your data as a spreadsheet'],
@@ -276,6 +326,9 @@ const README: Cell[][] = [
   ['A Discount is 10% for a percentage, or a plain number for an amount — per unit on the Lines sheet, off the whole document on Documents.'],
   ['Columns are found by their header, so you can reorder them — but keep the header names.'],
   ['On the Catalogue sheet, Folder is the folder an item sits in: type a new name to make that folder, or clear it to take the item out.'],
+  ['Money received so far is on the Payments sheet, one row per payment. Delete a row to take that payment off its document.'],
+  ['On Documents, Repeats is Every week, Every month, Every 3 months or Every year. Nothing is made by itself: the app says when the next copy is due.'],
+  ['A Colour is written #1d4ed8. Leave it empty for black.'],
   ['Pictures (logos, catalogue images) are not in a spreadsheet. Use Advanced → Export a backup for a complete copy.'],
 ];
 
@@ -301,6 +354,7 @@ export function toWorkbook(data: Dataset): Sheet[] {
     table(SHEETS.products, PRODUCT_COLUMNS, products),
     table(SHEETS.documents, DOCUMENT_COLUMNS, documents),
     table(SHEETS.lines, LINE_COLUMNS, documents.flatMap((doc) => doc.lines.map((line) => ({ doc, line })))),
+    table(SHEETS.payments, PAYMENT_COLUMNS, documents.flatMap((doc) => (doc.payments ?? []).map((payment) => ({ doc, payment })))),
   ];
 }
 
@@ -466,6 +520,8 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     };
     if (!next.example) delete next.example;
     if (next.defaults.taxName === undefined) delete next.defaults.taxName;
+    if (companyHas('Colour')) next.accent = toColour(r('Colour'), old?.accent);
+    if (next.accent === undefined) delete next.accent;
     for (const [header, key] of [['Country', 'country'], ['Registered country', 'registeredCountry']] as const) {
       if (!companyHas(header)) continue;
       const code = countryFromText(str(r(header)));
@@ -554,13 +610,21 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
     products.set(id, settle('products', old, next));
   }
 
-  // Lines, grouped by document ID — or number, for a document typed in with no ID.
-  const linesByKey = new Map<string, Row[]>();
-  for (const r of rowsOf(sheets, SHEETS.lines)) {
-    const key = str(r('Document ID')) || `#${str(r('Document number'))}`;
-    if (key === '#') continue;
-    linesByKey.set(key, [...(linesByKey.get(key) ?? []), r]);
-  }
+  // Lines and payments, grouped by document ID — or number, for a document typed in with no ID.
+  const byDocument = (name: string) => {
+    const out = new Map<string, Row[]>();
+    for (const r of rowsOf(sheets, name)) {
+      const key = str(r('Document ID')) || `#${str(r('Document number'))}`;
+      if (key === '#') continue;
+      out.set(key, [...(out.get(key) ?? []), r]);
+    }
+    return out;
+  };
+  const linesByKey = byDocument(SHEETS.lines);
+  const paymentsByKey = byDocument(SHEETS.payments);
+  // No Payments sheet (a file from before 2027-01-02) keeps the payments there are.
+  const paymentsSheet = hasColumn(sheets, SHEETS.payments, 'Amount');
+  const today = new Date(now).toISOString().slice(0, 10);
 
   const documents = new Map(current.documents.map((d) => [d.id, d]));
   const docRows = rowsOf(sheets, SHEETS.documents);
@@ -641,6 +705,15 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         })
       : old.lines;
 
+    const payments = !paymentsSheet
+      ? old?.payments
+      : (paymentsByKey.get(givenId) ?? paymentsByKey.get(`#${number}`) ?? []).map((pr): Payment => {
+          const on = toIsoDate(pr('Date'));
+          const note = str(pr('How'));
+          return { id: str(pr('Payment ID')) || makeId(), ...(on ? { date: on } : {}), amount: toMinor(pr('Amount')) ?? 0, ...(note ? { note } : {}) };
+        });
+
+    const date = toIsoDate(r('Date')) ?? old?.date ?? today;
     const clientId = optional(str(r('Client ID')));
     const next: InvoiceDoc = {
       ...old,
@@ -653,7 +726,7 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
         // A document keeps the logo it was made with; a new one takes its company's.
         logo: old ? old.issuer.logo : company.logo,
         // Its colour too.
-        accent: old ? old.issuer.accent : company.accent,
+        accent: has('From: colour') ? toColour(r('From: colour'), old?.issuer.accent) : old ? old.issuer.accent : company.accent,
         address: r('From: address') !== undefined ? toBlock(r('From: address')) : company.address,
         contact: {
           name: str(r('From: contact name')),
@@ -667,9 +740,12 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       clientId: clientId && clients.has(clientId) ? clientId : undefined,
       client: { name: str(r('Client name')), address: toBlock(r('Client address')), reference: str(r('Client reference')) },
       number: number || old!.number,
-      date: toIsoDate(r('Date')) ?? old?.date ?? new Date(now).toISOString().slice(0, 10),
+      date,
       validUntil: toIsoDate(r('Valid until')),
       dueDate: toIsoDate(r('Due')),
+      paid: has('Paid on') ? toPaid(r('Paid on')) : old?.paid,
+      payments: payments?.length ? payments : undefined,
+      recurring: has('Repeats') ? toRecurring(oneOf<RepeatEvery | ''>(r('Repeats'), { '': '', ...REPEAT_NAMES }, ''), toIsoDate(r('Next copy')), date, today) : old?.recurring,
       subject: str(r('Subject')),
       reference: orderColumns.ref ? optional(str(r('Your ref.'))) : old?.reference,
       endUser: orderColumns.endUser ? optional(str(r('For'))) : old?.endUser,
@@ -703,8 +779,9 @@ export function planImport(current: Dataset, bytes: Uint8Array, now = Date.now()
       else delete next.creditOf;
     }
     delete next.example;
-    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName', 'reference', 'endUser', 'deliverTo', 'deposit'] as const) if (next[k] === undefined) delete next[k];
+    for (const k of ['clientId', 'validUntil', 'dueDate', 'signature', 'sourceId', 'discount', 'taxName', 'reference', 'endUser', 'deliverTo', 'deposit', 'paid', 'payments', 'recurring'] as const) if (next[k] === undefined) delete next[k];
     if (next.issuer.logo === undefined) delete next.issuer.logo;
+    if (next.issuer.accent === undefined) delete next.issuer.accent;
     documents.set(id, settle('documents', old, next));
   }
   if (!docRows.length && linesByKey.size) notes.push(tr('The Lines sheet was skipped: lines only come in with their document on the Documents sheet.'));

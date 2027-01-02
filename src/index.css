@@ -22,16 +22,22 @@ body {
   overflow-wrap: break-word;
 }
 
-/* The phone dock (SDK 0.222) shares 320px between four tabs; on the narrowest
-   phones "Companies" and "Documents" need a little less padding and type, and
-   the segments size to their labels (Clients is short) so the opens-here dot
-   after one of them still fits. */
-@media (max-width: 359.98px) {
+/* The phone dock (SDK 0.222) shares the screen between five tabs; on a phone
+   their names need less padding and type, and the segments size to their labels
+   (Clients is short), so "Documentos" does not run under its neighbour. The
+   narrowest phones give up a little more. */
+@media (max-width: 430px) {
   .u-tabs.u-tabs--dock > .u-tab {
     flex: 1 1 auto;
     gap: 4px;
     padding-inline: 3px;
     font-size: 12px;
+  }
+}
+@media (max-width: 359.98px) {
+  .u-tabs.u-tabs--dock > .u-tab {
+    padding-inline: 1px;
+    font-size: 11px;
   }
 }
 

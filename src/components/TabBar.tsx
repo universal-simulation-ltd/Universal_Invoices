@@ -5,7 +5,7 @@ import type { Tab } from '../stores/appStore';
 import { msg, tr } from '../i18n/tr';
 
 const HOLD_MS = 450;
-/** Shorter labels for the phone dock, where the four tabs share the width. */
+/** Shorter labels for the phone dock, where the five tabs share the width. */
 const PHONE_LABEL: Partial<Record<Tab, string>> = { companies: msg('Companies') };
 /** A finger that moves this far before the hold is scrolling the bar, not picking a tab up. */
 const SLOP = 8;
@@ -163,7 +163,7 @@ export default function TabBar({
           className={`u-tab ${drag?.tab === t ? 'cursor-grabbing opacity-50' : ''}`}
         >
           {PHONE_LABEL[t] ? (<>
-              {/* Four abreast in the phone dock, "Your companies" does not fit. */}
+              {/* Five abreast in the phone dock, "Your companies" does not fit. */}
               <span className="md:hidden">{tr(PHONE_LABEL[t])}</span>
               <span className="max-md:hidden">{tr(tabLabel(t))}</span>
             </>) : tr(tabLabel(t))}

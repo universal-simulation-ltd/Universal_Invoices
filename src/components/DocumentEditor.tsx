@@ -768,7 +768,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
             <option value="standard">{tr('{tax} on each line', { tax: tr(taxNameOf(d)) })}</option>
           </select>
         </Field>
-        <Field label={tr('Currency')} hint={tr('Changes the symbol only. To change the amounts too, convert the prices in Advanced options.')}>
+        <Field label={tr('Currency')} hint={tr('Changes the symbol only, but switching to yen also rounds the amounts to whole yen. To change the amounts too, convert the prices in Advanced options.')}>
           <select className={selectCls} value={d.currency} onChange={(e) => setCurrency(e.target.value as InvoiceDoc['currency'])}>
             {CURRENCY_CHOICES.map((c) => (
               <option key={c.code} value={c.code}>{tr(c.name)}</option>

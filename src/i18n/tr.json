@@ -391,7 +391,7 @@
   "Edited for this document": "Bu belge için düzenlendi",
   "Bank details on this document": "Bu belgedeki banka bilgileri",
   "Changes here are for this document only: the company keeps its own.": "Buradaki değişiklikler yalnızca bu belge içindir: şirket kendininkini saklar.",
-  "Changes the symbol only. To change the amounts too, convert the prices in Advanced options.": "Yalnızca simgeyi değiştirir. Tutarları da değiştirmek için Gelişmiş seçenekler’de fiyatları çevirin.",
+  "Changes the symbol only, but switching to yen also rounds the amounts to whole yen. To change the amounts too, convert the prices in Advanced options.": "Yalnızca simgeyi değiştirir, ancak yene geçince tutarlar tam yene de yuvarlanır. Tutarları da değiştirmek için fiyatların Gelişmiş seçenekler’de çevrilmesi gerekir.",
   "Printed on the totals: GST 18%. Empty is VAT.": "Toplamlarda yazdırılır: GST %18. Boşsa KDV.",
   "{tax} rate for every line": "Tüm satırlar için {tax} oranı",
   "Sets each line’s rate. Lines can still differ.": "Her satırın oranını ayarlar. Satırlar yine farklı olabilir.",

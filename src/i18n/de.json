@@ -391,7 +391,7 @@
   "Edited for this document": "Für dieses Dokument bearbeitet",
   "Bank details on this document": "Bankverbindung auf diesem Dokument",
   "Changes here are for this document only: the company keeps its own.": "Änderungen hier gelten nur für dieses Dokument: Die Firma behält ihre.",
-  "Changes the symbol only. To change the amounts too, convert the prices in Advanced options.": "Ändert nur das Symbol. Um auch die Beträge zu ändern, rechne die Preise unter „Erweiterte Optionen“ um.",
+  "Changes the symbol only, but switching to yen also rounds the amounts to whole yen. To change the amounts too, convert the prices in Advanced options.": "Ändert nur das Symbol, beim Wechsel zu Yen werden die Beträge aber auch auf ganze Yen gerundet. Um auch die Beträge zu ändern, rechne die Preise unter „Erweiterte Optionen“ um.",
   "Printed on the totals: GST 18%. Empty is VAT.": "Steht bei den Summen: GST 18 %. Leer bedeutet USt.",
   "{tax} rate for every line": "{tax}-Satz für alle Zeilen",
   "Sets each line’s rate. Lines can still differ.": "Setzt den Satz jeder Zeile. Einzelne Zeilen können trotzdem abweichen.",

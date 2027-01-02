@@ -391,7 +391,7 @@
   "Edited for this document": "Modificato per questo documento",
   "Bank details on this document": "Coordinate bancarie su questo documento",
   "Changes here are for this document only: the company keeps its own.": "Le modifiche qui valgono solo per questo documento: la società conserva le sue.",
-  "Changes the symbol only. To change the amounts too, convert the prices in Advanced options.": "Cambia solo il simbolo. Per cambiare anche gli importi, converti i prezzi in Opzioni avanzate.",
+  "Changes the symbol only, but switching to yen also rounds the amounts to whole yen. To change the amounts too, convert the prices in Advanced options.": "Cambia solo il simbolo, ma passando allo yen gli importi vengono anche arrotondati a yen interi. Per cambiare anche gli importi, converti i prezzi in Opzioni avanzate.",
   "Printed on the totals: GST 18%. Empty is VAT.": "Stampato sui totali: GST 18%. Vuoto significa IVA.",
   "{tax} rate for every line": "Aliquota {tax} per tutte le righe",
   "Sets each line’s rate. Lines can still differ.": "Imposta l’aliquota di ogni riga. Le righe possono comunque essere diverse.",

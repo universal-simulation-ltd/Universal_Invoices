@@ -4,7 +4,7 @@ import { businessDraft, legalCountry, nextTaxNote, withBusinessLines } from '../
 import { browserCountry } from '../lib/countries';
 import { uid } from '../lib/convert';
 import { applyHub } from '../lib/fromOrg';
-import { defaultTaxNote } from '../lib/legal';
+import { defaultTaxNote, taxNoteInLanguage } from '../lib/legal';
 import { catchUpCounters, defaultNumbering, formatNumber, todayIso, wordyPattern } from '../lib/numbering';
 import { CURRENCY_CHOICES, DOC_LANGUAGES, KIND_ORDER, taxNameOf, type BankAccount, type BusinessDocKind, type Company, type CurrencyCode } from '../lib/types';
 import { ownCompanies, useAppStore } from '../stores/appStore';
@@ -207,7 +207,7 @@ export default function CompaniesView() {
             registeredCountry,
             // The address follows until it is given a country of its own.
             ...(!c.country || c.country === c.registeredCountry ? { country: registeredCountry } : {}),
-            defaults: { ...d, taxNote: d.taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, d.taxMode, registeredCountry, d.taxName) },
+            defaults: { ...d, taxNote: d.taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, d.taxMode, registeredCountry, d.taxName, d.language) },
           });
         return (
           <div className="space-y-6">
@@ -375,7 +375,10 @@ export default function CompaniesView() {
               <h3 className={sectionTitle}>{tr('New documents start with')}</h3>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <Field label={tr('Language')}>
-                  <select className={selectCls} value={d.language} onChange={(e) => setDefaults({ language: e.target.value as Company['defaults']['language'] })}>
+                  <select className={selectCls} value={d.language} onChange={(e) => {
+                    const language = e.target.value as Company['defaults']['language'];
+                    setDefaults({ language, taxNote: taxNoteInLanguage(d.taxNote, d.taxMode, legal, d.taxName, language) });
+                  }}>
                     {DOC_LANGUAGES.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
                   </select>
                 </Field>
@@ -398,8 +401,8 @@ export default function CompaniesView() {
                     value={d.taxMode}
                     onChange={(e) => {
                       const taxMode = e.target.value as Company['defaults']['taxMode'];
-                      // The wording follows the mode — in French only for a French company.
-                      setDefaults({ taxMode, taxNote: taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, taxMode, legal, d.taxName) });
+                      // The wording follows the mode — in French only for a French company, else in the documents’ language.
+                      setDefaults({ taxMode, taxNote: taxMode === 'standard' ? d.taxNote : nextTaxNote(d.taxNote, taxMode, legal, d.taxName, d.language) });
                     }}
                   >
                     <option value="export-exempt">{tr('No {tax}: export', { tax: tr(taxNameOf(d)) })}</option>

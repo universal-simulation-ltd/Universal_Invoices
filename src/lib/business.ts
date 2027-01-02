@@ -123,7 +123,7 @@ export function businessDraft(c: Company): { company: Company; split: boolean } 
   out.bankRows = rowsFor(out.bankRows, out.bank, lang);
   if (out.moreBanks) out.moreBanks = out.moreBanks.map((b) => ({ ...b, rows: rowsFor(b.rows, b.lines, lang) }));
   // A footer that is exactly what the details would make is the automatic one.
-  if (out.footerAuto === undefined && out.footer.some((l) => l.trim()) && sameLines(out.footer, autoFooter(footerSource(out), lang))) out.footerAuto = true;
+  if (out.footerAuto === undefined && out.footer.some((l) => l.trim()) && ([lang, 'en'] as const).some((l) => sameLines(out.footer, autoFooter(footerSource(out), l)))) out.footerAuto = true;
   return { company: out, split };
 }
 
@@ -135,7 +135,7 @@ export const companyAutoFooter = (c: Company, language = c.defaults.language) =>
 /**
  * The printed lines made from the details, ready to store: the address from
  * its parts, the bank from its rows, the footer when it is automatic — and
- * the export wording in English when the company is not French (James,
+ * the export wording in English (or the documents' language) when the company is not French (James,
  * 2026-11-30). Fields the hub or a link owns (`live`) are left as they come.
  */
 export function withBusinessLines(c: Company, live: ReadonlySet<string> = new Set()): Company {
@@ -164,14 +164,14 @@ export function withBusinessLines(c: Company, live: ReadonlySet<string> = new Se
   const country = legalCountry(out);
   const d = out.defaults;
   if (country && country !== 'FR' && d.taxMode !== 'standard' && d.taxNote.trim() === EXPORT_NOTE_FR) {
-    out.defaults = { ...d, taxNote: defaultTaxNote(d.taxMode, country, d.taxName?.trim() || 'VAT') };
+    out.defaults = { ...d, taxNote: defaultTaxNote(d.taxMode, country, d.taxName?.trim() || 'VAT', lang) };
   }
   return out;
 }
 
 /** The tax wording after the mode or country changed: a wording this app wrote follows; one you typed stays. */
-export function nextTaxNote(current: string, mode: Company['defaults']['taxMode'], country: string | undefined, taxName?: string): string {
-  return isDefaultTaxNote(current) ? defaultTaxNote(mode, country, taxName?.trim() || 'VAT') : current;
+export function nextTaxNote(current: string, mode: Company['defaults']['taxMode'], country: string | undefined, taxName?: string, language?: Company['defaults']['language']): string {
+  return isDefaultTaxNote(current) ? defaultTaxNote(mode, country, taxName?.trim() || 'VAT', language) : current;
 }
 
 const UK_POSTCODE_LINE = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;

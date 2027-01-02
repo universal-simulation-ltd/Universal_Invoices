@@ -122,10 +122,137 @@ export function ukJurisdiction(number: string | undefined, override?: string): s
   return 'England and Wales';
 }
 
-const UK_JURISDICTION_FR: Record<string, string> = {
-  'England and Wales': 'Angleterre et au pays de Galles',
-  Scotland: 'Écosse',
-  'Northern Ireland': 'Irlande du Nord',
+/** Where a UK company is registered, in each language. French and Portuguese carry the second country's preposition. */
+const UK_JURISDICTIONS: Record<string, Record<Exclude<BusinessDocLanguage, 'en'>, string>> = {
+  'England and Wales': { fr: 'Angleterre et au pays de Galles', es: 'Inglaterra y Gales', it: 'Inghilterra e Galles', de: 'England und Wales', pt: 'Inglaterra e no País de Gales' },
+  Scotland: { fr: 'Écosse', es: 'Escocia', it: 'Scozia', de: 'Schottland', pt: 'na Escócia' },
+  'Northern Ireland': { fr: 'Irlande du Nord', es: 'Irlanda del Norte', it: 'Irlanda del Nord', de: 'Nordirland', pt: 'na Irlanda do Norte' },
+};
+
+/**
+ * The footer's words in each document language. The language changes the
+ * words only: the numbers stay those of the country the company is registered
+ * in, and a name that country gives a number (SIRET, EIN, "Sales tax permit")
+ * is not translated.
+ */
+interface FooterWords {
+  /** "Registered in … No. …"; `where` is already in this language when it is one we know. */
+  registered: (where: string, no: string) => string;
+  ireland: string;
+  vat: string;
+  /** The VAT number on a French company's own footer. */
+  vatFr: string;
+  /** …and on a German one's. */
+  vatDe: string;
+  companyNo: string;
+  office: string;
+  capital: (amount: string) => string;
+  taxNo: string;
+  director: string;
+  usState: (state: string) => string;
+  salesTax: string;
+  /** The label above the sender's number: registrationLine. */
+  senderNo: string;
+  /** What goes between a label and its value. */
+  colon: string;
+}
+const FOOTER_WORDS: Record<BusinessDocLanguage, FooterWords> = {
+  en: {
+    registered: (where, no) => `Registered in ${where} No. ${no}`,
+    ireland: 'Ireland',
+    vat: 'VAT No.',
+    vatFr: 'VAT No.',
+    vatDe: 'VAT ID',
+    companyNo: 'Company No.',
+    office: 'Registered office',
+    capital: (x) => `share capital ${x}`,
+    taxNo: 'Tax No.',
+    director: 'Managing director',
+    usState: (x) => `A ${x} corporation`,
+    salesTax: 'Sales tax permit',
+    senderNo: 'Company no.',
+    colon: ': ',
+  },
+  fr: {
+    registered: (where, no) => `Société immatriculée en ${where} sous le n° ${no}`,
+    ireland: 'Irlande',
+    vat: 'TVA',
+    vatFr: 'TVA intracommunautaire',
+    vatDe: 'TVA',
+    companyNo: 'N° d’immatriculation',
+    office: 'Siège social',
+    capital: (x) => `au capital de ${x}`,
+    taxNo: 'N° fiscal',
+    director: 'Gérant',
+    usState: (x) => `Société de l’État de ${x}`,
+    salesTax: 'N° de taxe',
+    senderNo: 'N° d’immatriculation',
+    colon: ' : ',
+  },
+  es: {
+    registered: (where, no) => `Sociedad inscrita en ${where} con el n.º ${no}`,
+    ireland: 'Irlanda',
+    vat: 'NIF-IVA',
+    vatFr: 'NIF-IVA',
+    vatDe: 'NIF-IVA',
+    companyNo: 'N.º de registro',
+    office: 'Domicilio social',
+    capital: (x) => `capital social: ${x}`,
+    taxNo: 'N.º fiscal',
+    director: 'Administrador',
+    usState: (x) => `Sociedad constituida en ${x}`,
+    salesTax: 'Sales tax permit',
+    senderNo: 'N.º de registro',
+    colon: ': ',
+  },
+  it: {
+    registered: (where, no) => `Società registrata in ${where} al n. ${no}`,
+    ireland: 'Irlanda',
+    vat: 'P. IVA',
+    vatFr: 'P. IVA',
+    vatDe: 'P. IVA',
+    companyNo: 'N. di registrazione',
+    office: 'Sede legale',
+    capital: (x) => `capitale sociale: ${x}`,
+    taxNo: 'N. fiscale',
+    director: 'Amministratore',
+    usState: (x) => `Società costituita in ${x}`,
+    salesTax: 'Sales tax permit',
+    senderNo: 'N. di registrazione',
+    colon: ': ',
+  },
+  de: {
+    registered: (where, no) => `Eingetragen in ${where} unter Nr. ${no}`,
+    ireland: 'Irland',
+    vat: 'USt-IdNr.',
+    vatFr: 'USt-IdNr.',
+    vatDe: 'USt-IdNr.',
+    companyNo: 'Registernummer',
+    office: 'Sitz der Gesellschaft',
+    capital: (x) => `Gesellschaftskapital: ${x}`,
+    taxNo: 'Steuernummer',
+    director: 'Geschäftsführer',
+    usState: (x) => `Gesellschaft nach dem Recht von ${x}`,
+    salesTax: 'Sales tax permit',
+    senderNo: 'Registernummer',
+    colon: ': ',
+  },
+  pt: {
+    registered: (where, no) => `Sociedade registada ${/^(?:na|no|em) /.test(where) ? '' : 'em '}${where} com o n.º ${no}`,
+    ireland: 'na Irlanda',
+    vat: 'N.º de IVA',
+    vatFr: 'N.º de IVA',
+    vatDe: 'N.º de IVA',
+    companyNo: 'N.º de registo',
+    office: 'Sede social',
+    capital: (x) => `capital social: ${x}`,
+    taxNo: 'N.º fiscal',
+    director: 'Gerente',
+    usState: (x) => `Sociedade constituída em ${x}`,
+    salesTax: 'Sales tax permit',
+    senderNo: 'N.º de registo',
+    colon: ': ',
+  },
 };
 
 /** What each country calls its company number; anywhere else it is "Company no.". */
@@ -152,15 +279,14 @@ export function registrationLine(ids: LegalIds | undefined, country: string | un
   const reg = id(ids, 'registration');
   if (!reg) return undefined;
   if (country === 'DE' && /^HR[AB]\b/i.test(reg)) return reg;
-  const fr = language === 'fr';
-  const label = (country && REGISTRATION_NAME[country]) || (fr ? 'N° d’immatriculation' : 'Company no.');
+  const label = (country && REGISTRATION_NAME[country]) || FOOTER_WORDS[language].senderNo;
   const number = reg.toLowerCase().startsWith(label.toLowerCase()) ? reg.slice(label.length).replace(/^[\s:]+/, '') : reg;
-  return `${label}${fr ? ' : ' : ': '}${number}`;
+  return `${label}${FOOTER_WORDS[language].colon}${number}`;
 }
 
 /** The sender's own number lines in a printed column, to tell them from its address. */
 export const SENDER_NUMBER_LINE = new RegExp(
-  `^(?:vat no\\.?|n° tva|company no\\.?|n° d[’']immatriculation|${Object.values(REGISTRATION_NAME).map((l) => l.replace(/[.]/g, '\\.')).join('|')})\\s*:|^HR[AB]\\s*\\d`,
+  `^(?:vat no\\.?|n° tva|nif-iva|p\\. iva|ust-idnr\\.?|n\\.º de iva|company no\\.?|n° d[’']immatriculation|n\\.º de registr?o|n\\. di registrazione|registernummer|${Object.values(REGISTRATION_NAME).map((l) => l.replace(/[.]/g, '\\.')).join('|')})\\s*:|^HR[AB]\\s*\\d`,
   'i',
 );
 
@@ -183,14 +309,13 @@ const dot = (...xs: string[]) => xs.filter(Boolean).join(' · ');
  * TVA FR…"; then the registered office on one line.
  */
 export function autoFooter(src: FooterSource, language: BusinessDocLanguage = 'en'): string[] {
-  const fr = language === 'fr';
+  const w = FOOTER_WORDS[language];
   const ids = src.legalIds;
   const c = src.registeredCountry;
   const reg = id(ids, 'registration');
   const vat = id(ids, 'vat');
   const eoriNo = id(ids, 'eori');
   const office = src.address.map((l) => l.trim()).filter(Boolean).join(', ');
-  const vatLabel = fr ? 'TVA' : 'VAT No.';
   const eoriPart = eoriNo && `EORI ${eoriNo}`;
   let numbers: string;
   let name = src.name.trim();
@@ -198,8 +323,8 @@ export function autoFooter(src: FooterSource, language: BusinessDocLanguage = 'e
     case 'GB': {
       const where = ukJurisdiction(reg, id(ids, 'jurisdiction'));
       numbers = dot(
-        reg && (fr ? `Société immatriculée en ${UK_JURISDICTION_FR[where] ?? where} sous le n° ${reg}` : `Registered in ${where} No. ${reg}`),
-        vat && `${vatLabel} ${vat}`,
+        reg && w.registered((language !== 'en' && UK_JURISDICTIONS[where]?.[language]) || where, reg),
+        vat && `${w.vat} ${vat}`,
         eoriPart,
       );
       break;
@@ -207,26 +332,26 @@ export function autoFooter(src: FooterSource, language: BusinessDocLanguage = 'e
     case 'FR': {
       const form = id(ids, 'legalForm');
       const capital = id(ids, 'capital');
-      if (form || capital) name = dot(name, [form, capital && (fr ? `au capital de ${capital}` : `share capital ${capital}`)].filter(Boolean).join(' '));
-      numbers = dot(reg && `SIRET ${reg}`, id(ids, 'rcs'), id(ids, 'ape') && `APE ${id(ids, 'ape')}`, vat && `${fr ? 'TVA intracommunautaire' : 'VAT No.'} ${vat}`, eoriPart);
+      if (form || capital) name = dot(name, [form, capital && w.capital(capital)].filter(Boolean).join(' '));
+      numbers = dot(reg && `SIRET ${reg}`, id(ids, 'rcs'), id(ids, 'ape') && `APE ${id(ids, 'ape')}`, vat && `${w.vatFr} ${vat}`, eoriPart);
       break;
     }
     case 'DE': {
       const court = id(ids, 'court');
       numbers = dot(
         [court, reg].filter(Boolean).join(', '),
-        vat && (fr ? `TVA ${vat}` : `VAT ID ${vat}`),
-        id(ids, 'taxNumber') && `${fr ? 'N° fiscal' : 'Tax No.'} ${id(ids, 'taxNumber')}`,
-        id(ids, 'directors') && `${fr ? 'Gérant' : 'Managing director'}: ${id(ids, 'directors')}`,
+        vat && `${w.vatDe} ${vat}`,
+        id(ids, 'taxNumber') && `${w.taxNo} ${id(ids, 'taxNumber')}`,
+        id(ids, 'directors') && `${w.director}: ${id(ids, 'directors')}`,
         eoriPart,
       );
       break;
     }
     case 'IE':
-      numbers = dot(reg && (fr ? `Immatriculée en Irlande sous le n° ${reg}` : `Registered in Ireland No. ${reg}`), vat && `${vatLabel} ${vat}`, eoriPart);
+      numbers = dot(reg && (language === 'fr' ? `Immatriculée en Irlande sous le n° ${reg}` : w.registered(w.ireland, reg)), vat && `${w.vat} ${vat}`, eoriPart);
       break;
     case 'US':
-      numbers = dot(id(ids, 'state') && (fr ? `Société de l’État de ${id(ids, 'state')}` : `A ${id(ids, 'state')} corporation`), reg && `EIN ${reg}`, vat && `${fr ? 'N° de taxe' : 'Sales tax permit'} ${vat}`, eoriPart);
+      numbers = dot(id(ids, 'state') && w.usState(id(ids, 'state')), reg && `EIN ${reg}`, vat && `${w.salesTax} ${vat}`, eoriPart);
       break;
     case 'IN':
       numbers = dot(reg && `CIN ${reg}`, vat && `GSTIN ${vat}`, id(ids, 'pan') && `PAN ${id(ids, 'pan')}`, id(ids, 'iec') && `IEC ${id(ids, 'iec')}`);
@@ -235,9 +360,9 @@ export function autoFooter(src: FooterSource, language: BusinessDocLanguage = 'e
       numbers = dot(reg && `ABN ${reg}`, id(ids, 'acn') && `ACN ${id(ids, 'acn')}`);
       break;
     default:
-      numbers = dot(reg && `${fr ? 'N° d’immatriculation' : 'Company No.'} ${reg}`, vat && `${vatLabel} ${vat}`, eoriPart);
+      numbers = dot(reg && `${w.companyNo} ${reg}`, vat && `${w.vat} ${vat}`, eoriPart);
   }
-  const officeLine = office && `${fr ? 'Siège social' : 'Registered office'}${fr ? ' : ' : ': '}${office}`;
+  const officeLine = office && `${w.office}${w.colon}${office}`;
   return [name, numbers, officeLine].filter(Boolean);
 }
 
@@ -254,15 +379,65 @@ export const NOT_APPLICABLE_NOTE_FR = 'TVA non applicable, art. 294, 1 du CGI';
 const REVERSE_NOTE_FR = 'Autoliquidation — TVA due par le preneur, art. 283-2 du CGI';
 
 /**
+ * The same wording in the other document languages. `reverse` is the mention
+ * the VAT Directive itself gives for an invoice (Art. 226, point 11a) in that
+ * language.
+ */
+const NOTE_WORDS: Record<Exclude<BusinessDocLanguage, 'en' | 'fr'>, { reverse: string; euExport: string; ukExport: string; noTax: (name: string) => string; vat: string; article: (n: number) => string }> = {
+  es: {
+    reverse: 'Inversión del sujeto pasivo',
+    euExport: 'Exento de IVA: exportación fuera de la UE',
+    ukExport: 'IVA a tipo cero: exportación de bienes fuera del Reino Unido',
+    noTax: (name) => `Sin ${name}: exportación`,
+    vat: 'IVA',
+    article: (n) => `art. ${n} de la Directiva 2006/112/CE`,
+  },
+  it: {
+    reverse: 'Inversione contabile',
+    euExport: 'Esente da IVA: esportazione fuori dall’UE',
+    ukExport: 'IVA ad aliquota zero: esportazione di beni fuori dal Regno Unito',
+    noTax: (name) => `Senza ${name}: esportazione`,
+    vat: 'IVA',
+    article: (n) => `art. ${n} della direttiva 2006/112/CE`,
+  },
+  de: {
+    reverse: 'Steuerschuldnerschaft des Leistungsempfängers',
+    euExport: 'Steuerfreie Ausfuhrlieferung',
+    ukExport: 'Umsatzsteuer zum Nullsatz: Ausfuhr von Waren aus dem Vereinigten Königreich',
+    noTax: (name) => `Ohne ${name}: Ausfuhr`,
+    vat: 'MwSt.',
+    article: (n) => `Art. ${n} der Richtlinie 2006/112/EG`,
+  },
+  pt: {
+    reverse: 'Autoliquidação',
+    euExport: 'Isento de IVA: exportação para fora da UE',
+    ukExport: 'IVA à taxa zero: exportação de bens para fora do Reino Unido',
+    noTax: (name) => `Sem ${name}: exportação`,
+    vat: 'IVA',
+    article: (n) => `artigo ${n}.º da Diretiva 2006/112/CE`,
+  },
+};
+const NOTE_LANGUAGES: BusinessDocLanguage[] = ['en', 'es', 'it', 'de', 'pt'];
+
+/**
  * What a document prints under its totals when it charges no tax, for the
  * company's registered country. French wording only for France; elsewhere
- * English (James, 2026-11-30).
+ * English (James, 2026-11-30), or the document's own language when that is
+ * Spanish, Italian, German or Portuguese. The language never brings in a law:
+ * the article named is the one the company's own country goes by.
  */
-export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxName = 'VAT'): string {
+export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxName = 'VAT', language: BusinessDocLanguage = 'en'): string {
   if (mode === 'standard') return '';
   // The overseas departments print the French wording; VAT does not apply in the last two.
   if ((country === 'GF' || country === 'YT') && mode === 'export-exempt') return NOT_APPLICABLE_NOTE_FR;
   if (country && ['FR', 'GP', 'MQ', 'RE', 'GF', 'YT'].includes(country)) return mode === 'export-exempt' ? EXPORT_NOTE_FR : REVERSE_NOTE_FR;
+  const words = language === 'en' || language === 'fr' ? undefined : NOTE_WORDS[language];
+  if (words) {
+    const eu = country && EU.has(country);
+    if (mode === 'reverse-charge') return `${words.reverse} (${eu ? words.article(196) : 'reverse charge'})`;
+    if (eu) return `${words.euExport} (${words.article(146)})`;
+    return country === 'GB' ? words.ukExport : words.noTax(taxName === 'VAT' ? words.vat : taxName);
+  }
   if (country === 'GB') return mode === 'export-exempt' ? 'Zero-rated for VAT: export of goods outside the UK' : 'Reverse charge: customer to account for VAT to HMRC';
   if (country && EU.has(country)) {
     return mode === 'export-exempt'
@@ -273,7 +448,17 @@ export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxNa
 }
 
 const KNOWN_NOTES = new Set<string>([EXPORT_NOTE_FR, REVERSE_NOTE_FR, OVERSEAS_GOODS_NOTE_FR, OVERSEAS_SERVICE_NOTE_FR, NOT_APPLICABLE_NOTE_FR]);
-for (const c of [undefined, 'GB', 'DE', 'US']) for (const m of ['export-exempt', 'reverse-charge'] as const) for (const t of ['VAT', 'GST', 'Sales tax']) KNOWN_NOTES.add(defaultTaxNote(m, c, t));
+for (const c of [undefined, 'GB', 'DE', 'US']) for (const m of ['export-exempt', 'reverse-charge'] as const) for (const t of ['VAT', 'GST', 'Sales tax']) for (const l of NOTE_LANGUAGES) KNOWN_NOTES.add(defaultTaxNote(m, c, t, l));
+
+/**
+ * The wording once the document's language changed. Only the plain wording for
+ * this mode and country follows, from whichever language it was in: your own
+ * words, and the ones an overseas answer wrote, stay as they are.
+ */
+export function taxNoteInLanguage(note: string, mode: TaxMode, country: string | undefined, taxName: string | undefined, language: BusinessDocLanguage): string {
+  const name = taxName?.trim() || 'VAT';
+  return mode !== 'standard' && NOTE_LANGUAGES.some((l) => defaultTaxNote(mode, country, name, l) === note.trim()) ? defaultTaxNote(mode, country, name, language) : note;
+}
 
 // ── French late-payment wording ──────────────────────────────────────────────
 // An invoice from a French company must state its late-payment penalty rate

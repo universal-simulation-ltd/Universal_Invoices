@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { mergeDataset } from './backup';
-import { bankLines, businessDraft, clientCountry, clientPlace, cleanRows, companyRate, splitBank, taxForClient, taxQuestion, withBusinessLines } from './business';
+import { nextTaxNote, bankLines, businessDraft, clientCountry, clientPlace, cleanRows, companyRate, splitBank, taxForClient, taxQuestion, withBusinessLines } from './business';
 import { mergeCloud, type CloudPayload } from './cloud';
 import { alpha3, countryFromText, countryOptions, searchCountries } from './countries';
 import { blankLine, convertDocument, newDocument, newLineRate, withClientTax, withOverseasAnswer, withTaxMode } from './convert';
 import { exampleData } from './example';
-import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, registrationLine, SENDER_NUMBER_LINE, ukJurisdiction } from './legal';
+import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, legalIdFields, registrationLine, SENDER_NUMBER_LINE, ukJurisdiction, taxNoteInLanguage, OVERSEAS_GOODS_NOTE_FR } from './legal';
 import { catchUpCounters, counterIn, defaultNumbering, formatNumber, maxCounters, wordyPattern } from './numbering';
 import { planImport, toWorkbook } from './spreadsheet';
 import type { Client, Company, InvoiceDoc } from './types';
@@ -133,7 +133,41 @@ describe("the company number in the sender's column", () => {
   });
 });
 
+describe('the footer and the sender number in the newer document languages', () => {
+  const gb = { name: 'Example Ltd', registeredCountry: 'GB', legalIds: { registration: '01234567', vat: 'GB1' }, address: ['1 High St', 'London'] };
+  it('say the same as the English ones', () => {
+    expect(autoFooter(gb, 'es').slice(1)).toEqual(['Sociedad inscrita en Inglaterra y Gales con el n.º 01234567 · NIF-IVA GB1', 'Domicilio social: 1 High St, London']);
+    expect(autoFooter(gb, 'it').slice(1)).toEqual(['Società registrata in Inghilterra e Galles al n. 01234567 · P. IVA GB1', 'Sede legale: 1 High St, London']);
+    expect(autoFooter(gb, 'de').slice(1)).toEqual(['Eingetragen in England und Wales unter Nr. 01234567 · USt-IdNr. GB1', 'Sitz der Gesellschaft: 1 High St, London']);
+    expect(autoFooter(gb, 'pt').slice(1)).toEqual(['Sociedade registada em Inglaterra e no País de Gales com o n.º 01234567 · N.º de IVA GB1', 'Sede social: 1 High St, London']);
+    expect(autoFooter({ ...gb, legalIds: { registration: 'SC123456' } }, 'pt')[1]).toBe('Sociedade registada na Escócia com o n.º SC123456');
+    expect(autoFooter({ ...gb, registeredCountry: 'IE' }, 'de')[1]).toBe('Eingetragen in Irland unter Nr. 01234567 · USt-IdNr. GB1');
+  });
+  it('are told apart from an address line when a PDF is read back', () => {
+    for (const l of ['es', 'it', 'de', 'pt'] as const) expect(SENDER_NUMBER_LINE.test(registrationLine({ registration: '01234567' }, 'GB', l)!)).toBe(true);
+    for (const l of ['NIF-IVA: ES1', 'P. IVA: IT1', 'USt-IdNr.: DE1', 'N.º de IVA: PT1']) expect(SENDER_NUMBER_LINE.test(l)).toBe(true);
+    expect(SENDER_NUMBER_LINE.test('Registerstraße 4')).toBe(false);
+  });
+});
+
 describe('the no-VAT wording', () => {
+  it('is in the document language, and names only the law the company goes by', () => {
+    expect(defaultTaxNote('reverse-charge', 'DE', 'VAT', 'de')).toBe('Steuerschuldnerschaft des Leistungsempfängers (Art. 196 der Richtlinie 2006/112/EG)');
+    expect(defaultTaxNote('export-exempt', 'IT', 'VAT', 'it')).toMatch(/art\. 146 della direttiva/);
+    expect(defaultTaxNote('reverse-charge', 'GB', 'VAT', 'es')).toBe('Inversión del sujeto pasivo (reverse charge)');
+    expect(defaultTaxNote('export-exempt', undefined, 'GST', 'pt')).toBe('Sem GST: exportação');
+    expect(defaultTaxNote('export-exempt', 'FR', 'VAT', 'es')).toBe(EXPORT_NOTE_FR);
+    expect(defaultTaxNote('export-exempt', 'DE', 'VAT', 'fr')).toBe(defaultTaxNote('export-exempt', 'DE'));
+  });
+  it('follows a change of language, from any of them, and leaves your own words', () => {
+    const es = defaultTaxNote('export-exempt', 'GB', 'VAT', 'es');
+    expect(taxNoteInLanguage(defaultTaxNote('export-exempt', 'GB'), 'export-exempt', 'GB', undefined, 'es')).toBe(es);
+    expect(taxNoteInLanguage(es, 'export-exempt', 'GB', undefined, 'en')).toBe(defaultTaxNote('export-exempt', 'GB'));
+    expect(taxNoteInLanguage('My own words', 'export-exempt', 'GB', undefined, 'es')).toBe('My own words');
+    expect(taxNoteInLanguage('', 'export-exempt', 'GB', undefined, 'es')).toBe('');
+    expect(taxNoteInLanguage(OVERSEAS_GOODS_NOTE_FR, 'export-exempt', 'FR', undefined, 'es')).toBe(OVERSEAS_GOODS_NOTE_FR);
+    expect(nextTaxNote(es, 'reverse-charge', 'DE', undefined, 'de')).toMatch(/^Steuerschuldnerschaft/);
+  });
   it('is French only for a company registered in France', () => {
     expect(defaultTaxNote('export-exempt', 'FR')).toBe(EXPORT_NOTE_FR);
     expect(defaultTaxNote('export-exempt', 'GB')).not.toMatch(/TVA|CGI/);

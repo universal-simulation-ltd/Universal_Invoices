@@ -214,7 +214,7 @@ export function facturXVat(doc: VatDoc, options: FacturXOptions = {}): FacturXVa
   const theirs = clientPlace({ address: doc.client.address }, ours);
   const notApplicable = /non applicable|not applicable|not subject|outside the scope|hors champ|art\.?\s*259|294,\s*1\b/i.test(note);
   if (notApplicable || ours === 'GF' || ours === 'YT' || doc.taxSupply === 'service-business') return make('O');
-  const saysExport = /export|art\.?\s*262|art\.?\s*146/i.test(note);
+  const saysExport = /export|esport|ausfuhr|art\.?\s*262|art\.?\s*146/i.test(note);
   const abroad = !!ours && !!theirs && ours !== theirs && !(EU.has(ours) && EU.has(theirs));
   if (saysExport || abroad) return make('G');
   return make('E');

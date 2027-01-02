@@ -13,7 +13,7 @@
 import { Gunzip, strFromU8 } from 'fflate';
 import { fromB64url } from './companyShare';
 import { countryFromText, isCountry } from './countries';
-import { blankLine, lineFromProduct, newDocument, newLineRate, uid, withTaxMode } from './convert';
+import { blankLine, lineFromProduct, newDocument, newLineRate, uid, withLanguage, withTaxMode } from './convert';
 import { soldBy } from './soldBy';
 import { CURRENCY_CHOICES, DOC_LANGUAGES, isDocLanguage, KIND_NAMES, KIND_ORDER, type BusinessDocKind, type Client, type Company, type CurrencyCode, type Discount, type DocLine, type Folder, type InvoiceDoc, type Product, type TaxMode } from './types';
 
@@ -325,7 +325,7 @@ export function newClient(from: NonNullable<Draft['client']>, now = Date.now()):
 export function documentFromDraft(draft: Draft, company: Company, client: Client | undefined, products: (Product | undefined)[], today: string): { doc: InvoiceDoc; company: Company } {
   const made = newDocument(draft.kind, company, draft.date ?? today, client);
   let doc: InvoiceDoc = { ...made.doc, draftId: draft.id };
-  if (draft.language && draft.language !== doc.language) doc = { ...doc, language: draft.language };
+  if (draft.language && draft.language !== doc.language) doc = { ...doc, ...withLanguage(doc, draft.language, company) };
   if (draft.currency) doc.currency = draft.currency;
   // Said outright, so its wording goes on too, even where the client's country isn't known.
   if (draft.taxMode && (draft.taxMode !== doc.taxMode || !doc.taxNote.trim())) doc = { ...doc, ...withTaxMode(doc, draft.taxMode, company) };

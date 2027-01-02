@@ -4,7 +4,7 @@
 import { formatDate, type BusinessDoc, type PdfImage } from '@unisim/doc';
 import { companyPlace, companyRate, nextTaxNote, taxForClient, taxQuestion } from './business';
 import type { OverseasAnswer } from './overseas';
-import { isDefaultTaxNote, registrationLine } from './legal';
+import { isDefaultTaxNote, registrationLine, taxNoteInLanguage } from './legal';
 import { blockLines } from './lines';
 import { addDays, counterAfter, defaultNumbering, formatNumber } from './numbering';
 import type { ReadDocument, ReadPurchaseOrder } from './readPdf';
@@ -225,7 +225,12 @@ export function withTaxMode(doc: InvoiceDoc, taxMode: InvoiceDoc['taxMode'], com
     const rate = companyRate(company);
     return { taxMode, taxNote: doc.taxNote, lines: doc.lines.map((l) => (l.taxRate === undefined ? { ...l, taxRate: rate } : l)) };
   }
-  return { taxMode, taxNote: nextTaxNote(doc.taxNote, taxMode, company && companyPlace(company), doc.taxName), lines: doc.lines };
+  return { taxMode, taxNote: nextTaxNote(doc.taxNote, taxMode, company && companyPlace(company), doc.taxName, doc.language), lines: doc.lines };
+}
+
+/** The document in another language. The no-VAT wording this app wrote follows; your own stays. */
+export function withLanguage(doc: InvoiceDoc, language: InvoiceDoc['language'], company: Company | undefined): Pick<InvoiceDoc, 'language' | 'taxNote'> {
+  return { language, taxNote: taxNoteInLanguage(doc.taxNote, doc.taxMode, company && companyPlace(company), doc.taxName, language) };
 }
 
 type TaxPatch = Pick<InvoiceDoc, 'taxMode' | 'taxNote' | 'lines' | 'taxSupply'>;

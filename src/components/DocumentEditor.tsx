@@ -4,7 +4,7 @@ import { saveBlob } from '@unisim/media/save';
 import { computeTotals, formatMoney, notesPlainText, type BusinessSection } from '@unisim/doc';
 import { useDefaultView, useUserPrefs } from '@unisim/sdk';
 import { cataloguePictures } from '../lib/arrange';
-import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, newLineRate, pdfFingerprint, withClientTax, withOverseasAnswer, withTaxMode } from '../lib/convert';
+import { blankLine, clientFromSnapshot, clientSnapshot, issuerSnapshot, lineFromProduct, pdfFileName, newLineRate, pdfFingerprint, withClientTax, withOverseasAnswer, withLanguage, withTaxMode } from '../lib/convert';
 import { renderPdf } from '../lib/pdf';
 import { todayIso } from '../lib/numbering';
 import { getScope } from '../lib/store';
@@ -803,7 +803,7 @@ export default function DocumentEditor({ doc }: { doc: InvoiceDoc }) {
       <NotesEditor label={tr('Notes')} value={d.notes} markup={!!d.notesMarkup} onChange={(notes) => edit('terms', { notes, notesMarkup: true })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr('Document language')}>
-          <select className={selectCls} value={d.language} onChange={(e) => edit('terms', { language: e.target.value as InvoiceDoc['language'] })}>
+          <select className={selectCls} value={d.language} onChange={(e) => edit('terms', withLanguage(draft, e.target.value as InvoiceDoc['language'], company))}>
             {DOC_LANGUAGES.map((l) => (<option key={l.code} value={l.code}>{l.name}</option>))}
           </select>
         </Field>

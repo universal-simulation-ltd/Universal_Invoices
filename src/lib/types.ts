@@ -467,7 +467,8 @@ export const CURRENCY_CHOICES: { code: CurrencyCode; name: string }[] = [
 /**
  * The languages a document prints in, under their own names. Not Turkish: the
  * PDF's built-in font cannot spell it. Legal wording the app writes (the tax
- * note, the automatic footer) is French for 'fr' and English for the rest.
+ * note, the automatic footer) follows the language, in the standard phrases in
+ * lib/legal.ts; a French company's tax note is always the French one.
  */
 export const DOC_LANGUAGES: { code: BusinessDocLanguage; name: string }[] = [
   { code: 'en', name: 'English' },

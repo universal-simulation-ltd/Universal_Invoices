@@ -114,8 +114,8 @@ describe('yen', () => {
     // 33% of 51,700 is 17,061.
     expect(depositDue(computeTotals(invoice('JPY')).gross, 33)).toBe(17061);
     const xml = toFacturX(invoice('JPY', { deposit: { percent: 33 }, payments: undefined })).xml!;
-    expect(xml).toMatch(/17.061/);
-    expect(xml).toMatch(/34.639/);
+    expect(xml).toContain('17061 JPY');
+    expect(xml).toContain('34639 JPY');
     expect(checkFacturX(xml)).toEqual([]);
   });
 

@@ -141,6 +141,14 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite, at
 - **Look up a UK company:** its registered name and address, from its company
   number. Only the number is sent, and only when you press Look up. Empty boxes
   are filled; anything different is offered, never replaced.
+- **Look up a French or EU company:** a French company from its SIREN, SIRET or
+  name, on the French government's open register; elsewhere in the EU a VAT
+  number is checked with the European Commission's VIES service. Only what you
+  look up is sent, and only when you press the button.
+- **An invoice as data, for French companies:** an invoice or credit note from a
+  French company can be downloaded as Factur-X XML beside its PDF. It is the XML
+  on its own, not a PDF with the XML inside, and nothing is sent to a platform
+  ([what is built](docs/facturx.md)).
 - **Bank details in your order:** drag a line by its handle, or use the arrow
   keys. They print in that order.
 - **Send to Universal Exports:** from a document's Export menu, to start a

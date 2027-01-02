@@ -15,7 +15,7 @@
 
 import { formatAddress, partsMatch, splitAddress } from './address';
 import { EU, countryFromText, isCountry } from './countries';
-import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, isDefaultTaxNote } from './legal';
+import { autoFooter, defaultTaxNote, EXPORT_NOTE_FR, isDefaultTaxNote, taxNoteInLanguage } from './legal';
 import { blockLines } from './lines';
 import { frenchPlace, isOverseasDepartment, isUntaxedPlace, overseasQuestion, ownRate, sameVatMarket, vatPlace, type OverseasAnswer } from './overseas';
 import type { BankRow, BusinessDocLanguage, Company } from './types';
@@ -165,6 +165,9 @@ export function withBusinessLines(c: Company, live: ReadonlySet<string> = new Se
   const d = out.defaults;
   if (country && country !== 'FR' && d.taxMode !== 'standard' && d.taxNote.trim() === EXPORT_NOTE_FR) {
     out.defaults = { ...d, taxNote: defaultTaxNote(d.taxMode, country, d.taxName?.trim() || 'VAT', lang) };
+  } else {
+    const taxNote = taxNoteInLanguage(d.taxNote, d.taxMode, country, d.taxName, lang);
+    if (taxNote !== d.taxNote) out.defaults = { ...d, taxNote };
   }
   return out;
 }

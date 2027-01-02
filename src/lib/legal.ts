@@ -379,9 +379,9 @@ export const NOT_APPLICABLE_NOTE_FR = 'TVA non applicable, art. 294, 1 du CGI';
 const REVERSE_NOTE_FR = 'Autoliquidation — TVA due par le preneur, art. 283-2 du CGI';
 
 /**
- * The same wording in the other document languages. `reverse` is the mention
- * the VAT Directive itself gives for an invoice (Art. 226, point 11a) in that
- * language.
+ * The same wording in the other document languages. `reverse` is the usual
+ * mention for an invoice under the VAT Directive (Art. 226, point 11a) in that
+ * language. Written from general knowledge, not read on EUR-Lex.
  */
 const NOTE_WORDS: Record<Exclude<BusinessDocLanguage, 'en' | 'fr'>, { reverse: string; euExport: string; ukExport: string; noTax: (name: string) => string; vat: string; article: (n: number) => string }> = {
   es: {

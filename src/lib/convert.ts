@@ -193,7 +193,8 @@ export function newDocument(
     numberStyle: d.numberStyle,
     currency: d.currency,
     taxMode: d.taxMode,
-    taxNote: d.taxMode === 'standard' ? '' : d.taxNote,
+    // A company saved before its language had the wording still holds the English.
+    taxNote: d.taxMode === 'standard' ? '' : taxNoteInLanguage(d.taxNote, d.taxMode, companyPlace(company), d.taxName, d.language),
     ...(d.taxName?.trim() ? { taxName: d.taxName.trim() } : {}),
     lines: [],
     notes: d.notes,

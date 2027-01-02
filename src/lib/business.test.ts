@@ -168,6 +168,17 @@ describe('the no-VAT wording', () => {
     expect(taxNoteInLanguage(OVERSEAS_GOODS_NOTE_FR, 'export-exempt', 'FR', undefined, 'es')).toBe(OVERSEAS_GOODS_NOTE_FR);
     expect(nextTaxNote(es, 'reverse-charge', 'DE', undefined, 'de')).toMatch(/^Steuerschuldnerschaft/);
   });
+  it('follows for a company already in the language, on a new document and when it is saved', () => {
+    const base = company();
+    const en = defaultTaxNote('export-exempt', 'GB');
+    const old: Company = { ...base, country: 'GB', registeredCountry: 'GB', address: ['1 High Street', 'Guildford', 'GU1 1AA'], addressParts: undefined, defaults: { ...base.defaults, language: 'es', taxMode: 'export-exempt', taxName: undefined, taxNote: en } };
+    const client: Client = { id: 'cl', name: 'Acme', address: ['1 Main St'], country: 'US', reference: '', email: '', updatedAt: 1 };
+    expect(newDocument('invoice', old, '2026-12-01', client).doc.taxNote).toBe(defaultTaxNote('export-exempt', 'GB', 'VAT', 'es'));
+    expect(withBusinessLines(old).defaults.taxNote).toBe(defaultTaxNote('export-exempt', 'GB', 'VAT', 'es'));
+    const own = { ...old, defaults: { ...old.defaults, taxNote: 'My own words' } };
+    expect(newDocument('invoice', own, '2026-12-01', client).doc.taxNote).toBe('My own words');
+    expect(withBusinessLines(own).defaults.taxNote).toBe('My own words');
+  });
   it('is French only for a company registered in France', () => {
     expect(defaultTaxNote('export-exempt', 'FR')).toBe(EXPORT_NOTE_FR);
     expect(defaultTaxNote('export-exempt', 'GB')).not.toMatch(/TVA|CGI/);

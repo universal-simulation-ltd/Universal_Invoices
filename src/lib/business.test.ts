@@ -157,7 +157,11 @@ describe('the no-VAT wording', () => {
     expect(defaultTaxNote('reverse-charge', 'GB', 'VAT', 'es')).toBe('Inversión del sujeto pasivo (reverse charge)');
     expect(defaultTaxNote('export-exempt', undefined, 'GST', 'pt')).toBe('Sem GST: exportação');
     expect(defaultTaxNote('export-exempt', 'FR', 'VAT', 'es')).toBe(EXPORT_NOTE_FR);
-    expect(defaultTaxNote('export-exempt', 'DE', 'VAT', 'fr')).toBe(defaultTaxNote('export-exempt', 'DE'));
+    expect(defaultTaxNote('export-exempt', 'DE', 'VAT', 'fr')).toBe('Exonération de TVA : exportation hors de l’UE (art. 146 de la directive 2006/112/CE)');
+    expect(defaultTaxNote('reverse-charge', 'GB', 'VAT', 'fr')).toBe('Autoliquidation (reverse charge)');
+    expect(defaultTaxNote('export-exempt', 'GB', 'VAT', 'fr')).not.toMatch(/CGI/);
+    expect(taxNoteInLanguage(defaultTaxNote('export-exempt', 'GB'), 'export-exempt', 'GB', undefined, 'fr')).toBe('TVA au taux zéro : exportation de biens hors du Royaume-Uni');
+    for (const mode of ['export-exempt', 'reverse-charge'] as const) for (const at of ['FR', 'RE', 'GF']) expect(defaultTaxNote(mode, at, 'VAT', 'fr')).toBe(defaultTaxNote(mode, at));
   });
   it('follows a change of language, from any of them, and leaves your own words', () => {
     const es = defaultTaxNote('export-exempt', 'GB', 'VAT', 'es');

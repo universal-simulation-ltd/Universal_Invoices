@@ -383,7 +383,16 @@ const REVERSE_NOTE_FR = 'Autoliquidation — TVA due par le preneur, art. 283-2 
  * mention for an invoice under the VAT Directive (Art. 226, point 11a) in that
  * language. Written from general knowledge, not read on EUR-Lex.
  */
-const NOTE_WORDS: Record<Exclude<BusinessDocLanguage, 'en' | 'fr'>, { reverse: string; euExport: string; ukExport: string; noTax: (name: string) => string; vat: string; article: (n: number) => string }> = {
+const NOTE_WORDS: Record<Exclude<BusinessDocLanguage, 'en'>, { reverse: string; euExport: string; ukExport: string; noTax: (name: string) => string; vat: string; article: (n: number) => string }> = {
+  // For a company registered outside France. A French one has its own mentions, above.
+  fr: {
+    reverse: 'Autoliquidation',
+    euExport: 'Exonération de TVA : exportation hors de l’UE',
+    ukExport: 'TVA au taux zéro : exportation de biens hors du Royaume-Uni',
+    noTax: (name) => `Sans ${name} : exportation`,
+    vat: 'TVA',
+    article: (n) => `art. ${n} de la directive 2006/112/CE`,
+  },
   es: {
     reverse: 'Inversión del sujeto pasivo',
     euExport: 'Exento de IVA: exportación fuera de la UE',
@@ -417,13 +426,13 @@ const NOTE_WORDS: Record<Exclude<BusinessDocLanguage, 'en' | 'fr'>, { reverse: s
     article: (n) => `artigo ${n}.º da Diretiva 2006/112/CE`,
   },
 };
-const NOTE_LANGUAGES: BusinessDocLanguage[] = ['en', 'es', 'it', 'de', 'pt'];
+const NOTE_LANGUAGES: BusinessDocLanguage[] = ['en', 'fr', 'es', 'it', 'de', 'pt'];
 
 /**
  * What a document prints under its totals when it charges no tax, for the
- * company's registered country. French wording only for France; elsewhere
- * English (James, 2026-11-30), or the document's own language when that is
- * Spanish, Italian, German or Portuguese. The language never brings in a law:
+ * company's registered country. The French tax code is cited only for France
+ * (James, 2026-11-30); elsewhere the wording is in the document's own language
+ * (French too: James, 2027-01-02). The language never brings in a law:
  * the article named is the one the company's own country goes by.
  */
 export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxName = 'VAT', language: BusinessDocLanguage = 'en'): string {
@@ -431,7 +440,7 @@ export function defaultTaxNote(mode: TaxMode, country: string | undefined, taxNa
   // The overseas departments print the French wording; VAT does not apply in the last two.
   if ((country === 'GF' || country === 'YT') && mode === 'export-exempt') return NOT_APPLICABLE_NOTE_FR;
   if (country && ['FR', 'GP', 'MQ', 'RE', 'GF', 'YT'].includes(country)) return mode === 'export-exempt' ? EXPORT_NOTE_FR : REVERSE_NOTE_FR;
-  const words = language === 'en' || language === 'fr' ? undefined : NOTE_WORDS[language];
+  const words = language === 'en' ? undefined : NOTE_WORDS[language];
   if (words) {
     const eu = country && EU.has(country);
     if (mode === 'reverse-charge') return `${words.reverse} (${eu ? words.article(196) : 'reverse charge'})`;
